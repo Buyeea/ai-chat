@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-基于 DeepSeek API 的静态聊天示例。无需应用后端，浏览器直接请求配置的 API 服务。
+基于 DeepSeek API 的静态聊天示例。无需应用后端，浏览器直接请求配置的 API 服务；开发服务器与本地静态服务器（`pnpm start`）还提供同源代理，不支持 CORS 预检的服务商也能正常使用。
 
 点击 [在线体验](https://deepseek-ai.github.io/chat-demo/) 即可使用，也可以前往 [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases) 下载压缩包，解压后双击 `index.html` 在本地使用，无需安装或构建。首次使用时，请在设置中填写 API Key。
 
@@ -27,6 +27,14 @@ pnpm build
 
 产物位于 `dist/`，可部署到静态服务器，也可直接打开 `dist/index.html`。直接打开时，浏览器和 API 服务需允许 `file://` 页面的存储与跨域请求。
 
+本地预览构建产物：
+
+```sh
+pnpm start
+```
+
+默认打开 http://127.0.0.1:8091 ，它和 `pnpm dev` 使用同一套同源代理，因此不支持 CORS 的服务商同样可用。
+
 ## 功能
 
 - 多会话、自动标题、重命名与删除；编辑提问、重新生成和切换消息分支。
@@ -45,17 +53,18 @@ API Key 和设置保存在浏览器 localStorage，会话及附件原件保存�
 
 ## 开发
 
-| 命令          | 用途                |
-| ------------- | ------------------- |
-| `pnpm dev`    | 启动开发服务器      |
-| `pnpm build`  | 构建到 `dist/`      |
-| `pnpm type`   | TypeScript 类型检查 |
-| `pnpm lint`   | oxlint 检查         |
-| `pnpm format` | oxfmt 格式化        |
+| 命令          | 用途                    |
+| ------------- | ----------------------- |
+| `pnpm dev`    | 启动开发服务器          |
+| `pnpm build`  | 构建到 `dist/`          |
+| `pnpm start`  | 用代理预览 `dist/`      |
+| `pnpm type`   | TypeScript 类型检查     |
+| `pnpm lint`   | oxlint 检查             |
+| `pnpm format` | oxfmt 格式化            |
 
-[rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
+[rspack.config.ts](rspack.config.ts) 通过 `createConfig({ devServer })` 支持自定义开发服务器选项。`pnpm dev` 与 `pnpm start` 都会挂载 [server/proxy.js](server/proxy.js) 里的同源代理：浏览器把跨源请求发到 `/__proxy/<scheme>/<host>/<path>`，服务器按路径中的目标地址转发。新增服务商无需白名单、配置文件或重启。客户端只会探测一次 `/__proxy/__health`，没有代理时（如纯静态托管）回退为直连；这类部署仍需支持 CORS 的网关。代理默认只接受本机连接，需要局域网访问时设置 `PROXY_ALLOW_REMOTE=1`（`pnpm start` 还需 `HOST=0.0.0.0`）。
 
-聊天默认使用 `deepseek-flash`，通过 Anthropic 兼容的 Messages / Files API 通信；语音使用 ASR / TTS 接口。请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力。附件实际支持的格式以服务端校验为准。
+聊天使用输入区选择的模型（未选择时使用标记为默认的模型），模型在设置的「模型服务商」「模型管理」中配置，不再内置任何接口地址。模型卡片可设置系统提示，留空则不发送 `system`；「DeepSeek 扩展」控制 `latest_reminder`、`safety_check`、标题生成与 `deepseek_*` 工具，其他服务商请关闭。语音使用由服务商 Base URL 推导的 ASR / TTS 接口。附件实际支持的格式以服务端校验为准。
 
 ```text
 src/
@@ -68,6 +77,9 @@ src/
     markdown/          Markdown 解析、代码高亮与图表
     speech/            录音与朗读
   utils/               通用工具
+server/
+  proxy.js             同源 API 代理（开发与本地预览共用）
+  static.js            本地预览 dist/
 ```
 
 ## 许可证

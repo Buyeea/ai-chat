@@ -1,17 +1,36 @@
 import { create } from 'zustand'
+import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
-import type { ChatModel, CreateMessageRequest } from '../api/types.js'
-import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
+import type { CreateMessageRequest, FileBlockParam } from '../api/types.js'
+import {
+  extractFileIds,
+  getFileErrorCode,
+  isExtensionRetryable,
+  isFileSourceUnsupported,
+  isRetryableApiError,
+} from '../api/errors.js'
 import {
   cancelUpload,
   checkImageFileIds,
   describeUploadError,
+  toInlineImage,
   uploadAttachment,
   useUploads,
 } from '../attachments.js'
-import { useSettings } from '../settings.js'
+import {
+  getConversationBackend,
+  getConversationModel,
+  getModelBackend,
+  getTitleBackend,
+  setLastSessionId,
+  setModelExtensions,
+  setModelInlineImages,
+  useSettings,
+  type ModelBackend,
+  type ModelConfig,
+} from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -25,10 +44,13 @@ import { createLatestReminder } from './latestReminder.js'
 import {
   applyEvent,
   canContinueReply,
+  composeSystemPrompt,
   getContextRounds,
+  getReplyText,
   settleReply,
   toRequestMessages,
 } from './reply.js'
+import { requestTitle } from './titleRequest.js'
 import {
   toSessionSummary,
   type AssistantMessage,
@@ -39,13 +61,9 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
-/** 所有生成请求统一携带的助手身份说明 */
-const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
-/** 安全审核固定开启，所有请求都走扩展模式 */
+/** DeepSeek Chat Engine 的安全审核字段，仅在模型卡片开启扩展时发送 */
 const SAFETY_CHECK = { level: 'high' } as const
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
@@ -261,13 +279,14 @@ export const bindChatPersistence = () => {
 }
 
 /** 按当前开关创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search。 */
-const createReply = (): AssistantMessage => {
+const createReply = (model: ModelConfig): AssistantMessage => {
   const { thinking, search } = useSettings.getState()
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: model.modelId,
+    modelConfigId: model.id,
     thinking,
     search,
     prefix: true,
@@ -433,6 +452,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
       sessionSaveErrors: {},
       activeId: null,
     })
+    setLastSessionId(null)
     return summaries.length
   } finally {
     set({ importingHistory: false })
@@ -450,6 +470,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
 export const newChat = () => {
   if (!get().importingHistory) {
     set({ activeId: null })
+    setLastSessionId(null)
     trimSessionCache()
   }
 }
@@ -458,6 +479,7 @@ export const selectSession = (id: string) => {
   if (!get().importingHistory && get().sessions.some((session) => session.id === id)) {
     touchSession(id)
     set({ activeId: id })
+    setLastSessionId(id)
     void ensureSessionLoaded(id)
     trimSessionCache()
   }
@@ -516,6 +538,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     unsavedSessions.delete(id)
     pendingFiles.delete(id)
     clearDraft(id)
+    const wasActive = get().activeId === id
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       sessionCache: Object.fromEntries(
@@ -529,6 +552,10 @@ const removeSessionData = async (id: string): Promise<boolean> => {
       ),
       activeId: state.activeId === id ? null : state.activeId,
     }))
+    // 删掉的是当前会话时，移动端下次打开回到清单页
+    if (wasActive) {
+      setLastSessionId(null)
+    }
     return true
   } catch (error) {
     db.reportStorageError('delete session')(error)
@@ -560,6 +587,11 @@ export const sendMessage = (targetSessionId: string | null) => {
   if (!prepared) {
     return false
   }
+  // 请求一律使用输入区为该对话选用的模型；没有模型时由界面引导去配置
+  const model = getConversationModel(targetSessionId)
+  if (!model) {
+    return false
+  }
   const { text, files } = prepared
   const now = Date.now()
   let sessionId = targetSessionId
@@ -585,6 +617,7 @@ export const sendMessage = (targetSessionId: string | null) => {
       sessionCache: { ...state.sessionCache, [session.id]: session },
       activeId: session.id,
     }))
+    setLastSessionId(session.id)
   }
   const current = getSession(sessionId)
   if (!current) {
@@ -598,8 +631,8 @@ export const sendMessage = (targetSessionId: string | null) => {
     files: files.map(({ id, serverId, name, size, isImage, mimeType }) => ({
       id,
       serverId,
-      // 草稿附件已上传成功，每张图片都在上传前检查过长边，超限的已缩小。
-      imageSizeChecked: isImage,
+      // 草稿附件上传成功时，每张图片都在上传前检查过长边，超限的已缩小；未上传的协议不检查
+      imageSizeChecked: isImage && serverId !== null,
       name,
       size,
       isImage,
@@ -607,7 +640,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     })),
     createdAt: now,
   }
-  const reply = createReply()
+  const reply = createReply(model)
   updateSession(sessionId, (session) => ({
     ...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
     updatedAt: now,
@@ -640,8 +673,12 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
   if (question?.role !== 'user' || path[index]?.role !== 'assistant') {
     return
   }
+  const model = getConversationModel(sessionId)
+  if (!model) {
+    return
+  }
   const history = path.slice(0, index - 1)
-  const reply = createReply()
+  const reply = createReply(model)
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, question.id, [reply]),
     updatedAt: Date.now(),
@@ -673,7 +710,11 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     files: previous.files,
     createdAt: Date.now(),
   }
-  const reply = createReply()
+  const model = getConversationModel(sessionId)
+  if (!model) {
+    return false
+  }
+  const reply = createReply(model)
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, path[index - 1]?.id ?? null, [question, reply]),
     updatedAt: Date.now(),
@@ -715,10 +756,12 @@ export const continueReply = (sessionId: string, messageId: string) => {
     return
   }
   const { thinking, search } = useSettings.getState()
+  // 旧回复没有记录模型卡片时，续写使用对话当前的模型
+  const model = previous.modelConfigId ? undefined : getConversationModel(sessionId)
   const reply: AssistantMessage = {
     ...previous,
-    // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
+    model: previous.model ?? model?.modelId ?? null,
+    modelConfigId: previous.modelConfigId ?? model?.id,
     thinking: previous.thinking ?? thinking,
     search: previous.search ?? search,
     status: 'pending',
@@ -791,7 +834,10 @@ const saveServerIds = (sessionId: string, serverIds: ReadonlyMap<string, string 
  * 附件的服务端 id：已有直接用；正在上传的等待同一任务；否则读取本地原件补传。
  * 本地也没有原件（导入的文档附件只有元数据）时返回 null，该附件只展示、不进入请求。
  */
-const ensureServerId = async (apiKey: string, file: FileAttachment): Promise<string | null> => {
+const ensureServerId = async (
+  backend: ModelBackend,
+  file: FileAttachment
+): Promise<string | null> => {
   if (file.serverId) {
     return file.serverId
   }
@@ -803,7 +849,7 @@ const ensureServerId = async (apiKey: string, file: FileAttachment): Promise<str
   if (!blob) {
     return null
   }
-  return uploadAttachment(apiKey, file.id, blob, file.name, file.isImage)
+  return uploadAttachment(backend, file.id, blob, file.name, file.isImage)
 }
 
 /** 用会话里的最新消息替换请求快照：重传前会重置附件的 serverId，快照必须跟着更新 */
@@ -824,16 +870,28 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
 
 /**
  * 发送前补齐附件的 serverId。
+ * - OpenAI 协议没有可用的 Files API 引用，附件不做补传，图片改由内联 base64 发送；
  * - 本轮提问的附件并行补齐，任一失败则整体失败，已成功的照常写回，重试时复用成功结果；
  * - 历史轮次（仅进入上下文的）中没有 serverId 的附件，多为导入的图片：从最新的消息往前逐张补传，
  *   失败静默跳过，该附件不进入本次请求，下次发送时再试。
  */
-const prepareFiles = async (sessionId: string, request: Request, signal: AbortSignal) => {
+const prepareFiles = async (
+  sessionId: string,
+  request: Request,
+  backend: ModelBackend,
+  signal: AbortSignal
+) => {
   const epoch = historyEpoch
   // 服务端判定 file_id 失效时会清掉会话里的 serverId，先用最新消息替换请求快照，
   // 否则快照里仍是旧 id，补传会直接复用它。
   request = refreshRequest(sessionId, request)
-  const apiKey = useSettings.getState().apiKey ?? ''
+  if (backend.model.protocol === 'openai') {
+    return {
+      history: request.history,
+      question: request.question,
+      prefix: request.prefix,
+    }
+  }
   const serverIds = new Map<string, string>()
   // 停止生成立即生效；上传本身不取消（输入框与其他消息可能共用同一任务），完成后照常写回 serverId
   const aborted = new Promise<never>((_, reject) => {
@@ -851,7 +909,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   }
   const uploads = Promise.allSettled(
     request.question.files.map(async (file) => {
-      const serverId = await ensureServerId(apiKey, file)
+      const serverId = await ensureServerId(backend, file)
       if (serverId && serverId !== file.serverId) {
         serverIds.set(file.id, serverId)
       }
@@ -879,7 +937,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   for (const file of pending.values()) {
     throwIfAborted(signal)
     try {
-      const serverId = await Promise.race([ensureServerId(apiKey, file), aborted])
+      const serverId = await Promise.race([ensureServerId(backend, file), aborted])
       if (serverId) {
         serverIds.set(file.id, serverId)
         saveServerIds(sessionId, new Map([[file.id, serverId]]))
@@ -898,6 +956,65 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
     question: resolve(request.question),
     prefix: request.prefix,
   }
+}
+
+/**
+ * 服务商不接受 file 形式的图片引用时，把本轮用到的图片转成内联 base64。
+ * 本地没有原件（如导入的历史图片）的附件不转换，继续用 file 引用。
+ */
+const buildInlineImages = async (
+  prepared: { history: Message[]; question: UserMessage },
+  signal: AbortSignal
+): Promise<Map<string, FileBlockParam>> => {
+  const files = [
+    ...prepared.question.files,
+    ...getContextRounds(prepared.history).flatMap(([user]) => user.files),
+  ]
+  const entries = await Promise.all(
+    files
+      .filter((file) => file.isImage)
+      .map(async (file) => {
+        const block = await toInlineImage(file, signal).catch(() => null)
+        return block ? ([file.id, block] as const) : null
+      })
+  )
+  return new Map(entries.filter((entry) => entry !== null))
+}
+
+/**
+ * OpenAI 协议只能把图片转成内联 base64，非图片附件没有对应写法：
+ * 统计本轮会用到但不进入请求的附件数量，用于回复里的提示。
+ */
+const countSkippedFiles = (prepared: { history: Message[]; question: UserMessage }) =>
+  [prepared.question, ...getContextRounds(prepared.history).map(([user]) => user)].reduce(
+    (count, user) => count + user.files.filter((file) => !file.isImage).length,
+    0
+  )
+
+/**
+ * 兜底生成会话标题：服务端没有随回复返回标题时，用标题模型发一次普通请求。
+ * 只在标题仍为空时写入；期间已被重命名、删除或正在替换历史则保持原状。
+ */
+const fillTitle = async (
+  sessionId: string,
+  backend: ModelBackend,
+  question: UserMessage,
+  reply: AssistantMessage
+) => {
+  const titleBackend = getTitleBackend(backend.model.id)
+  const answer = getReplyText(reply)
+  if (!titleBackend || !answer.trim()) {
+    return
+  }
+  const title = await requestTitle(titleBackend, question.content, answer)
+  const summary = get().sessions.find((item) => item.id === sessionId)
+  if (!title || !summary || summary.title || deletingSessions.has(sessionId)) {
+    return
+  }
+  if (get().importingHistory) {
+    return
+  }
+  renameSession(sessionId, title)
 }
 
 /** 本次请求实际会用到的服务端 file_id */
@@ -985,6 +1102,20 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  * 服务端判定 file_id 失效时重新补传后重发，退避重试且次数有上限，超过则按原始报错收尾。
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
+  // 回复记录了自己的模型卡片就用它；卡片被删除或旧数据才回落到对话当前的模型
+  const backend = getModelBackend(initial.modelConfigId) ?? getConversationBackend(sessionId)
+  if (!backend) {
+    updateReply(
+      sessionId,
+      settleReply(initial, 'error', Date.now(), {
+        kind: 'protocol',
+        message: '',
+        localMessage: { key: 'modelUnavailable' },
+      })
+    )
+    persist(sessionId)
+    return
+  }
   const controller = new AbortController()
   if (!getSession(sessionId)?.title) {
     titleRequests.add(controller)
@@ -998,6 +1129,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     updateReply(sessionId, reply)
   }
   streamFlushes.set(sessionId, flush)
+  // OpenAI 协议没有扩展字段，图片也只能内联；其余服务商按卡片记录的学习结果决定
+  const openai = backend.model.protocol === 'openai'
+  // 模型卡片记录过「不接受 file 图片引用」时，图片直接按内联 base64 发送
+  let inlineImages = backend.model.inlineImages
+  // 扩展能力运行时学习：默认按支持发送，被服务商拒绝后去掉并记住
+  let extensionsEnabled = openai ? false : backend.model.extensions
 
   try {
     for (let attempt = 0; ; attempt += 1) {
@@ -1005,32 +1142,59 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const prepared = await prepareFiles(sessionId, request, controller.signal)
+        const prepared = await prepareFiles(sessionId, request, backend, controller.signal)
         preparing = false
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
+        // 不支持扩展的服务商（如 tokenhub）不发送这些字段，否则会因 latest_reminder 未知角色被判 400。
+        const extensions = extensionsEnabled
+        // 提醒快照与扩展无关：没有扩展字段的服务商把同样内容拼进 system，模型照样拿到时间与位置
         const latestReminder = prepared.prefix
           ? prepared.prefix.latestReminder
           : createLatestReminder(useSettings.getState())
-        reply = { ...reply, latestReminder }
+        // OpenAI 协议只能内联图片，被跳过的非图片附件在回复里说明
+        const skipped = openai ? countSkippedFiles(prepared) : 0
+        const notice: TranslationMessage | undefined =
+          skipped > 0 ? { key: 'replyOpenAIFilesSkipped', params: { count: skipped } } : undefined
+        reply = { ...reply, latestReminder, ...(notice ? { notice } : {}) }
         updateReply(sessionId, reply)
         persist(sessionId)
+        const inlineFiles =
+          openai || inlineImages ? await buildInlineImages(prepared, controller.signal) : undefined
         const messages = toRequestMessages(
           prepared.history,
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
-          latestReminder
+          extensions ? latestReminder : undefined,
+          extensions,
+          inlineFiles
+        )
+        // 不支持扩展时不发 latest_reminder 角色，改为把同样的提醒拼进 system
+        const system = composeSystemPrompt(
+          useSettings.getState().systemPrompt,
+          extensions || !latestReminder
+            ? ''
+            : translate('reminderContext', { value: latestReminder })
         )
         const events = streamMessage(
-          useSettings.getState().apiKey ?? '',
+          backend.model.protocol,
+          backend.apiUrl,
+          backend.provider.apiKey,
           {
-            model: initial.model ?? MODEL,
-            system: SYSTEM_PROMPT,
+            model: backend.model.modelId,
+            // 系统提示来自通用设置，留空时不发送，让模型按自身身份回答
+            ...(system ? { system } : {}),
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
-            safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search ?? false),
-            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+            // safety_check 与 deepseek_* 工具是 DeepSeek Chat Engine 专属字段，
+            // 其他服务商可能报 400；服务商不支持扩展时整组不发送。
+            ...(extensions
+              ? {
+                  safety_check: SAFETY_CHECK,
+                  tools: serverTools(initial.search ?? false),
+                  ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+                }
+              : {}),
           },
           controller.signal
         )
@@ -1057,6 +1221,16 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           }
         }
         reply = settleReply(reply, 'done', Date.now())
+        // 去掉扩展后请求成功，说明服务商确实不认这些字段：记住，之后不再发送。
+        // OpenAI 协议本来就不发扩展字段，不能据此把卡片记为不支持扩展。
+        if (!openai && !extensionsEnabled && backend.model.extensions) {
+          setModelExtensions(backend.model.id, false)
+        }
+        // 服务端没有随回复返回标题（模型不支持扩展，或本次没有生成）时，用标题模型单独生成
+        if (titleRequests.has(controller) && !getSession(sessionId)?.title) {
+          titleRequests.delete(controller)
+          void fillTitle(sessionId, backend, prepared.question, reply)
+        }
         break
       } catch (error) {
         if (controller.signal.aborted) {
@@ -1071,6 +1245,19 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             retryable: isRetryableApiError(error),
           })
           break
+        }
+        // 服务商可能不认 DeepSeek Chat Engine 的扩展字段：被拒时先去掉整组扩展重发一次，
+        // 重发成功后再记住这个模型不支持，之后不再先失败一次。
+        if (!receivedContent && extensionsEnabled && isExtensionRetryable(error)) {
+          extensionsEnabled = false
+          continue
+        }
+        // 服务商不接受 file 形式的图片引用：图片改用内联 base64 重发，并记住这个模型的选择，
+        // 之后带图片的请求直接内联，不再先失败一次。OpenAI 协议本来就用内联，无需重试。
+        if (!openai && !receivedContent && !inlineImages && isFileSourceUnsupported(error)) {
+          inlineImages = true
+          setModelInlineImages(backend.model.id)
+          continue
         }
         // 附件失效：重新补传后重发。收到过内容块（含丢弃的客户端工具）后不自动重发。
         if (

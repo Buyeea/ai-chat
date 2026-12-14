@@ -80,6 +80,26 @@ export const extractFileIds = (message: string): string[] => [
   ...new Set(message.match(/file-api-[\w-]+/g) ?? []),
 ]
 
+/**
+ * 服务商不接受 file 形式的图片引用（只认 base64 或 url）：
+ * 常见于只兼容部分 Anthropic 协议的网关，改用内联图片重发即可。
+ * 文案很具体，HTTP 400/422 与流内 error 事件（没有状态码）都按它判断。
+ */
+export const isFileSourceUnsupported = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.status === undefined || error.status === 400 || error.status === 422) &&
+  /unsupported image source type:?\s*file/i.test(error.message)
+
+/**
+ * 请求被拒（400/422 或流内报错）时，DeepSeek Chat Engine 的扩展字段可能是原因：
+ * 去掉整组扩展重发一次即可，成功后再记为不支持。网络中断与鉴权、限流失败不重试。
+ */
+export const isExtensionRetryable = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.status === undefined || error.status === 400 || error.status === 422) &&
+  error.kind !== 'network' &&
+  error.kind !== 'interrupted'
+
 /** 上传失败里能识别出具体原因的情况；其余统一按「上传失败」处理 */
 export type UploadErrorCode = 'fileCountLimit' | 'storageLimit' | 'parseFailed'
 

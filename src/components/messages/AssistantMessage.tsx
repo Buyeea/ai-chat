@@ -7,7 +7,7 @@ import { canContinueReply } from '../../services/chat/reply.js'
 import { continueReply, regenerateReply } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
-import { openSettings } from '../settings/settingsDialogState.js'
+import { openSettings } from '../settings/settingsPageState.js'
 import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -96,15 +96,15 @@ export const AssistantMessage = memo(function AssistantMessage({
           <IconWarningOutline16 />
           <span>
             {notice.text}
-            {notice.action === 'apiKey' ? (
+            {notice.action === 'provider' ? (
               <>
                 {' '}
                 <button
                   type="button"
                   className={styles.noticeAction}
-                  onClick={() => openSettings('data')}
+                  onClick={() => openSettings('provider')}
                 >
-                  {t('changeApiKey')}
+                  {t('checkProviderSettings')}
                 </button>
               </>
             ) : null}
@@ -144,7 +144,12 @@ export const AssistantMessage = memo(function AssistantMessage({
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
             {responseText && !refused ? (
-              <ReadAloudButton messageId={message.id} text={responseText} />
+              <ReadAloudButton
+                messageId={message.id}
+                text={responseText}
+                sessionId={sessionId}
+                modelConfigId={message.modelConfigId}
+              />
             ) : null}
             <IconButton
               icon={<IconRefreshOutline16 />}

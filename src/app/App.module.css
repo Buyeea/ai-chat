@@ -2,6 +2,7 @@
   position: absolute;
   inset: 0;
   display: flex;
+  box-sizing: border-box;
   overflow: hidden;
   background-color: var(--dsw-alias-bg-base);
 }
@@ -58,6 +59,11 @@
     top: var(--app-viewport-top, 0px);
     bottom: auto;
     height: var(--app-viewport-height, 100dvh);
+  }
+
+  /* 底部主导航占位：内容区在导航之上结束 */
+  .withTabBar {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
   }
 
   @supports not (height: 100dvh) {

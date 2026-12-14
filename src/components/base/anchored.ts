@@ -199,15 +199,20 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
   return { anchorRef, floatingRef, position }
 }
 
-/** 点击浮层与触发元素之外、或按 Esc 时关闭 */
+/**
+ * 点击浮层与触发元素之外、或按 Esc 时关闭。
+ * onEscape 可单独处理 Esc（例如把焦点还给触发元素），缺省与 onDismiss 相同。
+ */
 export const useDismiss = (
   open: boolean,
   refs: RefObject<HTMLElement | null>[],
   onDismiss: () => void,
-  { captureEscape = false }: { captureEscape?: boolean } = {}
+  { captureEscape = false, onEscape }: { captureEscape?: boolean; onEscape?: () => void } = {}
 ) => {
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
+  const onEscapeRef = useRef(onEscape)
+  onEscapeRef.current = onEscape
   const refsRef = useRef(refs)
   refsRef.current = refs
 
@@ -229,7 +234,7 @@ export const useDismiss = (
       if (captureEscape) {
         event.stopPropagation()
       }
-      onDismissRef.current()
+      ;(onEscapeRef.current ?? onDismissRef.current)()
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown, captureEscape)

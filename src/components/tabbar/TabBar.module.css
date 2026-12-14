@@ -1,0 +1,107 @@
+.bar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 76px;
+  padding: 8px 8px 12px;
+  border-right: 1px solid var(--dsw-alias-border-l1);
+  background-color: var(--dsw-specific-sidebar-fill);
+}
+
+/* 智能助理入口复用 .item 的外观：36px 头像 + 4px 间距 + 16px 文字正好 56px */
+/* 悬停反馈只由整块按钮给出，头像不单独变淡 */
+.assistant:hover > span:first-child {
+  opacity: 1;
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background-color: var(--dsw-specific-sidebar-nav-item-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.active {
+  background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
+  color: var(--dsw-alias-brand-text);
+}
+
+.icon {
+  display: flex;
+}
+
+/* 桌面端「我的」贴底，移动端保持横向顺序 */
+.item:last-child {
+  margin-top: auto;
+}
+
+.label {
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+@media not all and (min-width: 768px) {
+  .bar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    width: auto;
+    padding: 0 4px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--dsw-alias-border-l1);
+    border-right: none;
+  }
+
+  .item {
+    flex: 1;
+    gap: 2px;
+    height: 56px;
+    border-radius: 0;
+  }
+
+  .item:last-child {
+    margin-top: 0;
+  }
+
+  .label {
+    font-size: 11px;
+    line-height: 15px;
+  }
+}

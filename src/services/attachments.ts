@@ -1,12 +1,13 @@
 import { create } from 'zustand'
 import type { LinkedMessage, TranslationMessage } from '../i18n/index.js'
 import { getAbortReason, throwIfAborted } from '../utils/abort.js'
-import { isUploadImageOversized } from '../utils/resizeUploadImage.js'
+import { isUploadImageOversized, resizeUploadImage } from '../utils/resizeUploadImage.js'
 import { uploadFile } from './api/client.js'
 import { classifyApiError, getUploadErrorInfo, isRetryableApiError } from './api/errors.js'
-import type { FilePurpose } from './api/types.js'
+import type { FileBlockParam, FilePurpose } from './api/types.js'
 import { loadFile } from './chat/db.js'
 import type { FileAttachment } from './chat/types.js'
+import type { ModelBackend } from './settings.js'
 import { ACCEPT_FILE_EXTS } from './uploadExts.js'
 
 /** 允许上传的扩展名，按扩展名白名单过滤，清单见 uploadExts.ts */
@@ -122,7 +123,7 @@ const next = () => {
 
 /** 排队上传，最多同时上传 MAX_CONCURRENT 个；排队期间中止的任务不会发出请求 */
 const enqueueUpload = (
-  apiKey: string,
+  backend: ModelBackend,
   file: Blob,
   name: string,
   isImage: boolean,
@@ -136,7 +137,18 @@ const enqueueUpload = (
       }
       try {
         const body = file instanceof File ? file : new File([file], name, { type: file.type })
-        resolve((await uploadFile(apiKey, body, getUploadPurpose(name, isImage), signal)).id)
+        const { apiUrl } = backend
+        resolve(
+          (
+            await uploadFile(
+              apiUrl,
+              backend.provider.apiKey,
+              body,
+              getUploadPurpose(name, isImage),
+              signal
+            )
+          ).id
+        )
       } catch (error) {
         reject(error)
       }
@@ -152,6 +164,8 @@ const enqueueUpload = (
 export type UploadTask =
   | { status: 'uploading' }
   | { status: 'done'; serverId: string }
+  /** 当前协议不引用服务端文件（如 OpenAI 兼容接口）：附件不需要上传，发送时图片走内联 */
+  | { status: 'skipped' }
   | { status: 'error'; error: TranslationMessage; retryable: boolean }
 
 type UploadState = { tasks: Record<string, UploadTask> }
@@ -167,9 +181,12 @@ const setTask = (id: string, task: UploadTask | null) =>
 
 const pending = new Map<string, { promise: Promise<string>; controller: AbortController }>()
 
+/** 该协议不需要服务端文件时直接把附件标记为可发送，图片在发送时转成内联 base64 */
+export const skipUpload = (id: string) => setTask(id, { status: 'skipped' })
+
 /** 开始（或复用进行中的）上传，返回服务端 file_id；失败时任务记为 error 并抛出原错误 */
 export const uploadAttachment = (
-  apiKey: string,
+  backend: ModelBackend,
   id: string,
   blob: Blob,
   name: string,
@@ -181,7 +198,7 @@ export const uploadAttachment = (
   }
   const controller = new AbortController()
   setTask(id, { status: 'uploading' })
-  const promise = enqueueUpload(apiKey, blob, name, isImage, controller.signal)
+  const promise = enqueueUpload(backend, blob, name, isImage, controller.signal)
     .then((serverId) => {
       setTask(id, { status: 'done', serverId })
       return serverId
@@ -297,4 +314,37 @@ export const formatSize = (bytes: number) => {
     unit++
   }
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`
+}
+
+/** 读取本地原件并转成 base64：去掉 data URL 的前缀，只留编码后的内容 */
+const readBase64 = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      resolve(result.slice(result.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'))
+    reader.readAsDataURL(blob)
+  })
+
+/**
+ * 把图片附件转成内联 base64 块：部分服务商不接受 file 形式的图片引用。
+ * 与上传一样先按长边上限缩放；本地没有原件时返回 null，调用方继续用 file 引用。
+ */
+export const toInlineImage = async (
+  file: FileAttachment,
+  signal: AbortSignal
+): Promise<FileBlockParam | null> => {
+  const blob = await loadFile(file.id)
+  if (!blob) {
+    return null
+  }
+  const source = blob instanceof File ? blob : new File([blob], file.name, { type: blob.type })
+  const resized = await resizeUploadImage(source, signal)
+  const data = await readBase64(resized)
+  return {
+    type: 'image',
+    source: { type: 'base64', media_type: resolveMimeType(resized) || 'image/png', data },
+  }
 }

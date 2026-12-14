@@ -3,7 +3,7 @@ import type { TranslationMessage } from '../../i18n/index.js'
 import { ApiError } from '../api/client.js'
 import { classifyApiError } from '../api/errors.js'
 import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js'
-import { useSettings } from '../settings.js'
+import { useSettings, type ModelBackend } from '../settings.js'
 
 /**
  * 朗读：同一时间只读一条回复。
@@ -78,6 +78,7 @@ export const describeReadAloudError = (error: unknown): TranslationMessage | str
  * 必须在点击事件中同步调用：AudioContext 需要用户手势才能出声。
  */
 export const toggleReadAloud = (
+  backend: ModelBackend,
   messageId: string,
   text: string,
   onError: (error: unknown) => void
@@ -91,15 +92,21 @@ export const toggleReadAloud = (
   const context = new AudioContext({ sampleRate: TTS_SAMPLE_RATE })
   current = { controller, context }
   useReadAloud.setState({ messageId, status: 'loading' })
-  // 音色在开始朗读时读取，设置中切换后下一次朗读生效
-  const { apiKey, ttsVoice } = useSettings.getState()
+  // 音色在开始朗读时读取，设置中切换后下一次朗读生效；语音接口按该模型服务商的地址与 Key 调用
+  const { ttsVoice } = useSettings.getState()
 
   void (async () => {
     let nextTime = 0
     let lastSource: AudioBufferSourceNode | null = null
     let rest = new Uint8Array(0)
     try {
-      const stream = await synthesize(apiKey ?? '', text, ttsVoice, controller.signal)
+      const stream = await synthesize(
+        backend.provider.baseUrl,
+        backend.provider.apiKey,
+        text,
+        ttsVoice,
+        controller.signal
+      )
       const reader = stream.getReader()
       controller.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}))
       for (;;) {

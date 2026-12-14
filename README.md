@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service.
+A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service. The dev server and the local static server (`pnpm start`) also expose a same-origin proxy, so providers that reject CORS preflight requests still work.
 
 You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or download the archive from [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases), extract it, and double-click `index.html` to use it locally without installation or a build. Enter your API key in Settings before your first chat.
 
@@ -27,6 +27,8 @@ pnpm build
 
 The output is written to `dist/`. Deploy it to a static web server or open `dist/index.html` directly. Opening the file directly requires browser support for storage on `file://` pages and an API service that permits their cross-origin requests.
 
+To preview the build locally, run `pnpm start` (http://127.0.0.1:8091 by default). It serves `dist/` with the same same-origin proxy as `pnpm dev`, so providers that do not support CORS work there too.
+
 ## Features
 
 - Multiple conversations with automatic titles, renaming, and deletion; edit prompts, regenerate replies, and switch between message branches.
@@ -49,13 +51,14 @@ Settings → Data → Delete all chats clears all local conversations, original 
 | ------------- | ---------------------------- |
 | `pnpm dev`    | Start the development server |
 | `pnpm build`  | Build into `dist/`           |
+| `pnpm start`  | Serve `dist/` with the proxy |
 | `pnpm type`   | Run TypeScript type checks   |
 | `pnpm lint`   | Lint with oxlint             |
 | `pnpm format` | Format with oxfmt            |
 
-[rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
+[rspack.config.ts](rspack.config.ts) takes `createConfig({ devServer })` for development server options. Both `pnpm dev` and `pnpm start` mount the same-origin proxy in [server/proxy.js](server/proxy.js): the browser sends cross-origin API requests to `/__proxy/<scheme>/<host>/<path>` and the server forwards them from the target in the path. Adding a provider therefore needs no whitelist, configuration file, or restart. The client probes `/__proxy/__health` once and falls back to direct requests when no proxy is available, such as on plain static hosting; deploying without the proxy still requires a CORS-enabled gateway for those providers. The proxy only accepts local connections by default; set `PROXY_ALLOW_REMOTE=1` to allow other devices (and `HOST=0.0.0.0` for `pnpm start`).
 
-Chat uses `deepseek-flash` by default through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
+Chat uses the model selected in the composer (falling back to the model marked as default), configured in Settings → Providers / Models; there is no built-in endpoint. Each model card can set a system prompt; leave it empty to send no `system` field. The DeepSeek extensions switch controls `latest_reminder`, `safety_check`, title generation, and `deepseek_*` tools, so turn it off for other providers. Speech features use ASR / TTS endpoints derived from the provider Base URL. Supported attachment formats are determined by server-side validation.
 
 ```text
 src/
@@ -68,6 +71,9 @@ src/
     markdown/          Markdown parsing, syntax highlighting, and diagrams
     speech/            Audio recording and read-aloud playback
   utils/               Shared utilities
+server/
+  proxy.js             Same-origin API proxy shared by dev and local preview
+  static.js            Serve dist/ locally
 ```
 
 ## License

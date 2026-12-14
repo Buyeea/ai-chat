@@ -1,0 +1,57 @@
+/* 移动端智能助理设置：整页外壳复用 Settings.module.css，这里只放返回栏与内容区 */
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 4px 0 6px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cardsWrap {
+  width: 100%;
+  max-width: 560px;
+  min-height: 0;
+  padding: 8px 0 16px;
+  overflow-y: auto;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  min-height: 0;
+  padding: 8px 0 16px;
+  overflow-y: auto;
+}
+
+@media not all and (min-width: 768px) {
+  .header {
+    min-height: 60px;
+    padding: 12px 0 4px;
+  }
+
+  .title {
+    font-size: 15px;
+  }
+
+  .cardsWrap,
+  .content {
+    max-width: none;
+    padding-top: 4px;
+  }
+}

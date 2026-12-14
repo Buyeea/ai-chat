@@ -10,7 +10,7 @@ export type StoredFile = {
   blob: Blob
 }
 
-/** 文件引用留在摘要中，删除会话时通过索引判断原件是否仍被引用。 */
+/** 文件引用留在摘要中，删除会话时据此判断原件是否仍被引用。 */
 type StoredSessionSummary = SessionSummary & { fileIds: string[] }
 
 interface ChatDB extends DBSchema {
@@ -19,6 +19,7 @@ interface ChatDB extends DBSchema {
   sessionSummaries: {
     key: string
     value: StoredSessionSummary
+    /** 早期版本建立的索引；删除会话不再依赖它，旧库缺失也能正常工作 */
     indexes: { fileIds: string }
   }
   /** 当前使用的文件原件 */
@@ -133,9 +134,15 @@ export const deleteSession = async (sessionId: string): Promise<void> => {
         const summary = await summaries.get(sessionId)
         await tx.objectStore('sessions').delete(sessionId)
         await summaries.delete(sessionId)
-        for (const id of summary?.fileIds ?? []) {
-          if ((await summaries.index('fileIds').count(id)) === 0) {
-            await tx.objectStore('files').delete(id)
+        const fileIds = summary?.fileIds ?? []
+        if (fileIds.length > 0) {
+          // 不依赖 fileIds 索引：旧库可能没建该索引，读全部摘要判断原件是否仍被引用
+          const remaining = await summaries.getAll()
+          const referenced = new Set(remaining.flatMap((entry) => entry.fileIds ?? []))
+          for (const id of fileIds) {
+            if (!referenced.has(id)) {
+              await tx.objectStore('files').delete(id)
+            }
           }
         }
       } catch (error) {

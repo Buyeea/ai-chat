@@ -18,10 +18,18 @@ import type {
 /**
  * 文件按 Files API 的 file_id（附件的 serverId）引用：图片用 image 块，其余用 document 块。
  * 发送前 streamReply 会先补齐 serverId；仍为 null 的是本地没有原件的附件，不进入请求。
+ * `inline` 里给出的图片改用内联 base64（服务商不接受 file 引用时）。
  */
-const toFileBlocks = (files: FileAttachment[]): FileBlockParam[] =>
-  files.flatMap(({ serverId, isImage }) =>
-    serverId
+const toFileBlocks = (
+  files: FileAttachment[],
+  inline?: Map<string, FileBlockParam>
+): FileBlockParam[] =>
+  files.flatMap(({ id, serverId, isImage }) => {
+    const block = inline?.get(id)
+    if (block) {
+      return [block]
+    }
+    return serverId
       ? [
           {
             type: isImage ? 'image' : 'document',
@@ -29,7 +37,7 @@ const toFileBlocks = (files: FileAttachment[]): FileBlockParam[] =>
           },
         ]
       : []
-  )
+  })
 
 const toReplyBlock = (block: OutputBlockStart, now: number): ReplyBlock | null => {
   switch (block.type) {
@@ -185,8 +193,7 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
     return false
   }
   return (
-    reply.status === 'stopped' ||
-    (reply.status === 'done' && reply.stopReason === 'max_tokens')
+    reply.status === 'stopped' || (reply.status === 'done' && reply.stopReason === 'max_tokens')
   )
 }
 
@@ -201,9 +208,12 @@ const isUsableReply = (message: Message): message is AssistantMessage =>
   !message.blocks.some((block) => block.type === 'text' && block.isTemplate) &&
   getReplyText(message) !== ''
 
-/** 有文件时用内容块数组：先文件后文本，文件按 Files API 的 file_id 引用 */
-const toUserParam = ({ content, files }: UserMessage): MessageParam => {
-  const blocks = toFileBlocks(files)
+/** 有文件时用内容块数组：先文件后文本，文件默认按 Files API 的 file_id 引用 */
+const toUserParam = (
+  { content, files }: UserMessage,
+  inline?: Map<string, FileBlockParam>
+): MessageParam => {
+  const blocks = toFileBlocks(files, inline)
   return blocks.length === 0
     ? { role: 'user', content }
     : {
@@ -297,35 +307,46 @@ export const getContextRounds = (history: Message[]): [UserMessage, AssistantMes
 }
 
 /**
+ * 系统提示与注入的上下文（如时间与位置提醒）之间留一个空行；
+ * 两者都为空时返回空字符串，调用方据此不发送 system 字段。
+ */
+export const composeSystemPrompt = (systemPrompt: string, context?: string): string =>
+  [systemPrompt.trim(), context?.trim()].filter(Boolean).join('\n\n')
+
+/**
  * 把会话转成请求的 messages：只保留「提问 + 有回答的回复」成对的轮次，最后接上本轮提问。
  * 失败或没有回答的轮次不进上下文。续写时末尾再带上本轮 assistant。
+ * `extensions` 为 false 时不插入 DeepSeek Chat Engine 的 latest_reminder 角色（其他服务商会拒绝）。
+ * `inline` 里给出的图片按内联 base64 发送，其余附件仍用 file 引用。
  */
 export const toRequestMessages = (
   history: Message[],
   question: UserMessage,
   prefix?: AssistantMessage,
   thinking = prefix?.thinking ?? false,
-  latestReminder?: string
+  latestReminder?: string,
+  extensions = true,
+  inline?: Map<string, FileBlockParam>
 ): MessageParam[] => {
   const messages: MessageParam[] = []
   let previousReminder: string | undefined
   const appendReminder = (reminder: string | undefined) => {
     // 仅在当前分支首次出现或内容变化时插入快照；缺少快照的消息保持原有内容。
-    if (reminder && reminder !== previousReminder) {
+    if (extensions && reminder && reminder !== previousReminder) {
       messages.push({ role: 'latest_reminder', content: reminder })
       previousReminder = reminder
     }
   }
   for (const [user, reply] of getContextRounds(history)) {
     // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
-    if (!user.content && toFileBlocks(user.files).length === 0) {
+    if (!user.content && toFileBlocks(user.files, inline).length === 0) {
       continue
     }
     appendReminder(reply.latestReminder)
-    messages.push(toUserParam(user), toAssistantParam(reply))
+    messages.push(toUserParam(user, inline), toAssistantParam(reply))
   }
   appendReminder(latestReminder)
-  messages.push(toUserParam(question))
+  messages.push(toUserParam(question, inline))
   if (prefix?.prefix) {
     const assistant = toAssistantParam(prefix, true, thinking)
     // 没有非空白正文或有效思考时直接重发原问题，避免服务端拒绝空 Prefill。

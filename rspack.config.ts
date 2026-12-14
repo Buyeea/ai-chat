@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rspack/cli'
-import { rspack, type Configuration } from '@rspack/core'
+import { rspack, type Configuration, type DevServerMiddlewareHandler } from '@rspack/core'
+import { isProxyRequest, proxyRequest } from './server/proxy.js'
 
 const dev = process.env.NODE_ENV !== 'production'
 const targets = ['chrome >= 105', 'edge >= 105', 'safari >= 16', 'firefox >= 110']
@@ -16,18 +17,25 @@ const cssLoader = {
   options: { targets },
 }
 
+/**
+ * 同源代理中间件（见 server/proxy.js）：目标地址来自请求路径 `/__proxy/<scheme>/<host>/...`，
+ * 命中就转发，其余交给静态资源、HMR 与页面回退；任意服务商都无需名单或重启。
+ */
+const proxyMiddleware: DevServerMiddlewareHandler = (req, res, next) => {
+  if (isProxyRequest(req.url)) {
+    proxyRequest(req, res)
+    return
+  }
+  next()
+}
+
 type ConfigOptions = {
-  /** 公开 API 的地址，注入为 __API_ORIGIN__ */
-  apiOrigin?: string
   /** 开发服务器配置，支持本地接口代理 */
   devServer?: Configuration['devServer']
 }
 
-/** 创建构建配置，支持自定义 API 地址和开发服务器选项 */
-export const createConfig = ({
-  apiOrigin = 'https://api.deepseek.com',
-  devServer,
-}: ConfigOptions = {}): Configuration => ({
+/** 创建构建配置，支持自定义开发服务器选项 */
+export const createConfig = ({ devServer }: ConfigOptions = {}): Configuration => ({
   mode: dev ? 'development' : 'production',
   entry: './src/main.tsx',
   output: {
@@ -80,13 +88,19 @@ export const createConfig = ({
       scriptLoading: 'defer',
       meta: { 'application-version': version },
     }),
-    new rspack.DefinePlugin({ __API_ORIGIN__: JSON.stringify(apiOrigin) }),
     new rspack.CopyRspackPlugin({
       patterns: [{ from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' }],
     }),
   ],
   performance: { hints: false },
-  devServer: { port: 8090, ...devServer },
+  devServer: {
+    port: 8090,
+    setupMiddlewares: (middlewares) => {
+      middlewares.unshift({ name: 'api-proxy', middleware: proxyMiddleware })
+      return middlewares
+    },
+    ...devServer,
+  },
 })
 
 // eslint-disable-next-line import/no-default-export

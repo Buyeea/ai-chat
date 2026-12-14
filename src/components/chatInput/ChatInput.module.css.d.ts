@@ -17,6 +17,16 @@ declare const styles: {
   readonly "toggleLabel": string;
   readonly "toggle": string;
   readonly "selected": string;
+  readonly "modelLabel": string;
+  readonly "modelMenu": string;
+  readonly "modelMenuIn": string;
+  readonly "modelMenuOption": string;
+  readonly "modelMenuOptionSelected": string;
+  readonly "modelMenuText": string;
+  readonly "modelMenuName": string;
+  readonly "modelMenuProvider": string;
+  readonly "modelMenuEmpty": string;
+  readonly "modelMenuAction": string;
   readonly "right": string;
   readonly "sendButton": string;
   readonly "disabled": string;

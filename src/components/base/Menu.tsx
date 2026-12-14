@@ -47,7 +47,10 @@ export const Menu = ({
                   key={option.key}
                   role="menuitem"
                   className={clsx(styles.option, option.danger && styles.danger)}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // 菜单挂在 body 上，但事件仍沿 React 树冒泡到触发元素的容器；
+                    // 不阻止的话，点会话菜单项会连带触发列表项的选中与收起侧边栏。
+                    event.stopPropagation()
                     setOpen(false)
                     option.onSelect()
                   }}

@@ -1,16 +1,72 @@
-.dialog {
-  --modal-header-gap: 7px;
-  width: 760px;
-  height: 500px;
-  max-height: calc(100vh - 32px);
-  padding: 19px 24px 22px;
+/* 设置整页外壳：「我的」与智能助理设置共用 */
+.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 12px 24px 0;
+  color: var(--dsw-alias-label-primary);
 }
 
-.dialogMain {
+.header {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 12px 0 10px;
+  font-size: 20px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.body {
   display: flex;
   flex: 1;
   min-height: 0;
-  color: var(--dsw-alias-label-primary);
+  padding-bottom: 12px;
+}
+
+/* 移动端分组卡片入口：滚动容器，卡片样式在 SettingsCards */
+.cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0 16px;
+  overflow-y: auto;
+}
+
+/* 移动端分组维护页：返回按钮 + 分组名 */
+.subHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 12px 0 4px;
+}
+
+.subTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.subContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 0;
+  overflow-y: auto;
 }
 
 .navigation {
@@ -172,6 +228,13 @@
   flex-wrap: wrap;
 }
 
+/* 系统提示词：标签、多行输入与说明纵向排列 */
+.systemPromptCell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .locationCell .text {
   flex: 1 0 auto;
   padding-right: 8px;
@@ -264,135 +327,7 @@
   color: var(--dsw-alias-state-error-primary);
 }
 
-.apiKey {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 4px;
-}
-
-.apiKeySaved,
-.apiKeyInput {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: var(--ds-control-height-xl);
-  font-size: 14px;
-  line-height: 24px;
-}
-
-.apiKeySaved {
-  justify-content: space-between;
-  padding: 0 10px 0 16px;
-  border-radius: 28px;
-  background-color: var(--dsw-specific-login-input);
-}
-
-.apiKeyMask {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--dsw-alias-label-caption);
-  user-select: none;
-}
-
-.apiKeyInput {
-  gap: 12px;
-  padding: 0 14px;
-  border-radius: 22px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  &:focus-within {
-    border-color: var(--dsw-alias-brand-primary);
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: var(--dsw-alias-label-primary);
-    font: inherit;
-    caret-color: var(--dsw-alias-brand-text);
-
-    &::placeholder {
-      color: var(--dsw-alias-label-caption);
-    }
-  }
-}
-
-.divider {
-  flex-shrink: 0;
-  width: 1px;
-  height: 20px;
-  background-color: var(--dsw-alias-border-l2);
-}
-
-.confirm {
-  flex-shrink: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--dsw-alias-brand-text);
-  font: inherit;
-  line-height: 22px;
-  cursor: pointer;
-
-  &:disabled {
-    color: var(--dsw-alias-label-caption);
-    cursor: default;
-  }
-}
-
 @media not all and (min-width: 768px) {
-  .dialog {
-    align-self: flex-end;
-    width: 100%;
-    max-width: none;
-    height: calc(100% - 64px);
-    max-height: 800px;
-    border-radius: 24px 24px 0 0;
-  }
-
-  .dialogMain {
-    flex-direction: column;
-  }
-
-  .navigation {
-    flex-direction: row;
-    width: auto;
-    margin: 6px -4px;
-    padding: 4px 0;
-    overflow-x: auto;
-  }
-
-  .navItem {
-    flex: 1 0 auto;
-    justify-content: center;
-    width: auto;
-    min-width: 108px;
-    margin: 0;
-    white-space: nowrap;
-
-    &:first-child {
-      margin-left: 4px;
-    }
-
-    &:last-child {
-      margin-right: 4px;
-    }
-  }
-
-  .content {
-    padding-top: 24px;
-    padding-left: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
   .text {
     padding-right: 8px;
   }
@@ -421,49 +356,8 @@
     flex: 1 1 auto;
   }
 
-  .apiKey {
-    padding-bottom: 0;
-  }
-
-  .apiKeySaved,
-  .apiKeyInput {
-    height: 52px;
-    padding: 0 12px 0 16px;
-    border: none;
-    border-radius: 40px;
-    background-color: var(--dsw-specific-login-input);
-    font-size: 16px;
-  }
-
-  .apiKeySaved svg {
-    width: 20px;
-    height: 20px;
-  }
-
   .cellButton svg {
     display: none;
-  }
-}
-
-.mobileConfirm {
-  display: block;
-  flex-shrink: 0;
-  width: calc(100% - 16px);
-  height: 52px;
-  margin: 16px 8px 0;
-  border: none;
-  border-radius: 100px;
-  background-color: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-static-neutral-bluish-00);
-  font: inherit;
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 500;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
 }
 
@@ -498,5 +392,520 @@
     white-space: normal;
     overflow-wrap: anywhere;
     max-width: 100%;
+  }
+}
+
+.configToolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 16px;
+}
+
+.configDescription {
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.configToolbar > button {
+  flex-shrink: 0;
+}
+
+.configList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.configEmpty {
+  padding: 48px 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.configCard {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+}
+
+.configCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.configName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.configActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.configMetaRow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.configMetaLabel {
+  flex-shrink: 0;
+  width: 72px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.configMetaValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.configMetaEmpty {
+  color: var(--dsw-alias-label-caption);
+}
+
+.configMetaRowTop {
+  align-items: flex-start;
+}
+
+.configMetaMultiline {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.configTags {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.configTag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* 默认模型标记：与能力标签同形，用品牌色区分 */
+.configDefaultTag {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.configCheckbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.configCheckboxInput {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+
+.configCheckboxText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.configCheckboxHint {
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.configDialog {
+  width: 460px;
+}
+
+.configForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 2px 0 4px;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+}
+
+.configField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.configFieldLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.configInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  outline: none;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.configTextarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  outline: none;
+  resize: vertical;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.configSelectWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  /* 箭头只作装饰，点击仍然落在下拉框上 */
+  & > svg {
+    position: absolute;
+    right: 14px;
+    color: var(--dsw-alias-label-caption);
+    pointer-events: none;
+  }
+}
+
+.configSelect {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 40px 0 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+
+  /* 展开的选项由系统绘制，指定底色避免深色主题下不可读 */
+  & option {
+    background-color: var(--dsw-specific-input-major);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.comboBox {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:focus-within {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.comboInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+}
+
+.comboStatusRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.comboStatus {
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.comboStatusError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* 失败原因单独一行，长地址也能折行 */
+.comboStatusDetail {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
+.comboMenu {
+  position: fixed;
+  z-index: 1050;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
+  overflow: hidden;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-inverted);
+  background: var(--dsw-specific-menu);
+  box-shadow:
+    0 0 1px 0 rgba(0, 0, 0, 0.2),
+    0 0 4px 0 rgba(0, 0, 0, 0.02),
+    0 12px 32px 0 rgba(0, 0, 0, 0.08);
+}
+
+.comboSearch {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-caption);
+}
+
+.comboSearchInput {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+}
+
+.comboList {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.comboOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.comboOptionActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.comboOptionText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.comboHint {
+  padding: 8px 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.comboHintError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.configLink {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-brand-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .page {
+    padding: 0 16px;
+  }
+
+  .header {
+    height: 60px;
+    padding: 12px 0 4px;
+  }
+
+  .body {
+    flex-direction: column;
+  }
+
+  .configToolbar {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .configToolbar > button {
+    width: 100%;
+  }
+
+  .configCard {
+    padding: 14px;
+  }
+
+  .configDialog {
+    width: 100%;
+  }
+
+  .configInput {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .configTextarea {
+    font-size: 16px;
+  }
+
+  .configSelect {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .comboBox {
+    height: 44px;
+  }
+
+  .comboInput {
+    font-size: 16px;
+  }
+
+  /* 移动端搜索框同样用 16px，避免 iOS 聚焦时缩放页面 */
+  .comboSearchInput {
+    font-size: 16px;
   }
 }

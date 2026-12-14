@@ -51,7 +51,8 @@ const AttachmentItem = ({
   const t = useTranslate()
   const { image, url, link } = useFileView(item.file, item.file.name)
   const task = useUploads((state) => state.tasks[item.id] ?? UPLOADING)
-  const status = task.status
+  // 当前协议不需要上传时附件已就绪，按普通完成态展示
+  const status = task.status === 'skipped' ? 'done' : task.status
   const error = task.status === 'error' ? t(task.error.key, task.error.params) : undefined
   // 过大、格式不支持等重试无效的失败只提示原因，需删除后再发送
   const retry = task.status === 'error' && task.retryable ? onRetry : undefined

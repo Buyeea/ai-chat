@@ -4,7 +4,12 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
+/**
+ * 模型使用的请求与流协议：
+ * - anthropic：Anthropic Messages，支持 thinking、扩展工具与随回复返回的标题；
+ * - openai：OpenAI Chat Completions 兼容接口，只能内联图片，没有扩展字段。
+ */
+export type ModelProtocol = 'anthropic' | 'openai'
 
 // ---------- 响应：内容块 ----------
 
@@ -126,13 +131,13 @@ export type ToolUseBlock = { type: 'tool_use'; id: string; name: string; input: 
 export type TextBlockParam = { type: 'text'; text: string }
 
 /**
- * 文件块：引用经 Files API 上传的文件，图片用 image、其余用 document；
+ * 文件块：默认引用经 Files API 上传的文件，图片用 image、其余用 document；
  * 图片请求需带 anthropic-beta: files-api-2025-04-14；扩展模式不支持 document，返回 400。
+ * 部分服务商不接受 file 形式的图片引用，此时图片改用内联 base64。
  */
-export type FileBlockParam = {
-  type: 'image' | 'document'
-  source: { type: 'file'; file_id: string }
-}
+export type FileBlockParam =
+  | { type: 'image' | 'document'; source: { type: 'file'; file_id: string } }
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
 
 /** 接口接受的调用块；历史只回传 kind 为 read_link 的调用 */
 export type ServerToolUseBlockParam = Pick<
@@ -173,12 +178,18 @@ export type DeepseekReadUrlTool = {
 }
 
 export type CreateMessageRequest = {
-  model: ChatModel
-  system: string
+  /** 模型管理里维护的模型 ID，原样提交给所选服务商 */
+  model: string
+  /** 输出 Token 上限；不填时用服务端默认值 */
+  max_tokens?: number
+  /** 模型卡片配置的系统提示；为空时不发送该字段 */
+  system?: string
   messages: MessageParam[]
   thinking: { type: 'enabled' | 'disabled' }
-  tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
-  safety_check: { level: 'high' }
+  /** DeepSeek Chat Engine 专属工具；服务商不支持扩展时不发送 */
+  tools?: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
+  /** DeepSeek Chat Engine 专属审核字段；服务商不支持扩展时不发送 */
+  safety_check?: { level: 'high' }
   title?: { enabled: boolean }
 }
 
