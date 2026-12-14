@@ -31,7 +31,7 @@ const sections: { value: AssistantSection; label: TranslationKey; icon?: ReactNo
 
 /**
  * 智能助理设置：由头像打开，不属于主导航。
- * 桌面端与「我的」同构：标题 + 左侧分组导航 + 右侧维护页；
+ * 桌面端左侧为与首页同款的侧边栏（标题 + 分组导航），右侧为维护页；
  * 移动端首屏是三张单行卡片，点卡片进入对应维护页，返回按钮逐级退回。
  */
 export const AssistantSettings = () => (useIsMobile() ? <MobileAssistant /> : <DesktopAssistant />)
@@ -88,27 +88,26 @@ const MobileAssistant = () => {
   )
 }
 
-/** 桌面端：左侧分组导航 + 右侧维护页，默认停在「智能助理模板」 */
+/** 桌面端：左侧首页同款侧边栏 + 右侧维护页，默认停在「智能助理模板」 */
 const DesktopAssistant = () => {
   const t = useTranslate()
   const section = useAssistantSection() ?? 'template'
   const assistantName = useAssistantName()
   const assistantAvatar = useSettings((state) => state.assistantAvatar)
   return (
-    <div className={pageStyles.page}>
-      <div className={pageStyles.header}>{t('assistantSettingsTitle')}</div>
-      <div className={pageStyles.body}>
-        <div role="tablist" className={pageStyles.navigation}>
+    <div className={styles.desktopPage}>
+      <aside className={styles.sidebar}>
+        <div className={styles.sidebarTop}>
+          <div className={styles.sidebarTitle}>{t('assistantSettingsTitle')}</div>
+        </div>
+        <div role="tablist" className={styles.navigation}>
           {sections.map((item) => (
             <button
               key={item.value}
               type="button"
               role="tab"
               aria-selected={section === item.value}
-              className={clsx(
-                pageStyles.navItem,
-                section === item.value && pageStyles.navItemActive
-              )}
+              className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
               onClick={() => setAssistantSection(item.value)}
             >
               {item.value === 'template' ? (
@@ -120,9 +119,9 @@ const DesktopAssistant = () => {
             </button>
           ))}
         </div>
-        <div role="tabpanel" className={pageStyles.content}>
-          <SectionContent section={section} />
-        </div>
+      </aside>
+      <div role="tabpanel" className={styles.desktopContent}>
+        <SectionContent section={section} />
       </div>
     </div>
   )

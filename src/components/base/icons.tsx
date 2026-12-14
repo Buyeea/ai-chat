@@ -39,11 +39,18 @@ export const IconChevronLeftOutline20 = () => (
   </svg>
 )
 
-/** 主导航：首页（对话） */
-export const IconHomeOutline20 = () => (
+/** 主导航：话题（对话），前后错位的双气泡 */
+export const IconTopicOutline20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
-      d="M2.9 8.55L10 2.8l7.1 5.75v7.45a1 1 0 0 1-1 1h-4.2v-5.1H8.1v5.1H3.9a1 1 0 0 1-1-1V8.55Z"
+      d="M6.6 6.2V5a2.6 2.6 0 0 1 2.6-2.6h5.4A2.6 2.6 0 0 1 17.2 5v4.8a2.6 2.6 0 0 1-2.6 2.6h-1.4"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M5.4 6.2h5.2a2.6 2.6 0 0 1 2.6 2.6v4.4a2.6 2.6 0 0 1-2.6 2.6H8.8L5.4 18v-2.2a2.6 2.6 0 0 1-2.6-2.6V8.8a2.6 2.6 0 0 1 2.6-2.6Z"
       stroke="currentColor"
       strokeWidth={1.4}
       strokeLinejoin="round"

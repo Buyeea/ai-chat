@@ -35,3 +35,10 @@
   background-color: var(--dsw-specific-sidebar-fill);
   user-select: none;
 }
+
+/* 移动端话题页使用页面基础底色，吸顶标题底色同步，避免滚动时露出侧栏底色 */
+@media not all and (min-width: 768px) {
+  .sectionHeader {
+    background-color: var(--dsw-alias-bg-base);
+  }
+}

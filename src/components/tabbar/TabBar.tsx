@@ -7,7 +7,7 @@ import { AssistantAvatar } from '../base/AssistantAvatar.js'
 import {
   IconCompassOutline20,
   IconFolderOutline20,
-  IconHomeOutline20,
+  IconTopicOutline20,
   IconUserOutline20,
 } from '../base/icons.js'
 import {
@@ -20,7 +20,7 @@ import { useAssistantName } from '../assistant/assistantName.js'
 import styles from './TabBar.module.css'
 
 const tabs: { value: Tab; label: TranslationKey; icon: ReactNode }[] = [
-  { value: 'home', label: 'tabHome', icon: <IconHomeOutline20 /> },
+  { value: 'home', label: 'tabHome', icon: <IconTopicOutline20 /> },
   { value: 'files', label: 'tabFiles', icon: <IconFolderOutline20 /> },
   { value: 'discover', label: 'tabDiscover', icon: <IconCompassOutline20 /> },
   { value: 'mine', label: 'tabMine', icon: <IconUserOutline20 /> },
