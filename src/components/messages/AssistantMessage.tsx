@@ -102,7 +102,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 <button
                   type="button"
                   className={styles.noticeAction}
-                  onClick={() => openSettings('provider')}
+                  onClick={() => openSettings('models')}
                 >
                   {t('checkProviderSettings')}
                 </button>

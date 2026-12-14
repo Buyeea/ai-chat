@@ -11,7 +11,6 @@ import { classifyApiError } from '../../services/api/errors.js'
 import {
   addModel,
   getModelApiUrl,
-  removeModel,
   updateModel,
   useSettings,
   type ModelCapability,
@@ -23,20 +22,12 @@ import { isWebUrl } from '../../utils/url.js'
 import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
-import {
-  IconCheckOutline16,
-  IconChevronDownOutline14,
-  IconCopyOutline16,
-  IconEditOutline16,
-  IconPlusOutline16,
-  IconSearchOutline16,
-  IconTrashOutline16,
-} from '../base/icons.js'
+import { IconCheckOutline16, IconChevronDownOutline14, IconSearchOutline16 } from '../base/icons.js'
 import { Modal } from '../base/Modal.js'
 import { showToast } from '../base/toastState.js'
 import styles from './Settings.module.css'
 
-type ModelDraft = {
+export type ModelDraft = {
   /** null 表示新增 */
   id: string | null
   /** 由复制打开：预填原模型，确定后才新增 */
@@ -58,7 +49,8 @@ type ModelDraft = {
   isDefault: boolean
 }
 
-const EMPTY_DRAFT: ModelDraft = {
+/** 新增模型的初始草稿；capabilities 每次返回新数组，避免多个表单共享同一引用 */
+export const createEmptyModelDraft = (): ModelDraft => ({
   id: null,
   copy: false,
   provider: '',
@@ -71,7 +63,16 @@ const EMPTY_DRAFT: ModelDraft = {
   ttsProvider: '',
   titleModel: '',
   isDefault: false,
-}
+})
+
+/** 由已有模型构造编辑或复制草稿：复制不继承默认标记 */
+export const createModelDraft = (model: ModelConfig, copy: boolean): ModelDraft => ({
+  ...model,
+  id: copy ? null : model.id,
+  copy,
+  capabilities: [...model.capabilities],
+  isDefault: copy ? false : model.isDefault,
+})
 
 type ModelListState = {
   status: 'idle' | 'loading' | 'ready' | 'missingKey' | 'error'
@@ -113,46 +114,39 @@ const useProviderModels = (provider: Provider | undefined) => {
   return { ...state, refresh: () => setAttempt((value) => value + 1) }
 }
 
-/** 模型管理：本地保存的模型配置清单，支持新增、编辑、复制和删除。 */
-export const ModelSettings = () => {
+/**
+ * 模型新增、编辑与复制的弹窗：自包含表单状态，保存时保留已学到的扩展与图片支持状态。
+ * 父组件用 key 重新挂载来切换编辑对象。
+ */
+export const ModelDialog = ({ initial, onClose }: { initial: ModelDraft; onClose: () => void }) => {
   const t = useTranslate()
-  const models = useSettings((state) => state.models)
+  const formId = useId()
+  const modelMenuId = useId()
+  const providerMenuId = useId()
   const providers = useSettings((state) => state.providers)
-  const [draft, setDraft] = useState<ModelDraft | null>(null)
+  const models = useSettings((state) => state.models)
+  const [draft, setDraft] = useState(initial)
   const [error, setError] = useState<TranslationKey | null>(null)
+  const [modelsOpen, setModelsOpen] = useState(false)
+  const [modelQuery, setModelQuery] = useState('')
+  const [activeModelIndex, setActiveModelIndex] = useState(-1)
+  const [providersOpen, setProvidersOpen] = useState(false)
+  const [providerQuery, setProviderQuery] = useState('')
+  const [activeProviderIndex, setActiveProviderIndex] = useState(-1)
+  const modelInputRef = useRef<HTMLInputElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const modelListRef = useRef<HTMLDivElement>(null)
+  const providerListRef = useRef<HTMLDivElement>(null)
+  // Esc 关闭后把焦点还给输入框时，避免 onFocus 立刻重新打开下拉
+  const skipFocusOpenRef = useRef(false)
 
-  const openAdd = () => {
+  const onChange = (update: Partial<ModelDraft>) => {
     setError(null)
-    setDraft({ ...EMPTY_DRAFT, capabilities: [...EMPTY_DRAFT.capabilities] })
-  }
-
-  const openEdit = (model: ModelConfig) => {
-    setError(null)
-    setDraft({ ...model, copy: false, capabilities: [...model.capabilities] })
-  }
-
-  /** 复制只预填表单，确定后才新增；复制出的模型不继承默认标记。 */
-  const openCopy = (model: ModelConfig) => {
-    setError(null)
-    setDraft({
-      ...model,
-      id: null,
-      copy: true,
-      capabilities: [...model.capabilities],
-      isDefault: false,
-    })
-  }
-
-  const close = () => {
-    setDraft(null)
-    setError(null)
+    setDraft((current) => ({ ...current, ...update }))
   }
 
   /** 保存时保留已学到的扩展与图片支持状态，只在请求地址变化时重新学习 */
   const submit = () => {
-    if (!draft) {
-      return
-    }
     const providerName = draft.provider.trim()
     const modelId = draft.modelId.trim()
     const apiUrl = draft.apiUrl.trim()
@@ -199,124 +193,10 @@ export const ModelSettings = () => {
     } else {
       updateModel(draft.id, model)
     }
-    close()
     showToast({ key: 'modelSaved' })
+    onClose()
   }
 
-  return (
-    <>
-      <div className={styles.configToolbar}>
-        <div className={styles.configDescription}>{t('modelDescription')}</div>
-        <Button variant="outlined" size="m" className={styles.cellButton} onClick={openAdd}>
-          <IconPlusOutline16 />
-          {t('modelAdd')}
-        </Button>
-      </div>
-      {models.length === 0 ? (
-        <div className={styles.configEmpty}>{t('modelEmpty')}</div>
-      ) : (
-        <div className={styles.configList}>
-          {models.map((model) => (
-            <div key={model.id} className={styles.configCard}>
-              <div className={styles.configCardHeader}>
-                <div className={styles.configName} title={model.modelId}>
-                  {model.modelId}
-                </div>
-                {model.isDefault ? (
-                  <span className={styles.configDefaultTag}>{t('modelDefaultBadge')}</span>
-                ) : null}
-                <div className={styles.configActions}>
-                  <IconButton
-                    icon={<IconEditOutline16 />}
-                    tooltip={t('modelEdit')}
-                    onClick={() => openEdit(model)}
-                  />
-                  <IconButton
-                    icon={<IconCopyOutline16 />}
-                    tooltip={t('copy')}
-                    onClick={() => openCopy(model)}
-                  />
-                  <IconButton
-                    icon={<IconTrashOutline16 />}
-                    tooltip={t('delete')}
-                    onClick={() => {
-                      removeModel(model.id)
-                      showToast({ key: 'modelDeleted' })
-                    }}
-                  />
-                </div>
-              </div>
-              <ModelMetaRow label={t('modelProviderLabel')} value={model.provider} />
-              <ModelMetaRow
-                label={t('modelApiUrlLabel')}
-                value={
-                  getModelApiUrl(
-                    model,
-                    providers.find((item) => item.name === model.provider)
-                  ) || t('modelValueEmpty')
-                }
-              />
-            </div>
-          ))}
-        </div>
-      )}
-      {draft ? (
-        <ModelDialog
-          draft={draft}
-          providers={providers}
-          error={error}
-          onChange={(update) => {
-            setError(null)
-            setDraft((current) => (current ? { ...current, ...update } : current))
-          }}
-          onSubmit={submit}
-          onClose={close}
-        />
-      ) : null}
-    </>
-  )
-}
-
-const ModelMetaRow = ({ label, value }: { label: string; value: string }) => (
-  <div className={styles.configMetaRow}>
-    <span className={styles.configMetaLabel}>{label}</span>
-    <span className={styles.configMetaValue} title={value}>
-      {value}
-    </span>
-  </div>
-)
-
-const ModelDialog = ({
-  draft,
-  providers,
-  error,
-  onChange,
-  onSubmit,
-  onClose,
-}: {
-  draft: ModelDraft
-  providers: Provider[]
-  error: TranslationKey | null
-  onChange: (update: Partial<ModelDraft>) => void
-  onSubmit: () => void
-  onClose: () => void
-}) => {
-  const t = useTranslate()
-  const formId = useId()
-  const modelMenuId = useId()
-  const providerMenuId = useId()
-  const [modelsOpen, setModelsOpen] = useState(false)
-  const [modelQuery, setModelQuery] = useState('')
-  const [activeModelIndex, setActiveModelIndex] = useState(-1)
-  const [providersOpen, setProvidersOpen] = useState(false)
-  const [providerQuery, setProviderQuery] = useState('')
-  const [activeProviderIndex, setActiveProviderIndex] = useState(-1)
-  const modelInputRef = useRef<HTMLInputElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const modelListRef = useRef<HTMLDivElement>(null)
-  const providerListRef = useRef<HTMLDivElement>(null)
-  // Esc 关闭后把焦点还给输入框时，避免 onFocus 立刻重新打开下拉
-  const skipFocusOpenRef = useRef(false)
   const providerNames = [...new Set(providers.map((item) => item.name))]
   // 已保存的朗读服务商可能已被删除，仍作为选项展示，避免选择框显示为空
   const ttsProviderNames =
@@ -489,7 +369,7 @@ const ModelDialog = ({
         className={styles.configForm}
         onSubmit={(event) => {
           event.preventDefault()
-          onSubmit()
+          submit()
         }}
       >
         {error ? (

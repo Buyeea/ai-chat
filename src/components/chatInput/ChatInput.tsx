@@ -416,7 +416,7 @@ const ModelToggle = ({
                     className={styles.modelMenuAction}
                     onClick={() => {
                       setOpen(false)
-                      openSettings('model')
+                      openSettings('models')
                     }}
                   >
                     {t('chatModelManage')}

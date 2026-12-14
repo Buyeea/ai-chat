@@ -5,8 +5,8 @@ import { getConversationModel, getModelBackend } from '../../services/settings.j
 /** 「我的」页的分组：通用设置 / 数据管理 */
 export type MineSection = 'general' | 'data'
 
-/** 智能助理设置页的分组：智能助理模板 / 自定义模型服务商 / 自定义模型 */
-export type AssistantSection = 'template' | 'provider' | 'model'
+/** 智能助理设置页的分组：智能助理模板 / 自定义模型（服务商与模型合并在一页） */
+export type AssistantSection = 'template' | 'models'
 
 /** 设置入口接受的任意分组 */
 export type SettingsSection = MineSection | AssistantSection
@@ -34,7 +34,7 @@ export const setAssistantSection = (section: AssistantSection | null) =>
 
 /** 判断是否为智能助理设置页的合法分组，避免把事件对象等无关值存进来 */
 const isAssistantSection = (value: unknown): value is AssistantSection =>
-  value === 'template' || value === 'provider' || value === 'model'
+  value === 'template' || value === 'models'
 
 /** 打开智能助理设置整页；不传分组时停在卡片入口 */
 export const openAssistantSettings = (section: AssistantSection | null = null) => {
@@ -45,7 +45,7 @@ export const openAssistantSettings = (section: AssistantSection | null = null) =
 export const closeAssistantSettings = () =>
   store.setState({ assistantOpen: false, assistant: null })
 
-/** 打开设置分组：通用与数据在「我的」，模板、服务商与模型在智能助理设置 */
+/** 打开设置分组：通用与数据在「我的」，模板与自定义模型在智能助理设置 */
 export const openSettings = (section: SettingsSection) => {
   if (section === 'general' || section === 'data') {
     store.setState({ mine: section })
@@ -56,8 +56,7 @@ export const openSettings = (section: SettingsSection) => {
 }
 
 /**
- * 对话当前可用的模型后端：没有选模型（也没有默认模型）时打开「自定义模型」，
- * 服务商被删除或没有 API Key 时打开「自定义模型服务商」，返回 null 表示不能发起请求。
+ * 对话当前可用的模型后端：没有可用模型时打开「自定义模型」分组，返回 null 表示不能发起请求。
  */
 export const ensureChatBackend = (sessionId: string | null) => {
   const model = getConversationModel(sessionId)
@@ -65,6 +64,6 @@ export const ensureChatBackend = (sessionId: string | null) => {
   if (backend) {
     return backend
   }
-  openSettings(model ? 'provider' : 'model')
+  openSettings('models')
   return null
 }

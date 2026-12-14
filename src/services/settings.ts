@@ -33,7 +33,7 @@ export type ModelCapability = 'text' | 'thinking' | 'search' | 'readLink' | 'vis
 /** 模型配置；聊天请求使用它的 modelId 与 apiUrl，鉴权使用所属服务商的 API Key */
 export type ModelConfig = {
   id: string
-  /** 服务商名称；保存快照，服务商被删除后仍可展示 */
+  /** 服务商名称；保存快照，服务商被删除后仍可展示；服务商改名时同步更新 */
   provider: string
   modelId: string
   /** 完整的请求地址，协议由它自己体现；留空时按所属服务商的 BaseUrl 与协议拼接 */
@@ -590,13 +590,26 @@ export const updateProvider = (
   update: ProviderInput,
   capabilities: ProviderCapabilities
 ) => {
+  const { providers, models } = useSettings.getState()
+  const previous = providers.find((provider) => provider.id === id)
   saveProviders(
-    useSettings
-      .getState()
-      .providers.map((provider) =>
-        provider.id === id ? { ...provider, ...update, ...capabilities } : provider
-      )
+    providers.map((provider) =>
+      provider.id === id ? { ...provider, ...update, ...capabilities } : provider
+    )
   )
+  // 模型按服务商名称引用，改名时同步更新引用，避免模型失去所属服务商
+  if (previous && previous.name !== update.name) {
+    const renamed = models.map((model) => {
+      const provider = model.provider === previous.name ? update.name : model.provider
+      const ttsProvider = model.ttsProvider === previous.name ? update.name : model.ttsProvider
+      return provider === model.provider && ttsProvider === model.ttsProvider
+        ? model
+        : { ...model, provider, ttsProvider }
+    })
+    if (renamed.some((model, index) => model !== models[index])) {
+      saveModels(renamed)
+    }
+  }
 }
 
 export const removeProvider = (id: string) => {

@@ -416,6 +416,13 @@
   flex-shrink: 0;
 }
 
+/* 合并页工具栏的两个新增入口并排显示 */
+.configToolbarActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
 .configList {
   display: flex;
   flex-direction: column;
@@ -499,6 +506,54 @@
 .configMetaMultiline {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* 服务商分组的折叠箭头：收起时旋转为向右 */
+.groupChevron {
+  display: flex;
+  transition: transform var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.groupChevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+/* 服务商分组头部的模型数量 */
+.groupCount {
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* 服务商分组内的模型列表：与服务商信息用分隔线隔开 */
+.providerModels {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.modelRow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 分组内添加模型的按钮：桌面贴左，移动端整行 */
+.providerAddModel {
+  margin-top: 12px;
+}
+
+/* 未关联服务商分组的说明 */
+.orphanHint {
+  margin-top: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .configTags {
@@ -870,8 +925,17 @@
     gap: 12px;
   }
 
-  .configToolbar > button {
+  .configToolbarActions {
     width: 100%;
+  }
+
+  .configToolbarActions > button {
+    flex: 1;
+  }
+
+  .providerAddModel {
+    width: 100%;
+    min-height: 44px;
   }
 
   .configCard {

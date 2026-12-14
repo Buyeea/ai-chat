@@ -1,12 +1,11 @@
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
-import { IconChevronLeftOutline20, IconModelOutline16, IconServerOutline16 } from '../base/icons.js'
+import { IconChevronLeftOutline20, IconModelOutline16 } from '../base/icons.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { AssistantAvatar } from '../base/AssistantAvatar.js'
 import { IconButton } from '../base/IconButton.js'
-import { ModelSettings } from '../settings/ModelSettings.js'
-import { ProviderSettings } from '../settings/ProviderSettings.js'
+import { ModelServicesSettings } from '../settings/ModelServicesSettings.js'
 import { SettingsCards } from '../settings/SettingsCards.js'
 import { useSettings } from '../../services/settings.js'
 import {
@@ -24,12 +23,7 @@ import styles from './AssistantSettings.module.css'
 const sections: { value: AssistantSection; label: TranslationKey; icon?: ReactNode }[] = [
   { value: 'template', label: 'assistantTemplateOption' },
   {
-    value: 'provider',
-    label: 'assistantProviderOption',
-    icon: <IconServerOutline16 />,
-  },
-  {
-    value: 'model',
+    value: 'models',
     label: 'assistantModelOption',
     icon: <IconModelOutline16 />,
   },
@@ -134,12 +128,6 @@ const DesktopAssistant = () => {
   )
 }
 
-/** 分组维护页：桌面端与移动端共用 */
+/** 分组维护页：桌面端与移动端共用；自定义模型页内再按服务商分组展示模型 */
 const SectionContent = ({ section }: { section: AssistantSection }) =>
-  section === 'template' ? (
-    <AssistantTemplateSettings />
-  ) : section === 'provider' ? (
-    <ProviderSettings />
-  ) : (
-    <ModelSettings />
-  )
+  section === 'template' ? <AssistantTemplateSettings /> : <ModelServicesSettings />

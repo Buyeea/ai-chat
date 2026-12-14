@@ -32,7 +32,6 @@ export const en = {
   assistantNameHint:
     'Leave empty to use "Assistant". Shown under the avatar in the desktop nav and in the home header',
   assistantTemplateOption: 'Assistant template',
-  assistantProviderOption: 'Custom model providers',
   assistantModelOption: 'Custom models',
   filesPlaceholder: 'Files are coming soon',
   discoverPlaceholder: 'Discover is coming soon',
@@ -127,13 +126,24 @@ export const en = {
   settingsLocationRegion: 'Select country or region',
   settingDialogAsideGeneralOptionLabel: 'General',
   settingDialogAsideDataOptionLabel: 'Data',
-  providerDescription:
-    'Stored on this device only. These entries do not change the endpoint used for chats.',
+  modelServiceDescription:
+    'Providers and their models are stored on this device only. These entries do not change the endpoint used by chats.',
+  modelServiceEmpty:
+    'No providers or models yet. Select "Add provider" or "Add model" to create one.',
+  modelGroupCount: '{count} models',
+  modelGroupEmpty: 'No models',
+  modelOrphanGroupTitle: 'Unlinked provider',
+  modelOrphanGroupHint:
+    'The provider saved for these models no longer exists. Edit them to choose another provider, or delete them.',
+  providerDeleteTitle: 'Delete provider',
+  providerDeleteWithModelsDescription:
+    'Provider "{name}" has {count} models. Deleting it keeps these models and shows them as having no linked provider. Delete anyway?',
+  collapseGroup: 'Collapse',
+  expandGroup: 'Expand',
   providerAdd: 'Add provider',
   providerAddTitle: 'Add provider',
   providerEditTitle: 'Edit provider',
   providerEdit: 'Edit provider',
-  providerEmpty: 'No providers yet. Select "Add provider" to create one.',
   providerNameLabel: 'Provider',
   providerNamePlaceholder: 'e.g. DeepSeek',
   providerBaseUrlLabel: 'BaseUrl',
@@ -154,14 +164,11 @@ export const en = {
   providerCopyTitle: 'Copy provider',
   providerDeleted: 'Provider deleted',
   providerSaved: 'Provider saved',
-  modelDescription:
-    'Stored on this device only. These entries do not change the chat request endpoint or authentication.',
   modelAdd: 'Add model',
   modelAddTitle: 'Add model',
   modelCopyTitle: 'Copy model',
   modelEditTitle: 'Edit model',
   modelEdit: 'Edit model',
-  modelEmpty: 'No models yet. Select "Add model" to create one.',
   modelProviderLabel: 'Provider',
   modelProviderPlaceholder: 'e.g. DeepSeek',
   modelProviderSelect: 'Choose provider',
