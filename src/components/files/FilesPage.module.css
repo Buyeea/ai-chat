@@ -79,15 +79,15 @@
   text-overflow: ellipsis;
 }
 
-/* 存储位置卡片：文件夹名称与选择/切换/授权按钮 */
+/* 存储位置卡片：紧凑显示文件夹名称与选择/切换/授权按钮 */
 .location {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 10px;
+  gap: 6px;
   box-sizing: border-box;
-  margin: 0 0 12px;
-  padding: 12px;
+  margin: 0 0 8px;
+  padding: 10px;
   border-radius: 12px;
   background-color: var(--dsw-alias-button-elevated-fill);
   box-shadow:
@@ -102,8 +102,8 @@
 }
 
 .locationLabel {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
   color: var(--dsw-alias-label-tertiary);
   user-select: none;
 }
@@ -113,20 +113,30 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+
+  & > button {
+    flex-shrink: 0;
+  }
 }
 
 .locationIcon {
   display: flex;
   flex-shrink: 0;
   color: var(--dsw-alias-brand-primary);
+
+  svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
 }
 
 .locationName {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13px;
+  line-height: 20px;
   font-weight: 500;
   color: var(--dsw-alias-label-primary);
   white-space: nowrap;
@@ -140,8 +150,12 @@
 
 .locationActions {
   display: flex;
-  flex-direction: column;
   gap: 8px;
+
+  & > button {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 /* 文件浏览器与列表 */
@@ -618,7 +632,7 @@
   }
 
   .location {
-    margin-bottom: 12px;
+    margin-bottom: 8px;
   }
 
   .browser {
