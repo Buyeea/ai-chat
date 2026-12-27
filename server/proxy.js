@@ -40,17 +40,36 @@ const DROP_REQUEST_HEADERS = new Set([
 /** 不把上游的连接相关头、长度与 Cookie 透传给浏览器；长度交由 Node 重新分块 */
 const DROP_RESPONSE_HEADERS = new Set([...HOP_BY_HOP, 'content-length', 'set-cookie'])
 
-const isLoopback = (address) => {
+const isPrivateIPv4 = (address) => {
+  const parts = address.split('.')
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part) || Number(part) > 255)) {
+    return false
+  }
+  const [first, second] = parts.map(Number)
+  return (
+    first === 10 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168)
+  )
+}
+
+/** 本机或局域网来源：开发与预览服务器默认供本机、同一局域网设备（如手机）访问 */
+const isLocalNetwork = (address) => {
   if (!address) {
     return false
   }
   const value = address.toLowerCase()
-  return (
-    value === '::1' ||
-    value === '127.0.0.1' ||
-    value === '::ffff:127.0.0.1' ||
-    value.startsWith('127.')
-  )
+  if (value === '::1' || value.startsWith('127.')) {
+    return true
+  }
+  if (value.startsWith('::ffff:')) {
+    const mapped = value.slice('::ffff:'.length)
+    return mapped.startsWith('127.') || isPrivateIPv4(mapped)
+  }
+  if (value.startsWith('fc') || value.startsWith('fd') || value.startsWith('fe80:')) {
+    return true
+  }
+  return isPrivateIPv4(value)
 }
 
 /** 解析 /__proxy/<scheme>/<host>/<path>?<query>；非法或不允许的目标返回 null */
@@ -125,12 +144,13 @@ export const isProxyRequest = (url) => typeof url === 'string' && url.startsWith
 
 /**
  * 转发一次请求；供开发服务器中间件与 `pnpm start` 的静态服务器共用。
- * 默认只接受本机连接，避免开发服务器暴露到局域网后成为开放代理。
+ * 默认接受本机与局域网设备（如手机）的连接，公网来源需设置 PROXY_ALLOW_REMOTE=1，
+ * 避免开发服务器暴露到公网后成为开放代理。
  */
 export const proxyRequest = (req, res) => {
-  if (process.env.PROXY_ALLOW_REMOTE !== '1' && !isLoopback(req.socket.remoteAddress)) {
+  if (process.env.PROXY_ALLOW_REMOTE !== '1' && !isLocalNetwork(req.socket.remoteAddress)) {
     res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' })
-    res.end('Proxy is limited to local connections')
+    res.end('Proxy is limited to local network connections')
     return
   }
   if (req.url === HEALTH_PATH) {
