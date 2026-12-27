@@ -4,15 +4,15 @@ import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { IconEditOutline16 } from '../base/icons.js'
 import { getFileViewType, isImage } from '../../services/attachments.js'
-import { editMessage, retryUpload } from '../../services/chat/store.js'
+import { editMessage, retryUpload } from '../../services/topic/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
-import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
+import type { UserMessage as UserMessageType } from '../../services/topic/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
-import { ContextChips } from '../chatInput/ContextChips.js'
+import { ContextChips } from '../topicInput/ContextChips.js'
 import { openAddContextMenu, selectedTextWithin } from '../contextMenu/addContext.js'
-import { messageSelectionContext, userMessageContext } from '../../services/chat/context.js'
-import { ensureChatBackend } from '../settings/settingsPageState.js'
+import { messageSelectionContext, userMessageContext } from '../../services/topic/context.js'
+import { ensureTopicBackend } from '../settings/settingsPageState.js'
 import {
   BranchSwitcher,
   type MessageVersions,
@@ -23,7 +23,7 @@ import { CopyButton } from './CopyButton.js'
 import styles from './UserMessage.module.css'
 
 export const UserMessage = memo(function UserMessage({
-  sessionId,
+  topicId,
   message,
   retryUploadId,
   isFirst,
@@ -32,7 +32,7 @@ export const UserMessage = memo(function UserMessage({
   versions,
   onSelectVersion,
 }: {
-  sessionId: string
+  topicId: string
   message: UserMessageType
   /** 回答因补传附件失败可重试时为该回答 id */
   retryUploadId: string | null
@@ -58,11 +58,7 @@ export const UserMessage = memo(function UserMessage({
   }, [editing, draft])
 
   const sendEdit = () => {
-    if (
-      canSend &&
-      ensureChatBackend(sessionId) &&
-      editMessage(sessionId, message.id, draft.trim())
-    ) {
+    if (canSend && ensureTopicBackend(topicId) && editMessage(topicId, message.id, draft.trim())) {
       stopReadAloud()
       setEditing(false)
     }
@@ -98,7 +94,7 @@ export const UserMessage = memo(function UserMessage({
             <MessageFile
               key={file.id}
               file={file}
-              onRetry={retryUploadId ? () => retryUpload(sessionId, retryUploadId) : null}
+              onRetry={retryUploadId ? () => retryUpload(topicId, retryUploadId) : null}
             />
           ))}
         </div>

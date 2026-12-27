@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { getFileExt } from '../attachments.js'
-import type { SessionFileLink } from '../chat/types.js'
+import type { TopicFileLink } from '../topic/types.js'
 import {
   clearRootHandle,
   createLocationId,
@@ -568,7 +568,7 @@ export const chooseFileLocation = async () => {
     return
   }
   try {
-    const handle = await showPicker({ id: 'chat-demo-files', mode: 'readwrite' })
+    const handle = await showPicker({ id: 'topic-demo-files', mode: 'readwrite' })
     await adoptLocation(handle, 'disk', true)
   } catch (error) {
     if (errorName(error) === 'AbortError') {
@@ -1113,11 +1113,11 @@ export const listFileSubdirectories = async (path: string[]): Promise<string[]> 
 }
 
 /**
- * 解析会话关联位置对应的目录或文件句柄，供聊天时自动携带工作区或文件内容。
+ * 解析话题关联位置对应的目录或文件句柄，供话题时自动携带工作区或文件内容。
  * 当前存储位置与关联不一致、或未授权访问时返回 null。
  */
 export const resolveLinkedFileSource = async (
-  link: SessionFileLink
+  link: TopicFileLink
 ): Promise<
   { kind: 'directory'; handle: DirectoryHandle } | { kind: 'file'; handle: FileHandle } | null
 > => {

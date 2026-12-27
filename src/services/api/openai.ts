@@ -10,13 +10,13 @@ type OpenAIContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } }
 
-type OpenAIChatMessage =
+type OpenAIMessage =
   | { role: 'system' | 'assistant'; content: string }
   | { role: 'user'; content: string | OpenAIContentPart[] }
 
-export type OpenAIChatRequest = {
+export type OpenAIRequest = {
   model: string
-  messages: OpenAIChatMessage[]
+  messages: OpenAIMessage[]
   stream: true
   max_tokens?: number
 }
@@ -73,8 +73,8 @@ const toAssistantContent = (
  * 请求体只带两种协议通用的字段：扩展字段、thinking、latest_reminder 都不发送。
  * 系统提示并入首条 system 消息；没有正文的历史回答整条省略，避免发送空内容。
  */
-export const buildOpenAIRequest = (body: CreateMessageRequest): OpenAIChatRequest => {
-  const messages: OpenAIChatMessage[] = []
+export const buildOpenAIRequest = (body: CreateMessageRequest): OpenAIRequest => {
+  const messages: OpenAIMessage[] = []
   if (body.system?.trim()) {
     messages.push({ role: 'system', content: body.system })
   }

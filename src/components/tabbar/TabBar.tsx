@@ -28,7 +28,7 @@ const tabs: { value: Tab; label: TranslationKey; icon: ReactNode }[] = [
 
 /**
  * 主导航：桌面端为最左侧竖栏，顶部是与主导航同款的智能助理入口（仅头像尺寸保持原样）；
- * 移动端为底部栏，不显示该入口。移动端聊天页整页显示，不渲染本导航
+ * 移动端为底部栏，不显示该入口。移动端话题页整页显示，不渲染本导航
  */
 export const TabBar = () => {
   const t = useTranslate()

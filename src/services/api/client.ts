@@ -14,7 +14,7 @@ import type {
 
 /**
  * 接口地址由模型管理里的模型与服务商决定：
- * 聊天用模型的完整 API Url，附件与语音按服务商 BaseUrl 推导，不再使用应用内置地址。
+ * 话题用模型的完整 API Url，附件与语音按服务商 BaseUrl 推导，不再使用应用内置地址。
  */
 const FILES_BETA = 'files-api-2025-04-14'
 
@@ -189,7 +189,7 @@ const filesBaseUrl = (apiUrl: string) => apiUrl.replace(/\/+$/, '').replace(/\/m
 const anthropicHeaders = (apiKey: string, beta: boolean): Record<string, string> => ({
   // DeepSeek 兼容接口的鉴权方式，也可使用 Authorization: Bearer。
   'x-api-key': apiKey,
-  // Files API 和通过 file_id 引用图片时必传；纯文本聊天无需携带。
+  // Files API 和通过 file_id 引用图片时必传；纯文本话题无需携带。
   ...(beta ? { 'anthropic-beta': FILES_BETA } : {}),
 })
 
@@ -290,7 +290,7 @@ export const fetchProviderModels = async (
 }
 
 /**
- * POST {files}/files 上传附件（不设过期时间，会话里的历史附件一直可用）。
+ * POST {files}/files 上传附件（不设过期时间，话题里的历史附件一直可用）。
  * purpose 为 null 时不传该字段（图片）；purpose 必须排在 file 之前。
  */
 export const uploadFile = async (

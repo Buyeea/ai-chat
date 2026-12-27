@@ -1,8 +1,9 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { LEGACY_FILE_DB, isLegacyFilesMigrated, markLegacyFilesMigrated } from '../legacyData.js'
 import type { DirectoryHandle } from './types.js'
 
-/** 文件页的本地配置单独存库，避免与对话数据的事务和版本升级耦合 */
-const DB_NAME = 'chat-demo-files'
+/** 文件页的本地配置单独存库，避免与话题数据的事务和版本升级耦合 */
+const DB_NAME = 'topic-demo-files'
 const DB_VERSION = 3
 const ROOT_KEY = 'root'
 
@@ -44,8 +45,8 @@ interface FilesDB extends DBSchema {
 
 let dbPromise: Promise<IDBPDatabase<FilesDB>> | null = null
 
-const getDB = () =>
-  (dbPromise ??= openDB<FilesDB>(DB_NAME, DB_VERSION, {
+const openFilesDB = () =>
+  openDB<FilesDB>(DB_NAME, DB_VERSION, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('locations')) {
         db.createObjectStore('locations', { keyPath: 'id' })
@@ -57,7 +58,55 @@ const getDB = () =>
         db.createObjectStore('dirMeta', { keyPath: 'key' })
       }
     },
-  }).catch((error: unknown) => {
+  })
+
+/** 把旧库的存储位置、位置信息与目录修改时间复制到新库，成功后删除旧库；只执行一次。 */
+const migrateLegacyFiles = async (db: IDBPDatabase<FilesDB>): Promise<void> => {
+  if (isLegacyFilesMigrated()) {
+    return
+  }
+  const legacy = await openDB<FilesDB>(LEGACY_FILE_DB)
+  try {
+    if (legacy.objectStoreNames.contains('locations')) {
+      const hasLocations = (await db.count('locations')) > 0
+      if (!hasLocations) {
+        const has = (store: 'locationMeta' | 'dirMeta') => legacy.objectStoreNames.contains(store)
+        const locations = await legacy.getAll('locations')
+        const locationMeta = has('locationMeta') ? await legacy.getAll('locationMeta') : []
+        const dirMeta = has('dirMeta') ? await legacy.getAll('dirMeta') : []
+        const tx = db.transaction(['locations', 'locationMeta', 'dirMeta'], 'readwrite')
+        for (const item of locations) {
+          await tx.objectStore('locations').put(item)
+        }
+        for (const item of locationMeta) {
+          await tx.objectStore('locationMeta').put(item)
+        }
+        for (const item of dirMeta) {
+          await tx.objectStore('dirMeta').put(item)
+        }
+        await tx.done
+      }
+    }
+  } finally {
+    legacy.close()
+  }
+  markLegacyFilesMigrated()
+  // 旧库删除受其他标签页阻塞时不等待，已写入标记避免下次重复覆盖。
+  void deleteDB(LEGACY_FILE_DB).catch(() => {})
+}
+
+const getDB = () =>
+  (dbPromise ??= (async () => {
+    const db = await openFilesDB()
+    try {
+      await migrateLegacyFiles(db)
+    } catch (error) {
+      // 迁移失败保留旧库，下次启动重试；不阻塞文件页使用新库。
+      // eslint-disable-next-line no-console
+      console.error('[storage] migrate legacy files failed', error)
+    }
+    return db
+  })().catch((error: unknown) => {
     // 打开失败时允许后续重试，避免一直复用已拒绝的 Promise。
     dbPromise = null
     throw error

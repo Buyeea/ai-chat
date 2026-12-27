@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import type { Source } from '../../services/chat/view.js'
+import type { Source } from '../../services/topic/view.js'
 import { toMdAst } from '../../services/markdown/parse.js'
 import { useScrollToBottom } from '../messages/scrollContext.js'
 import { MarkdownAstRenderer } from './MarkdownAstRenderer.js'

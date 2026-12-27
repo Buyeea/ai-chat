@@ -15,7 +15,7 @@ import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { fileEntryContext } from '../../services/chat/context.js'
+import { fileEntryContext } from '../../services/topic/context.js'
 import {
   IconCheckOutline16,
   IconChevronLeftOutline20,

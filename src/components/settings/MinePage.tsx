@@ -16,8 +16,8 @@ import {
   clearHistory,
   exportHistory,
   importHistory,
-} from '../../services/chat/backup.js'
-import { useChatStore } from '../../services/chat/store.js'
+} from '../../services/topic/backup.js'
+import { useTopicStore } from '../../services/topic/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
   isChineseBrowser,
@@ -48,7 +48,7 @@ export const MinePage = () => {
   const isMobile = useIsMobile()
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
-  const replacingHistory = useChatStore((state) => state.importingHistory)
+  const replacingHistory = useTopicStore((state) => state.importingHistory)
   const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
   return (
     <>
@@ -210,7 +210,7 @@ const SectionContent = ({
       <ImportHistory historyImport={historyImport} disabled={historyBusy} />
       <ExportHistory disabled={historyBusy} />
       <SettingCell
-        label={t('deleteAllSessions')}
+        label={t('deleteAllTopics')}
         status={null}
         action={
           <Button
@@ -237,7 +237,7 @@ const DeleteAllConfirm = ({
   const t = useTranslate()
   return (
     <Modal
-      title={t('deleteAllSessionsModalTitle')}
+      title={t('deleteAllTopicsModalTitle')}
       className={styles.deleteConfirm}
       onClose={historyDelete.cancel}
       footer={
@@ -255,12 +255,12 @@ const DeleteAllConfirm = ({
             disabled={historyDelete.busy}
             onClick={() => void historyDelete.confirm()}
           >
-            {t(historyDelete.busy ? 'historyDeleting' : 'deleteAllSessions')}
+            {t(historyDelete.busy ? 'historyDeleting' : 'deleteAllTopics')}
           </Button>
         </div>
       }
     >
-      {t('deleteAllSessionsModalDescription')}
+      {t('deleteAllTopicsModalDescription')}
     </Modal>
   )
 }
@@ -514,7 +514,7 @@ const useHistoryImport = () => {
   }
 }
 
-/** 导入 = 覆盖：用选中文件替换本地全部会话与附件。 */
+/** 导入 = 覆盖：用选中文件替换本地全部话题与附件。 */
 const ImportHistory = ({
   historyImport,
   disabled,
@@ -592,10 +592,10 @@ const ImportHistory = ({
   )
 }
 
-/** 将全部会话及图片导出为 ZIP 文件并下载 */
+/** 将全部话题及图片导出为 ZIP 文件并下载 */
 const ExportHistory = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
-  const empty = useChatStore((state) => state.sessions.length === 0)
+  const empty = useTopicStore((state) => state.topics.length === 0)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)
 

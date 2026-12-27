@@ -1,5 +1,5 @@
 import { useTranslate } from '../../i18n/index.js'
-import { discoverContext } from '../../services/chat/context.js'
+import { discoverContext } from '../../services/topic/context.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
 import styles from './PlaceholderPage.module.css'
 

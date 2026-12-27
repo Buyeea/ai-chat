@@ -2,10 +2,10 @@ import clsx from 'clsx'
 import { useEffect, type ReactNode } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import {
-  closeFileChatDrawer,
-  openFileChatDrawer,
-  useFileChatDrawerOpen,
-} from '../../app/fileChatDrawer.js'
+  closeFileTopicDrawer,
+  openFileTopicDrawer,
+  useFileTopicDrawerOpen,
+} from '../../app/fileTopicDrawer.js'
 import { useTranslate } from '../../i18n/index.js'
 import { getExtension } from '../../services/attachments.js'
 import {
@@ -27,23 +27,23 @@ import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
 import { IconCheckOutline16, IconFolderFill20 } from '../base/icons.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { fileEntryContext } from '../../services/chat/context.js'
+import { fileEntryContext } from '../../services/topic/context.js'
 import { FileActionBar } from './FileActionBar.js'
 import { FileBrowser } from './FileBrowser.js'
 import { FileDialogs } from './FileDialogs.js'
 import { FileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
 import { FilePreview } from './FilePreview.js'
-import { FileSessionsDrawer, MobileChatEntry } from './FileSessionsDrawer.js'
-import { FileSessionsPanel } from './FileSessionsPanel.js'
+import { FileTopicsDrawer, MobileTopicEntry } from './FileTopicsDrawer.js'
+import { FileTopicsPanel } from './FileTopicsPanel.js'
 import { FilesLocation } from './FilesLocation.js'
 import { getEntryMetaText } from './entryMetaText.js'
 import styles from './FilesPage.module.css'
 
 /**
- * 文件页：桌面端左侧侧边栏（存储位置 + 文件列表 + 操作栏）、右侧预览与相关对话侧边栏；
+ * 文件页：桌面端左侧侧边栏（存储位置 + 文件列表 + 操作栏）、右侧预览与相关话题侧边栏；
  * 移动端首屏按参考图显示目录标签、排序栏与文件清单，底部操作栏在主导航上方，
- * 点文件进入全屏预览页，返回回到清单；对话以底部抽屉弹出。
+ * 点文件进入全屏预览页，返回回到清单；话题以底部抽屉弹出。
  */
 export const FilesPage = () => {
   useEffect(() => {
@@ -87,7 +87,7 @@ const DesktopFiles = () => {
       <section className={styles.previewPane}>
         <FilePreview onClose={closeLocalFilePreview} />
       </section>
-      <FileSessionsPanel />
+      <FileTopicsPanel />
     </div>
   )
 }
@@ -96,19 +96,19 @@ const MobileFiles = () => {
   const t = useTranslate()
   const mobileView = useLocalFiles((state) => state.mobileView)
   const selected = useLocalFiles((state) => state.selected)
-  const drawerOpen = useFileChatDrawerOpen()
-  const openDrawer = openFileChatDrawer
-  const closeDrawer = closeFileChatDrawer
-  // 离开文件页时收起对话抽屉，避免再次进入文件页时自动弹出
-  useEffect(() => closeFileChatDrawer, [])
+  const drawerOpen = useFileTopicDrawerOpen()
+  const openDrawer = openFileTopicDrawer
+  const closeDrawer = closeFileTopicDrawer
+  // 离开文件页时收起话题抽屉，避免再次进入文件页时自动弹出
+  useEffect(() => closeFileTopicDrawer, [])
   if (mobileView === 'preview' && selected) {
     return (
       <div className={styles.mobilePreviewPage}>
         <FilePreview
           onBack={closeLocalFilePreview}
-          chatEntry={<MobileChatEntry variant="header" onOpen={openDrawer} />}
+          topicEntry={<MobileTopicEntry variant="header" onOpen={openDrawer} />}
         />
-        {drawerOpen ? <FileSessionsDrawer onClose={closeDrawer} /> : null}
+        {drawerOpen ? <FileTopicsDrawer onClose={closeDrawer} /> : null}
       </div>
     )
   }
@@ -119,8 +119,8 @@ const MobileFiles = () => {
         <MobileLocationControl />
       </div>
       <MobileFilesBody />
-      <MobileChatEntry variant="floating" onOpen={openDrawer} />
-      {drawerOpen ? <FileSessionsDrawer onClose={closeDrawer} /> : null}
+      <MobileTopicEntry variant="floating" onOpen={openDrawer} />
+      {drawerOpen ? <FileTopicsDrawer onClose={closeDrawer} /> : null}
     </div>
   )
 }

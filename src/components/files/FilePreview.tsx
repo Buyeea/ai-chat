@@ -7,7 +7,7 @@ import { getPreviewKind, getPreviewMime, type PreviewKind } from '../../services
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { fileEntryContext, fileSelectionContext } from '../../services/chat/context.js'
+import { fileEntryContext, fileSelectionContext } from '../../services/topic/context.js'
 import {
   IconChevronLeftOutline20,
   IconCloseOutline16,
@@ -58,13 +58,13 @@ const downloadFile = (url: string, name: string) => {
 export const FilePreview = ({
   onBack,
   onClose,
-  chatEntry,
+  topicEntry,
 }: {
   onBack?: () => void
   /** 桌面端关闭预览 */
   onClose?: () => void
-  /** 移动端预览页标题栏右侧的对话入口 */
-  chatEntry?: ReactNode
+  /** 移动端预览页标题栏右侧的话题入口 */
+  topicEntry?: ReactNode
 }) => {
   const t = useTranslate()
   const selected = useLocalFiles((state) => state.selected)
@@ -270,9 +270,9 @@ export const FilePreview = ({
           </div>
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}
         </div>
-        {actionUrl || chatEntry || onClose ? (
+        {actionUrl || topicEntry || onClose ? (
           <div className={styles.previewActions}>
-            {chatEntry}
+            {topicEntry}
             {actionUrl ? (
               <>
                 <IconButton

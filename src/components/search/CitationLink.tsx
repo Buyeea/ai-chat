@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import type { Source } from '../../services/chat/view.js'
+import type { Source } from '../../services/topic/view.js'
 import { HoverCard, type HoverCardTrigger } from './HoverCard.js'
 import { SourceCard } from './SourceCard.js'
 

@@ -1,7 +1,7 @@
-import { IconPanelLeftOutline16, NewChatIcon } from '../base/icons.js'
+import { IconPanelLeftOutline16, NewTopicIcon } from '../base/icons.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setSiderCollapsed } from '../../services/settings.js'
-import { newChat } from '../../services/chat/store.js'
+import { newTopic } from '../../services/topic/store.js'
 import { IconButton } from '../base/IconButton.js'
 import styles from './Sider.module.css'
 
@@ -21,9 +21,9 @@ export const CollapsedSider = () => {
         <IconButton
           size="m"
           tone="primary"
-          icon={<NewChatIcon />}
-          tooltip={t('newChat')}
-          onClick={newChat}
+          icon={<NewTopicIcon />}
+          tooltip={t('newTopic')}
+          onClick={newTopic}
         />
       </div>
     </div>

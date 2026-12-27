@@ -6,7 +6,7 @@ import type {
   RefObject,
 } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import type { MessageTocItem } from '../../services/chat/toc.js'
+import type { MessageTocItem } from '../../services/topic/toc.js'
 import styles from './MessageToc.module.css'
 
 /** 判定当前项的滚动阈值：消息顶部进入距容器顶部该距离内即视为当前项 */
@@ -17,18 +17,18 @@ const BAR_STEP = 20
 const BAR_MAX_HEIGHT = 280
 
 /**
- * 浮动对话目录：右侧纵向刻度对应每条用户提问，当前提问刻度高亮为蓝色长条；
+ * 浮动话题目录：右侧纵向刻度对应每条用户提问，当前提问刻度高亮为蓝色长条；
  * 鼠标移入（或键盘聚焦）时展开右侧提问清单，点击条目平滑定位。
  * 提问少于 2 条时不显示。
  */
 export const MessageToc = ({
-  sessionId,
+  topicId,
   items,
   scrollRef,
   isMobile,
   onJump,
 }: {
-  sessionId: string
+  topicId: string
   items: MessageTocItem[]
   scrollRef: RefObject<HTMLDivElement | null>
   isMobile: boolean
@@ -47,7 +47,7 @@ export const MessageToc = ({
 
   useEffect(() => {
     setOpen(false)
-  }, [sessionId])
+  }, [topicId])
 
   useEffect(() => {
     if (!visible) {

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { Source } from '../../services/chat/view.js'
+import type { Source } from '../../services/topic/view.js'
 import { formatDate } from '../../utils/format.js'
 import { SiteLogo } from './SiteLogo.js'
 import styles from './SourceCard.module.css'

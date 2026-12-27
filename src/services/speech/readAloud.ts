@@ -34,7 +34,7 @@ const finish = (controller: AbortController) => {
   useReadAloud.setState({ messageId: null, status: 'idle' })
 }
 
-/** 停止当前朗读（发送、停止生成、切换会话等场景调用） */
+/** 停止当前朗读（发送、停止生成、切换话题等场景调用） */
 export const stopReadAloud = () => {
   if (current) {
     const { controller } = current

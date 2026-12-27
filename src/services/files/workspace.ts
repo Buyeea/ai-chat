@@ -10,7 +10,7 @@ import {
   isImage,
   resolveMimeType,
 } from '../attachments.js'
-import type { FileAttachment, SessionFileLink } from '../chat/types.js'
+import type { FileAttachment, TopicFileLink } from '../topic/types.js'
 import type { ModelBackend } from '../settings.js'
 import { fileLinkKey } from './fileLink.js'
 import { resolveLinkedFileSource } from './localFiles.js'
@@ -217,7 +217,7 @@ const walkWorkspaceDirectory = async (
 }
 
 const uploadWorkspaceFile = async (
-  link: SessionFileLink,
+  link: TopicFileLink,
   item: BinaryItem,
   backend: ModelBackend,
   signal: AbortSignal
@@ -273,12 +273,12 @@ const buildWorkspaceText = (
 }
 
 /**
- * 按会话关联位置准备本轮要携带的工作区或文件内容：文本类文件内容拼入 system 上下文，
+ * 按话题关联位置准备本轮要携带的工作区或文件内容：文本类文件内容拼入 system 上下文，
  * 受支持的 PDF/Word/PPT/图片等自动上传后作为文档/图片附件随本轮提问发送。
- * 读取或上传失败只跳过对应文件并记录状态，不打断对话；用户停止时抛出中止错误。
+ * 读取或上传失败只跳过对应文件并记录状态，不打断话题；用户停止时抛出中止错误。
  */
 export const prepareWorkspace = async (
-  link: SessionFileLink,
+  link: TopicFileLink,
   backend: ModelBackend,
   signal: AbortSignal
 ): Promise<PreparedWorkspace> => {

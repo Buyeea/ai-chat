@@ -160,7 +160,7 @@ export type AssistantBlockParam =
 
 /** 末尾 assistant 自动触发继续生成，无需 prefix 字段 */
 export type MessageParam =
-  /** Chat Engine 扩展角色，位于对应 user 前；需服务端支持 latest_reminder。 */
+  /** Topic Engine 扩展角色，位于对应 user 前；需服务端支持 latest_reminder。 */
   | { role: 'latest_reminder'; content: string }
   | { role: 'user'; content: string | (FileBlockParam | TextBlockParam)[] }
   | { role: 'assistant'; content: AssistantBlockParam[] }
@@ -186,9 +186,9 @@ export type CreateMessageRequest = {
   system?: string
   messages: MessageParam[]
   thinking: { type: 'enabled' | 'disabled' }
-  /** DeepSeek Chat Engine 专属工具；服务商不支持扩展时不发送 */
+  /** DeepSeek Topic Engine 专属工具；服务商不支持扩展时不发送 */
   tools?: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
-  /** DeepSeek Chat Engine 专属审核字段；服务商不支持扩展时不发送 */
+  /** DeepSeek Topic Engine 专属审核字段；服务商不支持扩展时不发送 */
   safety_check?: { level: 'high' }
   title?: { enabled: boolean }
 }

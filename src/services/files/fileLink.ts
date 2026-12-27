@@ -1,11 +1,11 @@
-import type { SessionFileLink } from '../chat/types.js'
+import type { TopicFileLink } from '../topic/types.js'
 
-/** 根据当前存储位置、目录路径与打开的文件生成会话关联目标；未选择位置时返回 null */
+/** 根据当前存储位置、目录路径与打开的文件生成话题关联目标；未选择位置时返回 null */
 export const createFileLink = (
   locationId: string,
   path: string[],
   file?: string
-): SessionFileLink | null => {
+): TopicFileLink | null => {
   if (!locationId) {
     return null
   }
@@ -16,10 +16,10 @@ export const createFileLink = (
   }
 }
 
-/** 判断会话关联是否指向当前上下文：同一存储位置、同一目录，且目录/文件级别一致 */
+/** 判断话题关联是否指向当前上下文：同一存储位置、同一目录，且目录/文件级别一致 */
 export const matchesFileLink = (
-  link: SessionFileLink | undefined,
-  scope: SessionFileLink | null
+  link: TopicFileLink | undefined,
+  scope: TopicFileLink | null
 ): boolean => {
   if (!link || !scope || link.locationId !== scope.locationId) {
     return false
@@ -36,5 +36,5 @@ export const matchesFileLink = (
 }
 
 /** 关联目标的稳定键，用于在上下文变化时重置侧边栏选择 */
-export const fileLinkKey = (scope: SessionFileLink | null): string =>
+export const fileLinkKey = (scope: TopicFileLink | null): string =>
   scope ? `${scope.locationId}|${scope.path.join('/')}|${scope.file ?? ''}` : ''

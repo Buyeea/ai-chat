@@ -3,22 +3,22 @@ import { useEffect, useRef } from 'react'
 import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
-import { showMobileChat, useMobileView } from './mobileView.js'
+import { showMobileTopic, useMobileView } from './mobileView.js'
 import { useTab } from './tabState.js'
 import {
-  bindChatPersistence,
-  initChat,
-  retrySaveSessions,
-  selectSession,
-  useChatStore,
-} from '../services/chat/store.js'
+  bindTopicPersistence,
+  initTopic,
+  retrySaveTopics,
+  selectTopic,
+  useTopicStore,
+} from '../services/topic/store.js'
 import { SearchPanel } from '../components/search/SearchPanel.js'
 import { closeSearchPanel } from '../components/search/searchPanelState.js'
-import { SessionView } from '../components/session/SessionView.js'
-import { MobileHeader } from '../components/session/MobileHeader.js'
-import { Welcome } from '../components/session/Welcome.js'
+import { TopicView } from '../components/topic/TopicView.js'
+import { MobileHeader } from '../components/topic/MobileHeader.js'
+import { Welcome } from '../components/topic/Welcome.js'
 import {
-  ensureChatBackend,
+  ensureTopicBackend,
   useAssistantSettingsOpen,
 } from '../components/settings/settingsPageState.js'
 import { AssistantSettings } from '../components/assistant/AssistantSettings.js'
@@ -35,7 +35,7 @@ import { Button } from '../components/base/Button.js'
 import { stopReadAloud } from '../services/speech/readAloud.js'
 import { useLocalFiles } from '../services/files/localFiles.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
-import { MobileSessionList } from '../components/sider/MobileSessionList.js'
+import { MobileTopicList } from '../components/sider/MobileTopicList.js'
 import { Sider } from '../components/sider/Sider.js'
 import styles from './App.module.css'
 
@@ -48,31 +48,31 @@ export const App = () => {
   const assistantOpen = useAssistantSettingsOpen()
   // 移动端不显示侧栏，桌面端按设置收起
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
-  const ready = useChatStore((state) => state.ready)
-  const initError = useChatStore((state) => state.initError)
-  const saveError = useChatStore((state) => Object.values(state.sessionSaveErrors).some(Boolean))
-  const importingHistory = useChatStore((state) => state.importingHistory)
-  const session = useChatStore((state) =>
-    state.activeId !== null && Object.hasOwn(state.sessionCache, state.activeId)
-      ? state.sessionCache[state.activeId]
+  const ready = useTopicStore((state) => state.ready)
+  const initError = useTopicStore((state) => state.initError)
+  const saveError = useTopicStore((state) => Object.values(state.topicSaveErrors).some(Boolean))
+  const importingHistory = useTopicStore((state) => state.importingHistory)
+  const topic = useTopicStore((state) =>
+    state.activeId !== null && Object.hasOwn(state.topicCache, state.activeId)
+      ? state.topicCache[state.activeId]
       : undefined
   )
-  const sessionLoadError = useChatStore((state) =>
-    state.activeId === null ? false : state.sessionLoadErrors[state.activeId] === true
+  const topicLoadError = useTopicStore((state) =>
+    state.activeId === null ? false : state.topicLoadErrors[state.activeId] === true
   )
   const frameRef = useMobileViewport(isMobile)
-  const streaming = useChatStore((state) =>
+  const streaming = useTopicStore((state) =>
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
-  const activeId = useChatStore((state) => state.activeId)
-  const sessions = useChatStore((state) => state.sessions)
-  // 移动端首页是会话清单，点会话或新对话才进入聊天页
+  const activeId = useTopicStore((state) => state.activeId)
+  const topics = useTopicStore((state) => state.topics)
+  // 移动端首页是话题清单，点话题或新话题才进入话题页
   const mobileView = useMobileView()
-  // 移动端文件页点文件后进入全屏预览页，与聊天页一样隐藏底部主导航
+  // 移动端文件页点文件后进入全屏预览页，与话题页一样隐藏底部主导航
   const filesPreviewPage = useLocalFiles(
     (state) => state.mobileView === 'preview' && state.selected !== null
   )
-  const lastSessionId = useSettings((state) => state.lastSessionId)
+  const lastTopicId = useSettings((state) => state.lastTopicId)
   const restored = useRef(false)
 
   usePreventPageScroll(isMobile)
@@ -84,75 +84,70 @@ export const App = () => {
 
   // 文件数、存储空间达到上限时，附件上只显示「上传失败」，原因用 toast 说明
   useEffect(() => onUploadNotice(showToast), [])
-  useEffect(bindChatPersistence, [])
+  useEffect(bindTopicPersistence, [])
   // 移动端长按对象弹出添加上下文菜单
   useEffect(() => installContextLongPress(), [])
 
-  // 搜索结果面板只属于当前会话
+  // 搜索结果面板只属于当前话题
   useEffect(closeSearchPanel, [activeId])
-  // 切换会话时停止朗读
+  // 切换话题时停止朗读
   useEffect(stopReadAloud, [activeId])
 
-  // 移动端冷启动恢复上次打开的会话；没有记录或已删除时停在清单页
+  // 移动端冷启动恢复上次打开的话题；没有记录或已删除时停在清单页
   useEffect(() => {
     if (restored.current || !ready) {
       return
     }
     restored.current = true
-    if (!isMobile || !lastSessionId) {
+    if (!isMobile || !lastTopicId) {
       return
     }
-    if (sessions.some((session) => session.id === lastSessionId)) {
-      selectSession(lastSessionId)
-      showMobileChat()
+    if (topics.some((topic) => topic.id === lastTopicId)) {
+      selectTopic(lastTopicId)
+      showMobileTopic()
     }
-  }, [ready, isMobile, lastSessionId, sessions])
+  }, [ready, isMobile, lastTopicId, topics])
 
   useEffect(() => {
-    void initChat()
+    void initTopic()
     // 首次打开先引导配置模型：没有可用模型时跳到智能助理设置的「自定义模型」
-    ensureChatBackend(null)
+    ensureTopicBackend(null)
   }, [])
 
-  // 移动端聊天页与文件预览页整页显示，隐藏底部主导航
-  const chatPage = isMobile && !assistantOpen && tab === 'home' && mobileView === 'chat'
-  const fullPage = chatPage || (isMobile && !assistantOpen && tab === 'files' && filesPreviewPage)
+  // 移动端话题页与文件预览页整页显示，隐藏底部主导航
+  const topicPage = isMobile && !assistantOpen && tab === 'home' && mobileView === 'topic'
+  const fullPage = topicPage || (isMobile && !assistantOpen && tab === 'files' && filesPreviewPage)
 
-  const chat = (
+  const topicScreen = (
     <main className={styles.main}>
       {saveError ? (
         <div className={styles.saveError} role="alert">
-          <span>{t('sessionSaveFailed')}</span>
-          <Button
-            variant="outlined"
-            size="s"
-            disabled={importingHistory}
-            onClick={retrySaveSessions}
-          >
+          <span>{t('topicSaveFailed')}</span>
+          <Button variant="outlined" size="s" disabled={importingHistory} onClick={retrySaveTopics}>
             {t('retry')}
           </Button>
         </div>
       ) : null}
       <div className={styles.content}>
         {siderCollapsed ? <CollapsedSider /> : null}
-        {!ready || (activeId !== null && !session) ? (
+        {!ready || (activeId !== null && !topic) ? (
           <div className={styles.loadingView}>
             {isMobile ? <MobileHeader /> : null}
             <div className={styles.loadingState} role="status" aria-live="polite">
               <span>
-                {(!ready ? initError : sessionLoadError)
-                  ? t(!ready ? 'sessionListLoadFailed' : 'sessionLoadFailed')
-                  : t('sessionLoading')}
+                {(!ready ? initError : topicLoadError)
+                  ? t(!ready ? 'topicListLoadFailed' : 'topicLoadFailed')
+                  : t('topicLoading')}
               </span>
-              {(!ready ? initError : sessionLoadError) ? (
+              {(!ready ? initError : topicLoadError) ? (
                 <Button
                   variant="outlined"
                   size="m"
                   onClick={() => {
                     if (!ready) {
-                      void initChat()
+                      void initTopic()
                     } else if (activeId !== null) {
-                      selectSession(activeId)
+                      selectTopic(activeId)
                     }
                   }}
                 >
@@ -161,8 +156,8 @@ export const App = () => {
               ) : null}
             </div>
           </div>
-        ) : session ? (
-          <SessionView session={session} streaming={streaming} siderCollapsed={siderCollapsed} />
+        ) : topic ? (
+          <TopicView topic={topic} streaming={streaming} siderCollapsed={siderCollapsed} />
         ) : (
           <Welcome />
         )}
@@ -182,7 +177,7 @@ export const App = () => {
         ) : tab === 'home' ? (
           <>
             {isMobile ? null : siderCollapsed ? null : <Sider />}
-            {isMobile && mobileView === 'list' ? <MobileSessionList /> : chat}
+            {isMobile && mobileView === 'list' ? <MobileTopicList /> : topicScreen}
           </>
         ) : tab === 'files' ? (
           <FilesPage />

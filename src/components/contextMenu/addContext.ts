@@ -1,48 +1,48 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { translate } from '../../i18n/index.js'
-import { getActiveChatInputSession } from '../../services/chat/activeInput.js'
-import { addDraftContext } from '../../services/chat/drafts.js'
-import { useChatStore } from '../../services/chat/store.js'
-import type { MessageContext } from '../../services/chat/types.js'
+import { getActiveTopicInput } from '../../services/topic/activeInput.js'
+import { addDraftContext } from '../../services/topic/drafts.js'
+import { useTopicStore } from '../../services/topic/store.js'
+import type { MessageContext } from '../../services/topic/types.js'
 import { createFileLink, matchesFileLink } from '../../services/files/fileLink.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
 import { showToast } from '../base/toastState.js'
-import { openFileChatDrawer } from '../../app/fileChatDrawer.js'
-import { showMobileChat } from '../../app/mobileView.js'
+import { openFileTopicDrawer } from '../../app/fileTopicDrawer.js'
+import { showMobileTopic } from '../../app/mobileView.js'
 import { getTab, setTab } from '../../app/tabState.js'
 import { isMobileViewport } from '../../app/viewport.js'
 import { openContextMenu } from './contextMenuState.js'
 
 /**
- * 解析要加入的对话输入框：优先使用已挂载的活动输入框；
- * 移动端选择对象时对话页 / 文件页抽屉往往未打开，按当前页面推断会话，
+ * 解析要加入的话题输入框：优先使用已挂载的活动输入框；
+ * 移动端选择对象时话题页 / 文件页抽屉往往未打开，按当前页面推断话题，
  * 并返回把输入框显示出来的动作，让添加结果立即可见。
  */
-const resolveAddContextTarget = (): { sessionId: string | null; reveal: () => void } => {
-  const active = getActiveChatInputSession()
+const resolveAddContextTarget = (): { topicId: string | null; reveal: () => void } => {
+  const active = getActiveTopicInput()
   if (active) {
-    return { sessionId: active.sessionId, reveal: () => {} }
+    return { topicId: active.topicId, reveal: () => {} }
   }
   const mobile = isMobileViewport()
   if (getTab() === 'files') {
     const files = useLocalFiles.getState()
     const file = mobile && files.mobileView !== 'preview' ? undefined : files.selected?.name
     const scope = createFileLink(files.locationId, files.path, file)
-    const linked = useChatStore
+    const linked = useTopicStore
       .getState()
-      .sessions.filter((session) => matchesFileLink(session.fileLink, scope))
+      .topics.filter((topic) => matchesFileLink(topic.fileLink, scope))
     return {
-      sessionId: linked[0]?.id ?? null,
-      reveal: mobile ? openFileChatDrawer : () => {},
+      topicId: linked[0]?.id ?? null,
+      reveal: mobile ? openFileTopicDrawer : () => {},
     }
   }
-  // 对话输入框不在当前页面（移动端会话清单、发现页等）：切到话题页显示输入框
+  // 话题输入框不在当前页面（移动端话题清单、发现页等）：切到话题页显示输入框
   return {
-    sessionId: useChatStore.getState().activeId,
+    topicId: useTopicStore.getState().activeId,
     reveal: () => {
       setTab('home')
       if (mobile) {
-        showMobileChat()
+        showMobileTopic()
       }
     },
   }
@@ -66,7 +66,7 @@ export const selectedTextWithin = (container: Element | null): string | null => 
 }
 
 /**
- * 在对象上右键（移动端长按）时弹出菜单，点击后把该对象整理成上下文标签加入当前对话输入框的草稿。
+ * 在对象上右键（移动端长按）时弹出菜单，点击后把该对象整理成上下文标签加入当前话题输入框的草稿。
  * 输入框与文本域保留浏览器原生右键菜单。
  */
 export const openAddContextMenu = (
@@ -85,13 +85,13 @@ export const openAddContextMenu = (
   openContextMenu(event.clientX, event.clientY, [
     {
       key: 'add-context',
-      label: translate('addToChatContext'),
+      label: translate('addToTopicContext'),
       onSelect: () => {
         void Promise.resolve()
           .then(build)
           .then((context) => {
-            const { sessionId, reveal } = resolveAddContextTarget()
-            const added = addDraftContext(sessionId, context)
+            const { topicId, reveal } = resolveAddContextTarget()
+            const added = addDraftContext(topicId, context)
             showToast({ key: added ? 'contextAdded' : 'contextAlreadyAdded' })
             reveal()
           })

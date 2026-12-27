@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { setTab } from '../../app/tabState.js'
-import { getConversationModel, getModelBackend } from '../../services/settings.js'
+import { getTopicModel, getModelBackend } from '../../services/settings.js'
 
 /** 「我的」页的分组：通用设置 / 数据管理 */
 export type MineSection = 'general' | 'data'
@@ -56,10 +56,10 @@ export const openSettings = (section: SettingsSection) => {
 }
 
 /**
- * 对话当前可用的模型后端：没有可用模型时打开「自定义模型」分组，返回 null 表示不能发起请求。
+ * 话题当前可用的模型后端：没有可用模型时打开「自定义模型」分组，返回 null 表示不能发起请求。
  */
-export const ensureChatBackend = (sessionId: string | null) => {
-  const model = getConversationModel(sessionId)
+export const ensureTopicBackend = (topicId: string | null) => {
+  const model = getTopicModel(topicId)
   const backend = model ? getModelBackend(model.id) : null
   if (backend) {
     return backend

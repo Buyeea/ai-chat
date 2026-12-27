@@ -14,7 +14,7 @@ import {
   IconSearchWarningOutline16,
   IconThinkOutline16,
 } from '../base/icons.js'
-import type { AssistantMessage } from '../../services/chat/types.js'
+import type { AssistantMessage } from '../../services/topic/types.js'
 import {
   getAreaTitle,
   isDeepSearchKind,
@@ -27,7 +27,7 @@ import {
   type SearchStep,
   type Source,
   type Step,
-} from '../../services/chat/view.js'
+} from '../../services/topic/view.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'

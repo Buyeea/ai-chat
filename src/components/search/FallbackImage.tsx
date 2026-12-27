@@ -2,7 +2,7 @@ import { CSSProperties, ReactNode, memo, useEffect, useState } from 'react'
 import { isWebUrl } from '../../utils/url.js'
 
 /**
- * 本次页面会话中已加载失败的图片地址，之后直接显示兜底内容，不再重复发起请求。
+ * 本次页面话题中已加载失败的图片地址，之后直接显示兜底内容，不再重复发起请求。
  * 外部站点图标可能已失效（404），重复渲染时避免反复触发资源加载错误。
  */
 const failedSrcs = new Set<string>()

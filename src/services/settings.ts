@@ -3,6 +3,7 @@ import { createId } from '../utils/id.js'
 import type { ModelProtocol } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
+import { migrateLegacySettings } from './legacyData.js'
 
 export type { ModelProtocol }
 
@@ -17,7 +18,7 @@ export type ProviderCapabilities = {
   speech: boolean
 }
 
-/** 模型服务商配置；提供聊天与语音请求所需的 BaseUrl 与 API Key */
+/** 模型服务商配置；提供话题与语音请求所需的 BaseUrl 与 API Key */
 export type Provider = {
   id: string
   name: string
@@ -30,7 +31,7 @@ export type Provider = {
 /** 模型能力标签；与界面的思考、搜索、图片与文件等功能对应 */
 export type ModelCapability = 'text' | 'thinking' | 'search' | 'readLink' | 'vision' | 'files'
 
-/** 模型配置；聊天请求使用它的 modelId 与 apiUrl，鉴权使用所属服务商的 API Key */
+/** 模型配置；话题请求使用它的 modelId 与 apiUrl，鉴权使用所属服务商的 API Key */
 export type ModelConfig = {
   id: string
   /** 服务商名称；保存快照，服务商被删除后仍可展示；服务商改名时同步更新 */
@@ -48,13 +49,13 @@ export type ModelConfig = {
   constraints: string
   /** 朗读使用的服务商名称；空字符串表示跟随本模型所属服务商 */
   ttsProvider: string
-  /** 生成对话标题的模型卡片 id；空字符串表示跟随本模型 */
+  /** 生成话题标题的模型卡片 id；空字符串表示跟随本模型 */
   titleModel: string
-  /** 默认模型：对话里没有选择模型时使用；整个清单内互斥，最多一个 */
+  /** 默认模型：话题里没有选择模型时使用；整个清单内互斥，最多一个 */
   isDefault: boolean
 }
 
-/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各对话选用的模型 */
+/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型 */
 type Settings = {
   locale: Locale
   themePreference: ThemePreference
@@ -62,8 +63,8 @@ type Settings = {
   ttsVoice: TtsVoice
   /** 作为 system 字段发送给所有模型的说明；空字符串表示不发送，由模型按自身身份回答 */
   systemPrompt: string
-  /** 最近打开的会话 id；移动端冷启动时直接进入该会话，空字符串表示没有 */
-  lastSessionId: string
+  /** 最近打开的话题 id；移动端冷启动时直接进入该话题，空字符串表示没有 */
+  lastTopicId: string
   /** 智能助理昵称；空字符串表示使用默认名称 */
   assistantName: string
   /** 智能助理头像的 data URL；空字符串表示使用内置默认头像 */
@@ -71,30 +72,30 @@ type Settings = {
   thinking: boolean
   search: boolean
   siderCollapsed: boolean
-  /** 文件页右侧对话侧边栏宽度；0 表示使用默认自适应宽度 */
+  /** 文件页右侧话题侧边栏宽度；0 表示使用默认自适应宽度 */
   filesPanelWidth: number
   providers: Provider[]
   models: ModelConfig[]
-  /** 各对话选用的模型卡片 id；键为会话 id，'' 是尚未发送的新对话。未选择时回落到默认模型 */
-  sessionModelIds: Record<string, string>
+  /** 各话题选用的模型卡片 id；键为话题 id，'' 是尚未发送的新话题。未选择时回落到默认模型 */
+  topicModelIds: Record<string, string>
 }
 
 const KEYS = {
-  locale: 'chat-demo:locale',
-  location: 'chat-demo:location',
-  themePreference: 'chat-demo:theme-preference',
-  ttsVoice: 'chat-demo:tts-voice',
-  systemPrompt: 'chat-demo:system-prompt',
-  lastSessionId: 'chat-demo:last-session',
-  assistantName: 'chat-demo:assistant-name',
-  assistantAvatar: 'chat-demo:assistant-avatar',
-  thinking: 'chat-demo:thinking',
-  search: 'chat-demo:search',
-  siderCollapsed: 'chat-demo:sider-collapsed',
-  filesPanelWidth: 'chat-demo:files-panel-width',
-  providers: 'chat-demo:providers',
-  models: 'chat-demo:models',
-  sessionModels: 'chat-demo:session-models',
+  locale: 'topic-demo:locale',
+  location: 'topic-demo:location',
+  themePreference: 'topic-demo:theme-preference',
+  ttsVoice: 'topic-demo:tts-voice',
+  systemPrompt: 'topic-demo:system-prompt',
+  lastTopicId: 'topic-demo:last-topic',
+  assistantName: 'topic-demo:assistant-name',
+  assistantAvatar: 'topic-demo:assistant-avatar',
+  thinking: 'topic-demo:thinking',
+  search: 'topic-demo:search',
+  siderCollapsed: 'topic-demo:sider-collapsed',
+  filesPanelWidth: 'topic-demo:files-panel-width',
+  providers: 'topic-demo:providers',
+  models: 'topic-demo:models',
+  topicModels: 'topic-demo:topic-models',
 } as const
 
 const read = (key: string) => {
@@ -366,11 +367,11 @@ const readSystemPrompt = (legacy: string): string => {
   return legacy
 }
 
-/** 读取各对话的模型选择；非字符串或空值直接丢弃，不阻断设置初始化。 */
-const readSessionModels = (): Record<string, string> => {
+/** 读取各话题的模型选择；非字符串或空值直接丢弃，不阻断设置初始化。 */
+const readTopicModels = (): Record<string, string> => {
   let stored: unknown
   try {
-    stored = JSON.parse(read(KEYS.sessionModels) ?? '{}')
+    stored = JSON.parse(read(KEYS.topicModels) ?? '{}')
   } catch {
     return {}
   }
@@ -384,6 +385,9 @@ const readSessionModels = (): Record<string, string> => {
   )
 }
 
+/** 读取各话题的模型选择前先把旧设置键迁移到新键，避免丢失已保存的服务商与 API Key。 */
+migrateLegacySettings()
+
 export const useSettings = create<Settings>(() => {
   const providers = readProviders()
   const stored = readModels(readLegacyExtensions())
@@ -393,7 +397,7 @@ export const useSettings = create<Settings>(() => {
     themePreference: initialThemePreference(),
     ttsVoice: initialTtsVoice(),
     systemPrompt: readSystemPrompt(stored.systemPrompt),
-    lastSessionId: read(KEYS.lastSessionId) ?? '',
+    lastTopicId: read(KEYS.lastTopicId) ?? '',
     assistantName: read(KEYS.assistantName) ?? '',
     assistantAvatar: read(KEYS.assistantAvatar) ?? '',
     thinking: read(KEYS.thinking) === 'true',
@@ -402,7 +406,7 @@ export const useSettings = create<Settings>(() => {
     filesPanelWidth: initialFilesPanelWidth(),
     providers,
     models: stored.models,
-    sessionModelIds: readSessionModels(),
+    topicModelIds: readTopicModels(),
   }
 })
 
@@ -432,11 +436,11 @@ export const setSystemPrompt = (systemPrompt: string) => {
   useSettings.setState({ systemPrompt })
 }
 
-/** 记住最近打开的会话；null 表示当前没有会话（新对话或已删除） */
-export const setLastSessionId = (id: string | null) => {
-  const lastSessionId = id ?? ''
-  write(KEYS.lastSessionId, lastSessionId || null)
-  useSettings.setState({ lastSessionId })
+/** 记住最近打开的话题；null 表示当前没有话题（新话题或已删除） */
+export const setLastTopicId = (id: string | null) => {
+  const lastTopicId = id ?? ''
+  write(KEYS.lastTopicId, lastTopicId || null)
+  useSettings.setState({ lastTopicId })
 }
 
 /** 智能助理昵称；空字符串表示使用默认名称 */
@@ -473,25 +477,25 @@ export const setFilesPanelWidth = (filesPanelWidth: number) => {
   useSettings.setState({ filesPanelWidth: width })
 }
 
-/** 记录某个对话选用的模型；modelId 为 null 时清除该对话的选择，回到默认模型 */
-export const setSessionModel = (sessionId: string | null, modelId: string | null) => {
-  const key = sessionId ?? ''
-  const entries = Object.entries(useSettings.getState().sessionModelIds).filter(
+/** 记录某个话题选用的模型；modelId 为 null 时清除该话题的选择，回到默认模型 */
+export const setTopicModel = (topicId: string | null, modelId: string | null) => {
+  const key = topicId ?? ''
+  const entries = Object.entries(useSettings.getState().topicModelIds).filter(
     ([savedKey]) => savedKey !== key
   )
   if (modelId) {
     entries.push([key, modelId])
   }
-  const sessionModelIds = Object.fromEntries(entries)
-  write(KEYS.sessionModels, entries.length > 0 ? JSON.stringify(sessionModelIds) : null)
-  useSettings.setState({ sessionModelIds })
+  const topicModelIds = Object.fromEntries(entries)
+  write(KEYS.topicModels, entries.length > 0 ? JSON.stringify(topicModelIds) : null)
+  useSettings.setState({ topicModelIds })
 }
 
 /** 可用于请求的模型后端：模型配置 + 所属服务商（接口地址与 API Key 都在服务商上） */
 export type ModelBackend = { model: ModelConfig; provider: Provider; apiUrl: string }
 
 /**
- * 卡片没填 API Url 时按服务商 BaseUrl 与协议推导聊天地址：
+ * 卡片没填 API Url 时按服务商 BaseUrl 与协议推导请求地址：
  * - Anthropic Messages：DeepSeek 的兼容接口挂在 /anthropic 下（{BaseUrl}/anthropic/v1/messages），
  *   其他服务商直接在 BaseUrl 下提供 {BaseUrl}/v1/messages；
  * - OpenAI Chat Completions：统一为 {BaseUrl}/v1/chat/completions。
@@ -511,7 +515,7 @@ export const deriveModelApiUrl = (
   return `${base}${/\/anthropic$/i.test(base) ? '' : '/anthropic'}/v1/messages`
 }
 
-/** 模型实际使用的聊天地址：卡片填了就用它，否则按所属服务商的 BaseUrl 与协议推导 */
+/** 模型实际使用的请求地址：卡片填了就用它，否则按所属服务商的 BaseUrl 与协议推导 */
 export const getModelApiUrl = (
   model: Pick<ModelConfig, 'apiUrl' | 'protocol'>,
   provider: Provider | undefined
@@ -530,19 +534,19 @@ export const getModelBackend = (modelId: string | null | undefined): ModelBacken
     : null
 }
 
-/** 某个对话当前使用的模型：优先该对话的选择，其次默认模型 */
-export const getConversationModel = (sessionId: string | null): ModelConfig | null => {
-  const { models, sessionModelIds } = useSettings.getState()
+/** 某个话题当前使用的模型：优先该话题的选择，其次默认模型 */
+export const getTopicModel = (topicId: string | null): ModelConfig | null => {
+  const { models, topicModelIds } = useSettings.getState()
   return (
-    models.find((item) => item.id === sessionModelIds[sessionId ?? '']) ??
+    models.find((item) => item.id === topicModelIds[topicId ?? '']) ??
     models.find((item) => item.isDefault) ??
     null
   )
 }
 
-/** 对话当前可用的模型后端；未选择模型、没有默认模型或服务商缺 API Key 时为 null */
-export const getConversationBackend = (sessionId: string | null): ModelBackend | null => {
-  const model = getConversationModel(sessionId)
+/** 话题当前可用的模型后端；未选择模型、没有默认模型或服务商缺 API Key 时为 null */
+export const getTopicBackend = (topicId: string | null): ModelBackend | null => {
+  const model = getTopicModel(topicId)
   return model ? getModelBackend(model.id) : null
 }
 
@@ -564,9 +568,9 @@ export const getTtsBackend = (modelId: string | null | undefined): ModelBackend 
   return provider ? { ...backend, provider } : backend
 }
 
-/** 对话当前模型的朗读后端；旧回复没有记录模型卡片时使用 */
-export const getConversationTtsBackend = (sessionId: string | null): ModelBackend | null => {
-  const model = getConversationModel(sessionId)
+/** 话题当前模型的朗读后端；旧回复没有记录模型卡片时使用 */
+export const getTopicTtsBackend = (topicId: string | null): ModelBackend | null => {
+  const model = getTopicModel(topicId)
   return model ? getTtsBackend(model.id) : null
 }
 

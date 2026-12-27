@@ -91,7 +91,7 @@ export const isFileSourceUnsupported = (error: unknown): boolean =>
   /unsupported image source type:?\s*file/i.test(error.message)
 
 /**
- * 请求被拒（400/422 或流内报错）时，DeepSeek Chat Engine 的扩展字段可能是原因：
+ * 请求被拒（400/422 或流内报错）时，DeepSeek Topic Engine 的扩展字段可能是原因：
  * 去掉整组扩展重发一次即可，成功后再记为不支持。网络中断与鉴权、限流失败不重试。
  */
 export const isExtensionRetryable = (error: unknown): boolean =>

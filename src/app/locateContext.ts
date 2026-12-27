@@ -1,12 +1,12 @@
 import { showToast } from '../components/base/toastState.js'
-import { selectSession, useChatStore } from '../services/chat/store.js'
-import type { MessageContext } from '../services/chat/types.js'
+import { selectTopic, useTopicStore } from '../services/topic/store.js'
+import type { MessageContext } from '../services/topic/types.js'
 import {
   openFileDirectoryPath,
   selectLocalFile,
   useLocalFiles,
 } from '../services/files/localFiles.js'
-import { showMobileChat } from './mobileView.js'
+import { showMobileTopic } from './mobileView.js'
 import { setTab } from './tabState.js'
 
 const FLASH_DURATION = 1600
@@ -30,7 +30,7 @@ const flash = (element: HTMLElement) => {
   )
 }
 
-/** 等待切换页面或加载会话后目标元素出现 */
+/** 等待切换页面或加载话题后目标元素出现 */
 const waitForElement = async (selector: string, timeout = 2500): Promise<HTMLElement | null> => {
   const deadline = performance.now() + timeout
   while (performance.now() < deadline) {
@@ -45,23 +45,23 @@ const waitForElement = async (selector: string, timeout = 2500): Promise<HTMLEle
   return document.querySelector<HTMLElement>(selector)
 }
 
-/** 找到消息气泡元素；消息不在当前视图时切换到所属缓存会话 */
+/** 找到消息气泡元素；消息不在当前视图时切换到所属缓存话题 */
 const resolveMessageElement = async (messageId: string): Promise<HTMLElement | null> => {
   const selector = `[data-message-id="${CSS.escape(messageId)}"]`
   const existing = document.querySelector<HTMLElement>(selector)
   if (existing) {
     return existing
   }
-  // 消息不在当前视图：查找已缓存的会话并切换过去
-  const session = Object.values(useChatStore.getState().sessionCache).find((item) =>
+  // 消息不在当前视图：查找已缓存的话题并切换过去
+  const topic = Object.values(useTopicStore.getState().topicCache).find((item) =>
     item.messages.some((message) => message.id === messageId)
   )
-  if (!session) {
+  if (!topic) {
     return null
   }
   setTab('home')
-  showMobileChat()
-  selectSession(session.id)
+  showMobileTopic()
+  selectTopic(topic.id)
   return waitForElement(selector)
 }
 
@@ -74,14 +74,14 @@ const locateMessage = async (messageId: string): Promise<boolean> => {
   return true
 }
 
-const locateSession = async (sessionId: string): Promise<boolean> => {
-  if (!useChatStore.getState().sessions.some((item) => item.id === sessionId)) {
+const locateTopic = async (topicId: string): Promise<boolean> => {
+  if (!useTopicStore.getState().topics.some((item) => item.id === topicId)) {
     return false
   }
   setTab('home')
-  showMobileChat()
-  selectSession(sessionId)
-  const element = await waitForElement(`[data-session-id="${CSS.escape(sessionId)}"]`, 1200)
+  showMobileTopic()
+  selectTopic(topicId)
+  const element = await waitForElement(`[data-topic-id="${CSS.escape(topicId)}"]`, 1200)
   if (element) {
     flash(element)
   }
@@ -355,8 +355,8 @@ export const locateContext = async (context: MessageContext): Promise<void> => {
       found = await locateMessageSelection(messageId, context)
     } else if (context.id.startsWith('message:')) {
       found = await locateMessage(context.id.slice('message:'.length))
-    } else if (context.id.startsWith('session:')) {
-      found = await locateSession(context.id.slice('session:'.length))
+    } else if (context.id.startsWith('topic:')) {
+      found = await locateTopic(context.id.slice('topic:'.length))
     } else if (context.kind === 'discover') {
       setTab('discover')
       const page = await waitForElement('[data-discover-page]', 1200)

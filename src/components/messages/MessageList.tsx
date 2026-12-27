@@ -5,20 +5,20 @@ import {
   buildMessageVersions,
   getVisibleMessages,
   type MessageVersions,
-} from '../../services/chat/branches.js'
-import { selectMessageVersion } from '../../services/chat/store.js'
-import { getMessageTocItems } from '../../services/chat/toc.js'
-import type { Session } from '../../services/chat/types.js'
+} from '../../services/topic/branches.js'
+import { selectMessageVersion } from '../../services/topic/store.js'
+import { getMessageTocItems } from '../../services/topic/toc.js'
+import type { Topic } from '../../services/topic/types.js'
 import { IconChevronDownOutline16 } from '../base/icons.js'
 import { closeSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { MessageToc } from './MessageToc.js'
 import { ScrollToBottomContext } from './scrollContext.js'
 import { UserMessage } from './UserMessage.js'
-import type { Message } from '../../services/chat/types.js'
+import type { Message } from '../../services/topic/types.js'
 
 /**
- * 会话共用可重试的附件上传失败入口，覆盖当前提问与历史消息中的附件。
+ * 话题共用可重试的附件上传失败入口，覆盖当前提问与历史消息中的附件。
  * 点击后按失败的回答重新补传附件并请求。
  */
 const getUploadRetryId = (messages: Message[], streaming: boolean) => {
@@ -38,11 +38,11 @@ const STICKY_THRESHOLD = 40
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
 export const MessageList = ({
-  session,
+  topic,
   streaming,
   footer,
 }: {
-  session: Session
+  topic: Topic
   streaming: boolean
   footer: React.ReactNode
 }) => {
@@ -56,13 +56,13 @@ export const MessageList = ({
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
   const [atBottom, setAtBottom] = useState(true)
   const [footerHeight, setFooterHeight] = useState(0)
-  const messages = getVisibleMessages(session)
+  const messages = getVisibleMessages(topic)
   const [previousVersions, setPreviousVersions] = useState(() =>
-    buildMessageVersions(session, new Map())
+    buildMessageVersions(topic, new Map())
   )
   const versions = useMemo(
-    () => buildMessageVersions(session, previousVersions),
-    [session, previousVersions]
+    () => buildMessageVersions(topic, previousVersions),
+    [topic, previousVersions]
   )
   if (versions !== previousVersions) {
     setPreviousVersions(versions)
@@ -140,9 +140,9 @@ export const MessageList = ({
     }
     stickyRef.current = true
     scrollToBottom()
-  }, [session.id, lastMessageId, scrollToBottom])
+  }, [topic.id, lastMessageId, scrollToBottom])
 
-  useEffect(closeSearchPanel, [session.id, lastMessageId])
+  useEffect(closeSearchPanel, [topic.id, lastMessageId])
 
   const selectVersion = useCallback(
     (messageId: string, anchorTop: number) => {
@@ -152,9 +152,9 @@ export const MessageList = ({
       restoreScrollRef.current = { messageId, top: anchorTop }
       stickyRef.current = false
       closeSearchPanel()
-      selectMessageVersion(session.id, messageId)
+      selectMessageVersion(topic.id, messageId)
     },
-    [session.id, streaming]
+    [topic.id, streaming]
   )
 
   // 跨移动端断点时切换滚动层，并保持输入框及当前阅读位置。
@@ -211,7 +211,7 @@ export const MessageList = ({
                 message.role === 'user' ? (
                   <UserMessage
                     key={message.id}
-                    sessionId={session.id}
+                    topicId={topic.id}
                     message={message}
                     retryUploadId={uploadRetryId}
                     isFirst={index === 0}
@@ -223,7 +223,7 @@ export const MessageList = ({
                 ) : (
                   <AssistantMessage
                     key={message.id}
-                    sessionId={session.id}
+                    topicId={topic.id}
                     message={message}
                     isLast={index === lastIndex}
                     streaming={streaming && index === lastIndex}
@@ -250,7 +250,7 @@ export const MessageList = ({
           </button>
         ) : null}
         <MessageToc
-          sessionId={session.id}
+          topicId={topic.id}
           items={tocItems}
           scrollRef={scrollRef}
           isMobile={isMobile}

@@ -45,7 +45,7 @@
   text-overflow: ellipsis;
 }
 
-/* 分组导航：选中与悬停配色对齐首页侧边栏会话项 */
+/* 分组导航：选中与悬停配色对齐首页侧边栏话题项 */
 .navigation {
   display: flex;
   flex-direction: column;

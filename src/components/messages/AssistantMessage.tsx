@@ -2,12 +2,12 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo } from 'react'
 import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
-import { assistantMessageContext, messageSelectionContext } from '../../services/chat/context.js'
-import { describeReply } from '../../services/chat/describe.js'
-import { canContinueReply } from '../../services/chat/reply.js'
-import { continueReply, regenerateReply } from '../../services/chat/store.js'
+import { assistantMessageContext, messageSelectionContext } from '../../services/topic/context.js'
+import { describeReply } from '../../services/topic/describe.js'
+import { canContinueReply } from '../../services/topic/reply.js'
+import { continueReply, regenerateReply } from '../../services/topic/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
-import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
+import type { AssistantMessage as AssistantMessageType } from '../../services/topic/types.js'
 import { openSettings } from '../settings/settingsPageState.js'
 import { openAddContextMenu, selectedTextWithin } from '../contextMenu/addContext.js'
 import { IconButton } from '../base/IconButton.js'
@@ -29,7 +29,7 @@ import styles from './AssistantMessage.module.css'
 const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
 
 export const AssistantMessage = memo(function AssistantMessage({
-  sessionId,
+  topicId,
   message,
   isLast,
   streaming,
@@ -37,7 +37,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   versions,
   onSelectVersion,
 }: {
-  sessionId: string
+  topicId: string
   message: AssistantMessageType
   isLast: boolean
   streaming: boolean
@@ -160,7 +160,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               <ReadAloudButton
                 messageId={message.id}
                 text={responseText}
-                sessionId={sessionId}
+                topicId={topicId}
                 modelConfigId={message.modelConfigId}
               />
             ) : null}
@@ -171,7 +171,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               disabled={busy || refused}
               onClick={() => {
                 stopReadAloud()
-                regenerateReply(sessionId, message.id)
+                regenerateReply(topicId, message.id)
               }}
             />
           </div>
@@ -183,7 +183,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               disabled={busy}
               onClick={() => {
                 stopReadAloud()
-                continueReply(sessionId, message.id)
+                continueReply(topicId, message.id)
               }}
             >
               {t('continueGenerating')}

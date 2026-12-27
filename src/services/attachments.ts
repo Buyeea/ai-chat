@@ -5,8 +5,8 @@ import { isUploadImageOversized, resizeUploadImage } from '../utils/resizeUpload
 import { uploadFile } from './api/client.js'
 import { classifyApiError, getUploadErrorInfo, isRetryableApiError } from './api/errors.js'
 import type { FileBlockParam, FilePurpose } from './api/types.js'
-import { loadFile } from './chat/db.js'
-import type { FileAttachment } from './chat/types.js'
+import { loadFile } from './topic/db.js'
+import type { FileAttachment } from './topic/types.js'
 import type { ModelBackend } from './settings.js'
 import { ACCEPT_FILE_EXTS } from './uploadExts.js'
 
