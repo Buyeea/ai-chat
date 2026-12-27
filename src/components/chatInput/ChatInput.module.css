@@ -260,7 +260,9 @@
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
   outline: none;
+  opacity: 0;
   transition:
+    opacity var(--ds-transition-duration) var(--ds-ease-in-out),
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
     color var(--ds-transition-duration) var(--ds-ease-in-out);
 
@@ -276,8 +278,14 @@
   }
 
   &:focus-visible {
+    opacity: 1;
     box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
   }
+}
+
+/* 悬停标签时才显示删除按钮 */
+.chip:hover .chipRemove {
+  opacity: 1;
 }
 
 @media not all and (min-width: 440px) {
