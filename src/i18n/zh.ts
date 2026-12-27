@@ -153,7 +153,7 @@ export const zh = {
   messageTocTitle: '对话目录',
   messageTocEmpty: '(无文字提问)',
   scrollToBottom: '滚动到底部',
-  addToChatContext: '添加到当前对话输入框作为上下文',
+  addToChatContext: '添加到当前活动对话输入框',
   contextAdded: '已添加到当前对话输入框',
   contextAlreadyAdded: '该上下文已在当前对话输入框中',
   contextAddFailed: '添加上下文失败，请重试',

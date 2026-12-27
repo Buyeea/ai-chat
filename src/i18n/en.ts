@@ -167,7 +167,7 @@ export const en = {
   messageTocTitle: 'Conversation outline',
   messageTocEmpty: '(No text)',
   scrollToBottom: 'Scroll to bottom',
-  addToChatContext: 'Add to current chat input as context',
+  addToChatContext: 'Add to active chat input',
   contextAdded: 'Added to the current chat input',
   contextAlreadyAdded: 'This context is already in the current chat input',
   contextAddFailed: 'Failed to add context. Please try again.',
