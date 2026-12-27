@@ -8,11 +8,14 @@ const CLOSE_ICON =
 const KIND_ICONS: Record<MessageContext['kind'], string> = {
   folder:
     '<path d="M2.9 6.3c0-.8.65-1.45 1.45-1.45h3.05l1.75 2h6.5c.8 0 1.45.65 1.45 1.45v6.05c0 .8-.65 1.45-1.45 1.45H4.35c-.8 0-1.45-.65-1.45-1.45V6.3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
-  file: '<rect x="2.75" y="4.75" width="14.5" height="10.5" rx="2.5" stroke="currentColor" stroke-width="1.6"/>',
+  // 文件：带折角的文档
+  file: '<path d="M5.4 2.9h5.3l4 4v10.2a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1V3.9a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.7 2.9v4h4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
   discover:
     '<circle cx="10" cy="10" r="7.1" stroke="currentColor" stroke-width="1.4"/><path d="m12.9 7.1-1.55 4.25L7.1 12.9l1.55-4.25L12.9 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+  // 消息：引用符号
   message:
-    '<path d="M6.6 6.2V5a2.6 2.6 0 0 1 2.6-2.6h5.4A2.6 2.6 0 0 1 17.2 5v4.8a2.6 2.6 0 0 1-2.6 2.6h-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.4 6.2h5.2a2.6 2.6 0 0 1 2.6 2.6v4.4a2.6 2.6 0 0 1-2.6 2.6H8.8L5.4 18v-2.2a2.6 2.6 0 0 1-2.6-2.6V8.8a2.6 2.6 0 0 1 2.6-2.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+    '<path d="M8.3 5.8c-2 .7-3.2 2.3-3.2 4.4v4h3.8v-3.8H6.7c0-.9.5-1.6 1.7-2.1l-.1-2.5ZM15.1 5.8c-2 .7-3.2 2.3-3.2 4.4v4h3.8v-3.8h-2.2c0-.9.5-1.6 1.7-2.1l-.1-2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+  // 话题：双气泡，与话题栏图标一致
   session:
     '<path d="M6.6 6.2V5a2.6 2.6 0 0 1 2.6-2.6h5.4A2.6 2.6 0 0 1 17.2 5v4.8a2.6 2.6 0 0 1-2.6 2.6h-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.4 6.2h5.2a2.6 2.6 0 0 1 2.6 2.6v4.4a2.6 2.6 0 0 1-2.6 2.6H8.8L5.4 18v-2.2a2.6 2.6 0 0 1-2.6-2.6V8.8a2.6 2.6 0 0 1 2.6-2.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
 }

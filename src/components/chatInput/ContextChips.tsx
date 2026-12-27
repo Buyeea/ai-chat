@@ -4,17 +4,27 @@ import { IconCompassOutline20, IconFolderOutline20, IconTopicOutline20 } from '.
 import { Tooltip } from '../base/Tooltip.js'
 import styles from './ContextChips.module.css'
 
-/** 文件上下文图标：圆角矩形描边 */
+/** 文件上下文图标：带折角的文档 */
 const FileContextIcon = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <rect
-      x={2.75}
-      y={4.75}
-      width={14.5}
-      height={10.5}
-      rx={2.5}
+    <path
+      d="M5.4 2.9h5.3l4 4v10.2a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1V3.9a1 1 0 0 1 1-1Z"
       stroke="currentColor"
-      strokeWidth={1.6}
+      strokeWidth={1.4}
+      strokeLinejoin="round"
+    />
+    <path d="M10.7 2.9v4h4" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+  </svg>
+)
+
+/** 消息上下文图标：引用符号 */
+const MessageContextIcon = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8.3 5.8c-2 .7-3.2 2.3-3.2 4.4v4h3.8v-3.8H6.7c0-.9.5-1.6 1.7-2.1l-.1-2.5ZM15.1 5.8c-2 .7-3.2 2.3-3.2 4.4v4h3.8v-3.8h-2.2c0-.9.5-1.6 1.7-2.1l-.1-2.5Z"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinejoin="round"
     />
   </svg>
 )
@@ -28,6 +38,9 @@ const ContextIcon = ({ item }: { item: MessageContext }) => {
   }
   if (item.kind === 'discover') {
     return <IconCompassOutline20 />
+  }
+  if (item.kind === 'message') {
+    return <MessageContextIcon />
   }
   return <IconTopicOutline20 />
 }
