@@ -27,7 +27,7 @@ export const AssistantTemplateSettings = () => (
   </>
 )
 
-/** 头像：上传本地图片，居中裁成正方形并压缩后保存；可恢复内置星芒头像 */
+/** 头像：上传本地图片，居中裁成正方形并压缩后保存；可恢复内置默认头像 */
 const AssistantAvatarSetting = () => {
   const t = useTranslate()
   const avatar = useSettings((state) => state.assistantAvatar)

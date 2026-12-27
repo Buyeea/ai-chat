@@ -66,7 +66,7 @@ type Settings = {
   lastSessionId: string
   /** 智能助理昵称；空字符串表示使用默认名称 */
   assistantName: string
-  /** 智能助理头像的 data URL；空字符串表示使用内置星芒头像 */
+  /** 智能助理头像的 data URL；空字符串表示使用内置默认头像 */
   assistantAvatar: string
   thinking: boolean
   search: boolean
@@ -436,7 +436,7 @@ export const setAssistantName = (assistantName: string) => {
   useSettings.setState({ assistantName })
 }
 
-/** 智能助理头像；null 表示恢复内置星芒头像 */
+/** 智能助理头像；null 表示恢复内置默认头像 */
 export const setAssistantAvatar = (avatar: string | null) => {
   write(KEYS.assistantAvatar, avatar || null)
   useSettings.setState({ assistantAvatar: avatar ?? '' })

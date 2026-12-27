@@ -79,6 +79,7 @@ export const createConfig = ({ devServer }: ConfigOptions = {}): Configuration =
         type: 'javascript/auto',
       },
       { test: /\.(woff2?|ttf)$/, type: 'asset/resource' },
+      { test: /\.(png|jpe?g|webp|gif|ico)$/, type: 'asset/resource' },
     ],
   },
   plugins: [
@@ -89,7 +90,15 @@ export const createConfig = ({ devServer }: ConfigOptions = {}): Configuration =
       meta: { 'application-version': version },
     }),
     new rspack.CopyRspackPlugin({
-      patterns: [{ from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' }],
+      patterns: [
+        { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
+        // 浏览器标签页图标使用与默认智能助理头像相同的图片
+        {
+          from: path.resolve(root, 'src/assets/assistant-avatar.webp'),
+          to: 'favicon.webp',
+          toType: 'file',
+        },
+      ],
     }),
   ],
   performance: { hints: false },

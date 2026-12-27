@@ -5,6 +5,12 @@ declare module '*.module.css' {
 
 declare module '*.css' {}
 
+/** 图片资源按 asset/resource 输出，导入得到最终地址 */
+declare module '*.webp' {
+  const src: string
+  export default src
+}
+
 /** Prism 语言包通过副作用注册到全局 Prism */
 declare module 'prismjs/components/*' {}
 
