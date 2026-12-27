@@ -125,6 +125,19 @@ export const addDraftContext = (sessionId: string | null, context: MessageContex
   return true
 }
 
+/** 合并上下文（如粘贴带标签的文本时），不向文本追加标记，已存在的 id 跳过 */
+export const addDraftContexts = (sessionId: string | null, contexts: MessageContext[]) => {
+  const existing = new Set(getDraft(sessionId).contexts.map((item) => item.id))
+  const added = contexts.filter((item) => !existing.has(item.id))
+  if (added.length === 0) {
+    return
+  }
+  updateDraft(sessionId, (draft) => ({
+    ...draft,
+    contexts: [...draft.contexts, ...added],
+  }))
+}
+
 /** 移除上下文标签，同时删除草稿文本中对应的标记 */
 export const removeDraftContext = (sessionId: string | null, contextId: string) => {
   const marker = contextMarker(contextId)

@@ -24,6 +24,22 @@ export const extractContextIds = (text: string): string[] => {
 export const stripContextMarkers = (text: string): string =>
   text.replace(MARKER_RE, '').replace(/ {2,}/g, ' ')
 
+/** 删除文本中指定上下文的全部标记（连同标记后的一个空格） */
+export const removeContextMarkers = (text: string, id: string): string => {
+  const marker = contextMarker(id)
+  let result = text
+  let index = result.indexOf(marker)
+  while (index !== -1) {
+    let end = index + marker.length
+    if (result[end] === ' ') {
+      end += 1
+    }
+    result = result.slice(0, index) + result.slice(end)
+    index = result.indexOf(marker, index)
+  }
+  return result
+}
+
 /** 把带标记的文本拆成纯文本片段与上下文 id */
 export const splitContextText = (text: string): { text: string; contextId: string | null }[] => {
   const parts: { text: string; contextId: string | null }[] = []

@@ -106,28 +106,28 @@ export const renderEditor = (
   editor.replaceChildren(...nodes)
 }
 
-/** 光标在标记文本中的偏移量（包含上下文标记的长度），不在编辑区时返回 null */
-export const getCaretOffset = (editor: HTMLElement): number | null => {
-  const selection = window.getSelection()
-  if (!selection || selection.rangeCount === 0) {
-    return null
-  }
-  const range = selection.getRangeAt(0)
-  if (!editor.contains(range.endContainer)) {
-    return null
-  }
+/** 节点位置在标记文本中的偏移量（包含上下文标记的长度） */
+const offsetOf = (editor: HTMLElement, target: Node, targetOffset: number): number => {
   let offset = 0
   let found = false
-  const walk = (parent: Node, target: Node, targetOffset: number) => {
+  const walk = (parent: Node, node: Node, nodeOffset: number) => {
+    if (parent === node) {
+      const limit = Math.min(nodeOffset, parent.childNodes.length)
+      for (let index = 0; index < limit; index++) {
+        offset += serializeNode(parent.childNodes[index]).length
+      }
+      found = true
+      return
+    }
     for (const child of Array.from(parent.childNodes)) {
       if (found) {
         return
       }
-      if (child === target) {
+      if (child === node) {
         if (child.nodeType === Node.TEXT_NODE) {
-          offset += targetOffset
+          offset += nodeOffset
         } else {
-          const limit = Math.min(targetOffset, child.childNodes.length)
+          const limit = Math.min(nodeOffset, child.childNodes.length)
           for (let index = 0; index < limit; index++) {
             offset += serializeNode(child.childNodes[index]).length
           }
@@ -135,15 +135,104 @@ export const getCaretOffset = (editor: HTMLElement): number | null => {
         found = true
         return
       }
-      if (child.nodeType === Node.ELEMENT_NODE && child.contains(target)) {
-        walk(child, target, targetOffset)
+      if (child.nodeType === Node.ELEMENT_NODE && child.contains(node)) {
+        walk(child, node, nodeOffset)
         return
       }
       offset += serializeNode(child).length
     }
   }
-  walk(editor, range.endContainer, range.endOffset)
+  walk(editor, target, targetOffset)
   return offset
+}
+
+/** 光标在标记文本中的偏移量（包含上下文标记的长度），不在编辑区时返回 null */
+export const getCaretOffset = (editor: HTMLElement): number | null => {
+  const offsets = getSelectionOffsets(editor)
+  return offsets ? offsets.end : null
+}
+
+/** 选区在标记文本中的起止偏移量，不在编辑区时返回 null */
+export const getSelectionOffsets = (editor: HTMLElement): { start: number; end: number } | null => {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0) {
+    return null
+  }
+  const range = selection.getRangeAt(0)
+  if (!editor.contains(range.startContainer) || !editor.contains(range.endContainer)) {
+    return null
+  }
+  return {
+    start: offsetOf(editor, range.startContainer, range.startOffset),
+    end: offsetOf(editor, range.endContainer, range.endOffset),
+  }
+}
+
+/** 编辑区内选中内容的标记文本（含上下文标记），用于复制、剪切 */
+export const getSelectedMarkedText = (editor: HTMLElement): string | null => {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+    return null
+  }
+  const range = selection.getRangeAt(0)
+  if (!editor.contains(range.startContainer) || !editor.contains(range.endContainer)) {
+    return null
+  }
+  const fragment = range.cloneContents()
+  return Array.from(fragment.childNodes)
+    .map(serializeNode)
+    .join('')
+    .replace(/\u00a0/g, ' ')
+}
+
+/** 剪贴板中携带上下文标签数据的自定义类型；text/plain 保留可读文本供外部应用粘贴 */
+export const CONTEXT_CLIPBOARD_MIME = 'application/x-chat-context'
+
+export type ContextClipboardPayload = { text: string; contexts: MessageContext[] }
+
+const CONTEXT_KINDS: MessageContext['kind'][] = ['session', 'file', 'folder', 'message', 'discover']
+
+/** 解析剪贴板里的上下文标签数据；格式不符时返回 null，按普通文本粘贴 */
+export const parseContextClipboard = (raw: string): ContextClipboardPayload | null => {
+  if (!raw) {
+    return null
+  }
+  try {
+    const data: unknown = JSON.parse(raw)
+    if (typeof data !== 'object' || data === null) {
+      return null
+    }
+    const { text, contexts } = data as { text?: unknown; contexts?: unknown }
+    if (typeof text !== 'string' || !Array.isArray(contexts)) {
+      return null
+    }
+    const valid: MessageContext[] = []
+    for (const item of contexts) {
+      if (typeof item !== 'object' || item === null) {
+        continue
+      }
+      const record = item as Record<string, unknown>
+      if (
+        typeof record.id !== 'string' ||
+        typeof record.title !== 'string' ||
+        typeof record.content !== 'string' ||
+        typeof record.kind !== 'string' ||
+        !CONTEXT_KINDS.includes(record.kind as MessageContext['kind'])
+      ) {
+        continue
+      }
+      valid.push({
+        id: record.id,
+        kind: record.kind as MessageContext['kind'],
+        title: record.title,
+        content: record.content,
+        ...(typeof record.detail === 'string' ? { detail: record.detail } : {}),
+      })
+    }
+    return { text, contexts: valid }
+  } catch {
+    return null
+  }
 }
 
 /** 把光标放到标记文本的指定偏移处（落在标签上时放到标签之后） */

@@ -1,5 +1,13 @@
 import clsx from 'clsx'
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import {
   IconCheckOutline16,
@@ -22,6 +30,7 @@ import {
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
+  addDraftContexts,
   addDraftFiles,
   EMPTY_DRAFT,
   getDraft,
@@ -32,14 +41,23 @@ import {
   setDraftEditorText,
   useDrafts,
 } from '../../services/chat/drafts.js'
-import { contextMarker } from '../../services/chat/contextMarkers.js'
+import {
+  contextMarker,
+  extractContextIds,
+  removeContextMarkers,
+} from '../../services/chat/contextMarkers.js'
 import { registerChatInput } from '../../services/chat/activeInput.js'
 import {
+  CONTEXT_CLIPBOARD_MIME,
   getCaretOffset,
+  getSelectedMarkedText,
+  getSelectionOffsets,
   insertEditorText,
+  parseContextClipboard,
   renderEditor,
   serializeEditor,
   setCaretOffset,
+  type ContextClipboardPayload,
 } from './contextEditor.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
@@ -54,7 +72,7 @@ import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { useTranslate } from '../../i18n/index.js'
-import type { SessionFileLink } from '../../services/chat/types.js'
+import type { MessageContext, SessionFileLink } from '../../services/chat/types.js'
 import styles from './ChatInput.module.css'
 
 /** 输入框：自适应高度的文本框 + 文件 + 深度思考与智能搜索开关 + 语音输入 + 发送 / 停止 */
@@ -268,6 +286,77 @@ const Input = ({
   )
   const dragging = useFileDrop(acceptFiles)
 
+  /** 把粘贴内容按标记文本插入光标/选区处，并合并其中携带的上下文 */
+  const insertClipboardContent = (payload: ContextClipboardPayload) => {
+    const editor = editorRef.current
+    if (!editor) {
+      return
+    }
+    const current = getDraft(sessionId)
+    const offsets = getSelectionOffsets(editor)
+    const start = offsets?.start ?? current.text.length
+    const end = offsets?.end ?? current.text.length
+    const existingIds = new Set(extractContextIds(current.text))
+    const knownIds = new Set([
+      ...current.contexts.map((item) => item.id),
+      ...payload.contexts.map((item) => item.id),
+    ])
+    let pasted = payload.text
+    const contextsToAdd: MessageContext[] = []
+    for (const context of payload.contexts) {
+      if (existingIds.has(context.id)) {
+        // 同一输入框内不重复出现同一对象的标签
+        pasted = removeContextMarkers(pasted, context.id)
+      } else {
+        contextsToAdd.push(context)
+      }
+    }
+    // 缺少上下文数据的标记直接丢弃，避免输入框里出现原始占位文本
+    for (const id of extractContextIds(pasted)) {
+      if (!knownIds.has(id)) {
+        pasted = removeContextMarkers(pasted, id)
+      }
+    }
+    if (!pasted && contextsToAdd.length === 0) {
+      return
+    }
+    if (contextsToAdd.length > 0) {
+      addDraftContexts(sessionId, contextsToAdd)
+    }
+    pendingCaretRef.current = start + pasted.length
+    renderedTextRef.current = null
+    setDraftEditorText(sessionId, current.text.slice(0, start) + pasted + current.text.slice(end))
+  }
+
+  /** 复制/剪切选区：保留上下文标签的自定义剪贴板数据，纯文本可供外部应用粘贴 */
+  const handleCopy = (event: ReactClipboardEvent<HTMLDivElement>, cut: boolean) => {
+    const editor = editorRef.current
+    if (!editor) {
+      return
+    }
+    const marked = getSelectedMarkedText(editor)
+    if (marked === null) {
+      return
+    }
+    const referenced = new Set(extractContextIds(marked))
+    event.preventDefault()
+    event.clipboardData.setData(
+      CONTEXT_CLIPBOARD_MIME,
+      JSON.stringify({
+        text: marked,
+        contexts: contexts.filter((item) => referenced.has(item.id)),
+      })
+    )
+    event.clipboardData.setData('text/plain', window.getSelection()?.toString() ?? '')
+    if (cut) {
+      const selection = window.getSelection()
+      if (selection && selection.rangeCount > 0) {
+        selection.getRangeAt(0).deleteContents()
+        syncFromEditor()
+      }
+    }
+  }
+
   /** 转写结果插入到光标处，并把光标移到插入内容之后 */
   const voice = useVoiceInput(
     (transcript) => {
@@ -448,11 +537,21 @@ const Input = ({
               }
             }
           }}
+          onCopy={(event) => handleCopy(event, false)}
+          onCut={(event) => handleCopy(event, true)}
           onPaste={(event) => {
             const files = Array.from(event.clipboardData.files)
             if (files.length > 0) {
               event.preventDefault()
               acceptFiles(files)
+              return
+            }
+            const payload = parseContextClipboard(
+              event.clipboardData.getData(CONTEXT_CLIPBOARD_MIME)
+            )
+            if (payload) {
+              event.preventDefault()
+              insertClipboardContent(payload)
               return
             }
             const plain = event.clipboardData.getData('text/plain')
