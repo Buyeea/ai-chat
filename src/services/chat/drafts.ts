@@ -11,6 +11,7 @@ import {
   type UploadTask,
 } from '../attachments.js'
 import type { FileAttachment, MessageContext } from './types.js'
+import { contextMarker, extractContextIds, stripContextMarkers } from './contextMarkers.js'
 import type { ModelBackend } from '../settings.js'
 
 export type DraftAttachment = {
@@ -44,8 +45,17 @@ const updateDraft = (sessionId: string | null, update: (draft: Draft) => Draft) 
     return { drafts }
   })
 
-export const setDraftText = (sessionId: string | null, text: string) =>
-  updateDraft(sessionId, (draft) => ({ ...draft, text }))
+/** 编辑器输入后同步文本，并移除文本中已不存在的上下文标记对应的上下文 */
+export const setDraftEditorText = (sessionId: string | null, text: string) => {
+  const referenced = new Set(extractContextIds(text))
+  updateDraft(sessionId, (draft) => {
+    const contexts = draft.contexts.filter((item) => referenced.has(item.id))
+    if (contexts.length === draft.contexts.length && text === draft.text) {
+      return draft
+    }
+    return { ...draft, text, contexts }
+  })
+}
 
 const upload = (attachment: DraftAttachment, backend: ModelBackend) => {
   // OpenAI 协议不引用服务端文件：附件不上传，图片在发送时转成内联 base64
@@ -99,27 +109,52 @@ export const retryDraftAttachment = (
   }
 }
 
-/** 添加上下文标签：同一对象已存在时不重复添加，返回是否新增 */
+/** 添加上下文标签并插入到当前草稿文本末尾，同一对象已存在时不重复添加 */
 export const addDraftContext = (sessionId: string | null, context: MessageContext): boolean => {
-  const { contexts } = getDraft(sessionId)
-  if (contexts.some((item) => item.id === context.id)) {
+  const draft = getDraft(sessionId)
+  if (draft.contexts.some((item) => item.id === context.id)) {
     return false
   }
-  updateDraft(sessionId, (draft) => ({ ...draft, contexts: [...draft.contexts, context] }))
+  const marker = contextMarker(context.id)
+  const before = draft.text && !/\s$/.test(draft.text) ? ' ' : ''
+  updateDraft(sessionId, (current) => ({
+    ...current,
+    contexts: [...current.contexts, context],
+    text: `${current.text}${before}${marker} `,
+  }))
   return true
 }
 
+/** 移除上下文标签，同时删除草稿文本中对应的标记 */
 export const removeDraftContext = (sessionId: string | null, contextId: string) => {
-  updateDraft(sessionId, (draft) => ({
-    ...draft,
-    contexts: draft.contexts.filter((item) => item.id !== contextId),
-  }))
+  const marker = contextMarker(contextId)
+  updateDraft(sessionId, (draft) => {
+    let text = draft.text
+    const index = text.indexOf(marker)
+    if (index !== -1) {
+      let end = index + marker.length
+      if (text[end] === ' ') {
+        end += 1
+      }
+      text = text.slice(0, index) + text.slice(end)
+    }
+    return {
+      ...draft,
+      text,
+      contexts: draft.contexts.filter((item) => item.id !== contextId),
+    }
+  })
 }
 
-/** 发送按钮和实际提交共用规则：有内容，且全部附件已就绪（已上传，或当前协议不需要服务端文件）。 */
+/**
+ * 发送按钮和实际提交共用规则：有内容，且全部附件已就绪（已上传，或当前协议不需要服务端文件）。
+ * 文本中的上下文标记在这里还原为可发送的引用列表，正文中去掉标记。
+ */
 export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTask>) => {
-  const text = draft.text.trim()
-  if (!text && draft.attachments.length === 0 && draft.contexts.length === 0) {
+  const referenced = new Set(extractContextIds(draft.text))
+  const contexts = draft.contexts.filter((item) => referenced.has(item.id))
+  const text = stripContextMarkers(draft.text).trim()
+  if (!text && draft.attachments.length === 0 && contexts.length === 0) {
     return null
   }
   const files: (FileAttachment & { blob: Blob })[] = []
@@ -150,7 +185,7 @@ export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTa
       blob: attachment.file,
     })
   }
-  return { text, files, contexts: draft.contexts }
+  return { text, files, contexts }
 }
 
 export const removeDraftAttachment = (sessionId: string | null, attachmentId: string) => {

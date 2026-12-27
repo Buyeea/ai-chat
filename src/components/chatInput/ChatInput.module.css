@@ -168,55 +168,119 @@
   width: 100%;
 }
 
-.textarea,
-.mirror {
-  display: block;
+.editor {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
   width: 100%;
   min-height: calc(var(--line-height) * 2 + var(--input-padding-top));
+  max-height: 336px;
   margin: 0;
   padding: var(--input-padding-top) 12px 0 16px;
   border: none;
+  outline: none;
   font: inherit;
   line-height: inherit;
   font-variant-ligatures: no-contextual;
   word-break: break-word;
   white-space: pre-wrap;
-  overflow: auto;
-}
-
-.textarea {
-  position: absolute;
-  height: 100%;
-  resize: none;
-  outline: none;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  background-color: transparent;
   color: var(--dsw-alias-label-primary);
   caret-color: var(--dsw-alias-brand-text);
-
-  &::placeholder {
-    color: var(--dsw-alias-label-caption);
-    user-select: none;
-  }
+  cursor: text;
 }
 
 /* 录音中由频谱接管第一行，隐藏正文但保留高度 */
-.textareaHidden {
+.editorHidden {
   visibility: hidden;
 }
 
-@media not all and (min-width: 440px) {
-  .textarea,
-  .mirror {
-    min-height: calc(var(--line-height) * 1.25 + var(--input-padding-top));
+.placeholder {
+  position: absolute;
+  top: var(--input-padding-top);
+  left: 16px;
+  right: 12px;
+  color: var(--dsw-alias-label-caption);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 输入文本中的内联上下文标签：与正文同处一行 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: 240px;
+  height: var(--line-height);
+  margin: 0 2px;
+  padding: 0 6px 0 4px;
+  border-radius: 12px;
+  background-color: var(--dsw-specific-selector);
+  color: var(--dsw-alias-brand-primary);
+  font-size: 14px;
+  line-height: 20px;
+  vertical-align: top;
+  user-select: none;
+  cursor: default;
+}
+
+.chipIcon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--dsw-alias-brand-primary);
+
+  svg {
+    display: block;
+    width: 14px;
+    height: 14px;
   }
 }
 
-.mirror {
-  visibility: hidden;
-  pointer-events: none;
-  max-height: 336px;
+.chipTitle {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chipRemove {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-base);
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    display: block;
+    width: 8px;
+    height: 8px;
+  }
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+@media not all and (min-width: 440px) {
+  .editor {
+    min-height: calc(var(--line-height) * 1.25 + var(--input-padding-top));
+  }
 }
 
 @media not all and (min-width: 768px) {

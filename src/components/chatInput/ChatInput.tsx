@@ -29,9 +29,17 @@ import {
   removeDraftAttachment,
   removeDraftContext,
   retryDraftAttachment,
-  setDraftText,
+  setDraftEditorText,
   useDrafts,
 } from '../../services/chat/drafts.js'
+import { contextMarker } from '../../services/chat/contextMarkers.js'
+import {
+  getCaretOffset,
+  insertEditorText,
+  renderEditor,
+  serializeEditor,
+  setCaretOffset,
+} from './contextEditor.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import { IconButton } from '../base/IconButton.js'
@@ -41,7 +49,6 @@ import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
-import { ContextChips } from './ContextChips.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
@@ -90,7 +97,6 @@ const Input = ({
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments, contexts } = draft
-  const setText = (value: string) => setDraftText(sessionId, value)
   const draftReady = useUploads((state) => prepareDraftMessage(draft, state.tasks) !== null)
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
@@ -120,11 +126,67 @@ const Input = ({
         }
       : null
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
+  /** 编辑区当前展示的标记文本；与草稿文本一致时不再重建 DOM，避免输入时光标丢失 */
+  const renderedTextRef = useRef<string | null>(null)
+  const composingRef = useRef(false)
+  const [composing, setComposing] = useState(false)
+  /** 外部改动（移除标签、语音插入等）后需要恢复的光标偏移 */
+  const pendingCaretRef = useRef<number | null>(null)
+  const previousContextIdsRef = useRef(new Set(contexts.map((item) => item.id)))
+  const autoFocusedRef = useRef(false)
   // 录音结束时按最新选择解析后端，避免闭包拿到旧的模型
   const backendRef = useRef<ModelBackend | null>(backend)
   backendRef.current = backend
+
+  // 草稿文本或上下文从外部变化（右键添加、移除标签、发送后清空）时重建编辑区
+  useLayoutEffect(() => {
+    const editor = editorRef.current
+    if (!editor) {
+      return
+    }
+    const previousIds = previousContextIdsRef.current
+    previousContextIdsRef.current = new Set(contexts.map((item) => item.id))
+    const added = contexts.some((item) => !previousIds.has(item.id))
+    if (renderedTextRef.current === text) {
+      return
+    }
+    renderEditor(editor, text, contexts, t('delete'))
+    renderedTextRef.current = text
+    const pending = pendingCaretRef.current
+    pendingCaretRef.current = null
+    if (pending !== null) {
+      setCaretOffset(editor, pending)
+    } else if (added) {
+      if (!isMobile) {
+        editor.focus({ preventScroll: true })
+      }
+      setCaretOffset(editor, text.length)
+    } else if (document.activeElement === editor) {
+      setCaretOffset(editor, text.length)
+    }
+  }, [text, contexts, t, isMobile])
+
+  // 移动端不自动聚焦，避免一打开就弹出键盘
+  useLayoutEffect(() => {
+    if (autoFocusedRef.current || !autoFocus || isMobile) {
+      return
+    }
+    autoFocusedRef.current = true
+    editorRef.current?.focus({ preventScroll: true })
+  }, [autoFocus, isMobile])
+
+  /** 把编辑区 DOM 还原为标记文本并写回草稿，同时移除已不存在的上下文 */
+  const syncFromEditor = () => {
+    const editor = editorRef.current
+    if (!editor) {
+      return
+    }
+    const next = serializeEditor(editor)
+    renderedTextRef.current = next
+    setDraftEditorText(sessionId, next)
+  }
 
   useLayoutEffect(() => {
     const toggles = togglesRef.current
@@ -178,9 +240,15 @@ const Input = ({
   )
   const removeContext = useCallback(
     (id: string) => {
-      if (!useChatStore.getState().importingHistory) {
-        removeDraftContext(sessionId, id)
+      if (useChatStore.getState().importingHistory) {
+        return
       }
+      const current = getDraft(sessionId).text
+      const index = current.indexOf(contextMarker(id))
+      if (index !== -1) {
+        pendingCaretRef.current = index
+      }
+      removeDraftContext(sessionId, id)
     },
     [sessionId]
   )
@@ -189,14 +257,18 @@ const Input = ({
   /** 转写结果插入到光标处，并把光标移到插入内容之后 */
   const voice = useVoiceInput(
     (transcript) => {
-      const textarea = textareaRef.current
+      const editor = editorRef.current
       const current = getDraft(sessionId).text
-      const start = textarea?.selectionStart ?? current.length
-      const end = textarea?.selectionEnd ?? current.length
-      setText(current.slice(0, start) + transcript + current.slice(end))
+      const start = (editor ? getCaretOffset(editor) : null) ?? current.length
+      pendingCaretRef.current = start + transcript.length
+      renderedTextRef.current = null
+      setDraftEditorText(sessionId, current.slice(0, start) + transcript + current.slice(start))
       requestAnimationFrame(() => {
-        textarea?.focus({ preventScroll: true })
-        textarea?.setSelectionRange(start + transcript.length, start + transcript.length)
+        const node = editorRef.current
+        node?.focus({ preventScroll: true })
+        if (node) {
+          setCaretOffset(node, start + transcript.length)
+        }
       })
     },
     () => backendRef.current
@@ -249,9 +321,9 @@ const Input = ({
     }
     stopReadAloud()
     if (isMobile) {
-      textareaRef.current?.blur()
+      editorRef.current?.blur()
     } else {
-      textareaRef.current?.focus()
+      editorRef.current?.focus()
     }
   }
 
@@ -260,34 +332,104 @@ const Input = ({
       className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          textareaRef.current?.focus({ preventScroll: true })
+          editorRef.current?.focus({ preventScroll: true })
         }
       }}
     >
-      <ContextChips items={contexts} onRemove={removeContext} />
       <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
       <div className={styles.textareaWrapper}>
-        <textarea
-          ref={textareaRef}
-          className={clsx(styles.textarea, recording && isMobile && styles.textareaHidden)}
-          placeholder={t('chatInputPlaceholderChat')}
-          rows={2}
-          // 移动端不自动聚焦，避免一打开就弹出键盘
-          autoFocus={autoFocus && !isMobile}
-          disabled={importingHistory}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+        {text === '' && !composing && !(recording && isMobile) ? (
+          <div className={styles.placeholder} aria-hidden>
+            {t('chatInputPlaceholderChat')}
+          </div>
+        ) : null}
+        <div
+          ref={editorRef}
+          className={clsx(styles.editor, recording && isMobile && styles.editorHidden)}
+          role="textbox"
+          aria-multiline="true"
+          aria-label={t('chatInputPlaceholderChat')}
+          contentEditable={!importingHistory}
+          suppressContentEditableWarning
+          onInput={() => {
+            if (!composingRef.current) {
+              syncFromEditor()
+            }
+          }}
+          onCompositionStart={() => {
+            composingRef.current = true
+            setComposing(true)
+          }}
+          onCompositionEnd={() => {
+            composingRef.current = false
+            setComposing(false)
+            syncFromEditor()
+          }}
           onMouseDown={(event) => {
+            const target = event.target as HTMLElement
+            if (target.closest('[data-context-remove]')) {
+              event.preventDefault()
+              return
+            }
             // 首次点击时手动聚焦，避免 Safari 把整个页面滚到输入框位置。
             if (isMobile && event.button === 0 && document.activeElement !== event.currentTarget) {
               event.preventDefault()
               event.currentTarget.focus({ preventScroll: true })
             }
           }}
+          onClick={(event) => {
+            const target = event.target as HTMLElement
+            const removeButton = target.closest<HTMLElement>('[data-context-remove]')
+            if (!removeButton) {
+              return
+            }
+            event.preventDefault()
+            event.stopPropagation()
+            const chip = removeButton.closest<HTMLElement>('[data-context-id]')
+            const contextId = chip?.dataset.contextId
+            if (contextId) {
+              removeContext(contextId)
+            }
+          }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.nativeEvent.isComposing || composingRef.current) {
+              return
+            }
+            if (event.key === 'Enter') {
               event.preventDefault()
-              send()
+              if (event.shiftKey) {
+                const editor = editorRef.current
+                if (editor) {
+                  insertEditorText(editor, '\n')
+                  syncFromEditor()
+                }
+              } else {
+                send()
+              }
+              return
+            }
+            if (event.key === 'Backspace' || event.key === 'Delete') {
+              const editor = editorRef.current
+              const selection = window.getSelection()
+              const offset = editor && selection?.isCollapsed ? getCaretOffset(editor) : null
+              if (offset === null) {
+                return
+              }
+              const current = getDraft(sessionId).text
+              const matched = contexts.find((item) => {
+                const marker = contextMarker(item.id)
+                if (event.key === 'Backspace') {
+                  return (
+                    offset >= marker.length &&
+                    current.slice(offset - marker.length, offset) === marker
+                  )
+                }
+                return current.slice(offset, offset + marker.length) === marker
+              })
+              if (matched) {
+                event.preventDefault()
+                removeContext(matched.id)
+              }
             }
           }}
           onPaste={(event) => {
@@ -295,13 +437,18 @@ const Input = ({
             if (files.length > 0) {
               event.preventDefault()
               acceptFiles(files)
+              return
+            }
+            const plain = event.clipboardData.getData('text/plain')
+            const editor = editorRef.current
+            if (plain && editor) {
+              event.preventDefault()
+              insertEditorText(editor, plain)
+              syncFromEditor()
             }
           }}
         />
         {recording && isMobile ? <Spectrum getAnalyser={voice.getAnalyser} /> : null}
-        <div className={styles.mirror} aria-hidden>
-          {`${text}\n`}
-        </div>
       </div>
       <div className={styles.functionRow}>
         {/* 深度思考 / 智能搜索开关，tooltip 在按钮上方 */}

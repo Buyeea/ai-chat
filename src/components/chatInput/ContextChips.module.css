@@ -25,10 +25,6 @@
   line-height: 24px;
 }
 
-.removable {
-  padding-left: 6px;
-}
-
 .icon {
   display: flex;
   flex-shrink: 0;
@@ -47,35 +43,4 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.remove {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background-color: var(--dsw-alias-label-primary);
-  color: var(--dsw-alias-bg-base);
-  cursor: pointer;
-  outline: none;
-  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  svg {
-    display: block;
-    width: 10px;
-    height: 10px;
-  }
-
-  &:hover {
-    opacity: 0.8;
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
-  }
 }
