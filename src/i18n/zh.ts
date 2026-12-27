@@ -150,6 +150,8 @@ export const zh = {
   topUp: '前往充值',
   messageSearchSummary: '1 个网页',
   messageSearchSummaries: '{count} 个网页',
+  messageTocTitle: '对话目录',
+  messageTocEmpty: '(无文字提问)',
   messageVersions: '消息版本',
   previousVersion: '上一个版本',
   nextVersion: '下一个版本',

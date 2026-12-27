@@ -164,6 +164,8 @@ export const en = {
   topUp: 'Top up',
   messageSearchSummary: '1 web page',
   messageSearchSummaries: '{count} web pages',
+  messageTocTitle: 'Conversation outline',
+  messageTocEmpty: '(No text)',
   messageVersions: 'Message versions',
   previousVersion: 'Previous version',
   nextVersion: 'Next version',
