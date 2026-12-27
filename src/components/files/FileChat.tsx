@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { prefetchSession, useChatStore } from '../../services/chat/store.js'
+import { prefetchSession, removeSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionFileLink, SessionSummary } from '../../services/chat/types.js'
 import { createFileLink, fileLinkKey, matchesFileLink } from '../../services/files/fileLink.js'
 import { useKnowledgeBaseStatus } from '../../services/files/knowledgeBase.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
 import { Button } from '../base/Button.js'
+import { IconButton } from '../base/IconButton.js'
+import { Modal } from '../base/Modal.js'
+import { IconTrashOutline16 } from '../base/icons.js'
+import { showToast } from '../base/toastState.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
 import styles from './FileSessions.module.css'
@@ -54,6 +58,70 @@ export const useFileSessionSelection = (scope: SessionFileLink | null) => {
           : (linked[0]?.id ?? null)
   const select = useCallback((id: string | null) => setSelection({ scopeKey, id }), [scopeKey])
   return { linked, selectedId, select }
+}
+
+/** 关联对话的删除入口：二次确认后删除会话，行为与话题页会话列表一致 */
+export const FileSessionDeleteButton = ({
+  session,
+  size = 'xs',
+}: {
+  session: SessionSummary | undefined
+  size?: 'xs' | 'm' | 'xl'
+}) => {
+  const t = useTranslate()
+  const [target, setTarget] = useState<SessionSummary | null>(null)
+  const [pending, setPending] = useState(false)
+  if (!session) {
+    return null
+  }
+  return (
+    <>
+      <IconButton
+        size={size}
+        icon={<IconTrashOutline16 />}
+        tooltip={t('delete')}
+        tooltipPlacement="bottom"
+        onClick={() => setTarget(session)}
+      />
+      {target ? (
+        <Modal
+          title={t('deleteSessionModalContentTitle')}
+          onClose={() => {
+            if (!pending) {
+              setTarget(null)
+            }
+          }}
+          footer={
+            <>
+              <Button variant="outlined" disabled={pending} onClick={() => setTarget(null)}>
+                {t('cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                disabled={pending}
+                onClick={async () => {
+                  setPending(true)
+                  try {
+                    if (await removeSession(target.id)) {
+                      setTarget(null)
+                    } else {
+                      showToast({ key: 'sessionDeleteFailed', type: 'error' })
+                    }
+                  } finally {
+                    setPending(false)
+                  }
+                }}
+              >
+                {t('delete')}
+              </Button>
+            </>
+          }
+        >
+          {t('deleteSessionWithFilesDescription')}
+        </Modal>
+      ) : null}
+    </>
+  )
 }
 
 /** 输入框上方提示当前对话自动使用的知识库来源与最近一次构建结果 */

@@ -4,7 +4,12 @@ import { useTranslate } from '../../i18n/index.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { IconChevronDownOutline14, IconLinkOutline16, IconPlusOutline16 } from '../base/icons.js'
-import { FileChatBody, useFileScopeLink, useFileSessionSelection } from './FileChat.js'
+import {
+  FileChatBody,
+  FileSessionDeleteButton,
+  useFileScopeLink,
+  useFileSessionSelection,
+} from './FileChat.js'
 import styles from './FileSessions.module.css'
 
 /**
@@ -15,6 +20,7 @@ export const FileSessionsPanel = () => {
   const t = useTranslate()
   const scope = useFileScopeLink(true)
   const { linked, selectedId, select } = useFileSessionSelection(scope)
+  const current = linked.find((session) => session.id === selectedId)
   const tabsRef = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState(false)
 
@@ -46,6 +52,7 @@ export const FileSessionsPanel = () => {
     <aside className={styles.panel}>
       <div className={styles.panelHeader}>
         <div className={styles.panelTitle}>{t('filesChatPanelTitle')}</div>
+        <FileSessionDeleteButton session={current} />
         <IconButton
           icon={<IconPlusOutline16 />}
           tooltip={t('newChat')}

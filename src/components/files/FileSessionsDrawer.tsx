@@ -14,6 +14,7 @@ import {
 } from '../base/icons.js'
 import {
   FileChatBody,
+  FileSessionDeleteButton,
   useFileScopeLink,
   useFileSessionSelection,
   useLinkedSessions,
@@ -85,6 +86,7 @@ export const FileSessionsDrawer = ({ onClose }: { onClose: () => void }) => {
             onClick={onClose}
           />
           <div className={styles.drawerTitle}>{title}</div>
+          <FileSessionDeleteButton session={current} size="m" />
           <Menu
             align="end"
             options={[
