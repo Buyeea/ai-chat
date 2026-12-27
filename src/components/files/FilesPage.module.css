@@ -1,0 +1,616 @@
+/* 桌面端：左侧文件侧边栏 + 右侧预览区 */
+.desktopPage {
+  display: flex;
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.unsupportedPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 12px 24px 0;
+}
+
+.pageTitle {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 12px 0 10px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.unsupportedBody {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.sider {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 261px;
+  height: 100%;
+  padding: 6px 12px 0;
+  border-right: 1px solid var(--dsw-alias-border-l1);
+  background-color: var(--dsw-specific-sidebar-fill);
+}
+
+.siderTop {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 15px 0 10px 4px;
+}
+
+.siderTitle {
+  min-width: 0;
+  padding-left: 4px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 存储位置卡片：文件夹名称与选择/切换/授权按钮 */
+.location {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  box-sizing: border-box;
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background-color: var(--dsw-alias-button-elevated-fill);
+  box-shadow:
+    0 -2px 2px rgba(72, 104, 178, 0.04),
+    0 2px 2px rgba(106, 111, 117, 0.09),
+    0 1px 2px rgba(72, 104, 178, 0.08);
+
+  [data-ds-dark-theme] & {
+    border: 1px solid var(--dsw-alias-border-l2);
+    box-shadow: none;
+  }
+}
+
+.locationLabel {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.locationIcon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-brand-primary);
+}
+
+.locationName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.locationNameEmpty {
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.locationActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 文件浏览器与列表 */
+.browser {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 12px;
+}
+
+.browserHeader {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  min-height: 32px;
+  margin: 0 -4px 2px;
+  padding: 0 4px;
+}
+
+.browserPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+
+.browserBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.browserHint {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.entries {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 4px 8px;
+  overflow-y: auto;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+
+  @media (hover: hover) {
+    &:not(.entryActive):hover {
+      background-color: var(--dsw-specific-sidebar-nav-item-hover);
+    }
+  }
+}
+
+.entryActive {
+  background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
+  color: var(--dsw-alias-brand-primary-invert);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
+    }
+  }
+}
+
+.entryIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.folderIcon {
+  color: var(--dsw-alias-label-secondary);
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.entryName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entryArrow {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-caption);
+}
+
+/* 右侧预览区 */
+.previewPane {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.preview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 12px 24px 4px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.previewHeaderWithBack {
+  padding: 12px 10px 4px;
+}
+
+.previewTitleWrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.previewName {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.previewMeta {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.previewActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.previewBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 24px 24px;
+}
+
+.previewHint {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.emptyPreview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.emptyIcon {
+  display: flex;
+  color: var(--dsw-alias-label-caption);
+
+  svg {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+.mediaWrap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.pdf {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: none;
+  border-radius: 8px;
+  background-color: #fff;
+}
+
+.codeArea {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-layer-2);
+}
+
+.code {
+  margin: 0;
+  font-family: var(--ds-font-family-code);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  white-space: pre;
+  tab-size: 2;
+}
+
+.markdownArea {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 4px 24px;
+  overflow: auto;
+}
+
+.audio {
+  width: min(520px, 100%);
+}
+
+.video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+  background-color: #000;
+}
+
+.fallback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.fallbackIcon {
+  display: flex;
+  width: 56px;
+  height: 56px;
+
+  svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.fallbackName {
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.fallbackMeta {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.fallbackHint {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.fallbackActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* 移动端：整页文件清单与全屏预览页 */
+.mobileListPage,
+.mobilePreviewPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.mobileListPage {
+  padding: 0 16px;
+}
+
+.mobileHeader {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 12px 0 4px;
+}
+
+@media not all and (min-width: 768px) {
+  .unsupportedPage {
+    padding: 0 16px;
+  }
+
+  .pageTitle {
+    height: 60px;
+    padding: 12px 0 4px;
+  }
+
+  .location {
+    margin-bottom: 12px;
+  }
+
+  .browser {
+    padding-bottom: 8px;
+  }
+
+  .browserPath {
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .browserHint {
+    padding: 24px 16px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .entry {
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 16px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .entryIcon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .previewHeader {
+    padding: 12px 16px 4px;
+  }
+
+  .previewHeaderWithBack {
+    padding: 12px 10px 4px;
+  }
+
+  .previewName {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .previewBody {
+    padding: 12px 16px 16px;
+  }
+
+  .previewHint,
+  .emptyPreview,
+  .fallbackHint {
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .codeArea {
+    padding: 12px;
+  }
+}

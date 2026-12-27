@@ -23,6 +23,7 @@ import {
 } from '../components/settings/settingsPageState.js'
 import { AssistantSettings } from '../components/assistant/AssistantSettings.js'
 import { MinePage } from '../components/settings/MinePage.js'
+import { FilesPage } from '../components/files/FilesPage.js'
 import { PlaceholderPage } from '../components/pages/PlaceholderPage.js'
 import { TabBar } from '../components/tabbar/TabBar.js'
 import { Toast } from '../components/base/Toast.js'
@@ -30,6 +31,7 @@ import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
 import { stopReadAloud } from '../services/speech/readAloud.js'
+import { useLocalFiles } from '../services/files/localFiles.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { MobileSessionList } from '../components/sider/MobileSessionList.js'
 import { Sider } from '../components/sider/Sider.js'
@@ -64,6 +66,10 @@ export const App = () => {
   const sessions = useChatStore((state) => state.sessions)
   // 移动端首页是会话清单，点会话或新对话才进入聊天页
   const mobileView = useMobileView()
+  // 移动端文件页点文件后进入全屏预览页，与聊天页一样隐藏底部主导航
+  const filesPreviewPage = useLocalFiles(
+    (state) => state.mobileView === 'preview' && state.selected !== null
+  )
   const lastSessionId = useSettings((state) => state.lastSessionId)
   const restored = useRef(false)
 
@@ -104,8 +110,9 @@ export const App = () => {
     ensureChatBackend(null)
   }, [])
 
-  // 移动端聊天页整页显示，隐藏底部主导航
+  // 移动端聊天页与文件预览页整页显示，隐藏底部主导航
   const chatPage = isMobile && !assistantOpen && tab === 'home' && mobileView === 'chat'
+  const fullPage = chatPage || (isMobile && !assistantOpen && tab === 'files' && filesPreviewPage)
 
   const chat = (
     <main className={styles.main}>
@@ -163,9 +170,9 @@ export const App = () => {
     <>
       <div
         ref={frameRef}
-        className={clsx(styles.frame, isMobile && !chatPage && styles.withTabBar)}
+        className={clsx(styles.frame, isMobile && !fullPage && styles.withTabBar)}
       >
-        {chatPage ? null : <TabBar />}
+        {fullPage ? null : <TabBar />}
         {assistantOpen ? (
           <AssistantSettings />
         ) : tab === 'home' ? (
@@ -173,10 +180,12 @@ export const App = () => {
             {isMobile ? null : siderCollapsed ? null : <Sider />}
             {isMobile && mobileView === 'list' ? <MobileSessionList /> : chat}
           </>
+        ) : tab === 'files' ? (
+          <FilesPage />
         ) : tab === 'mine' ? (
           <MinePage />
         ) : (
-          <PlaceholderPage tab={tab} />
+          <PlaceholderPage />
         )}
         <SearchPanel />
       </div>
