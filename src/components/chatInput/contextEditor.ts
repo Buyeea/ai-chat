@@ -106,8 +106,13 @@ export const renderEditor = (
   editor.replaceChildren(...nodes)
 }
 
-/** 节点位置在标记文本中的偏移量（包含上下文标记的长度） */
-const offsetOf = (editor: HTMLElement, target: Node, targetOffset: number): number => {
+/** 节点位置在标记文本中的偏移量（包含上下文标记的长度）；选区落在标签内时按标签边界处理 */
+const offsetOf = (
+  editor: HTMLElement,
+  target: Node,
+  targetOffset: number,
+  edge: 'start' | 'end'
+): number => {
   let offset = 0
   let found = false
   const walk = (parent: Node, node: Node, nodeOffset: number) => {
@@ -123,6 +128,12 @@ const offsetOf = (editor: HTMLElement, target: Node, targetOffset: number): numb
       if (found) {
         return
       }
+      const element = child.nodeType === Node.ELEMENT_NODE ? (child as HTMLElement) : null
+      if (element && element.dataset.contextId !== undefined && child.contains(node)) {
+        offset += edge === 'end' ? serializeNode(child).length : 0
+        found = true
+        return
+      }
       if (child === node) {
         if (child.nodeType === Node.TEXT_NODE) {
           offset += nodeOffset
@@ -135,8 +146,8 @@ const offsetOf = (editor: HTMLElement, target: Node, targetOffset: number): numb
         found = true
         return
       }
-      if (child.nodeType === Node.ELEMENT_NODE && child.contains(node)) {
-        walk(child, node, nodeOffset)
+      if (element && element.contains(node)) {
+        walk(element, node, nodeOffset)
         return
       }
       offset += serializeNode(child).length
@@ -163,8 +174,8 @@ export const getSelectionOffsets = (editor: HTMLElement): { start: number; end: 
     return null
   }
   return {
-    start: offsetOf(editor, range.startContainer, range.startOffset),
-    end: offsetOf(editor, range.endContainer, range.endOffset),
+    start: offsetOf(editor, range.startContainer, range.startOffset, 'start'),
+    end: offsetOf(editor, range.endContainer, range.endOffset, 'end'),
   }
 }
 

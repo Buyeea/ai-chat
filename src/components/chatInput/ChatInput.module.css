@@ -221,8 +221,8 @@
   font-size: inherit;
   line-height: inherit;
   vertical-align: top;
-  user-select: none;
-  cursor: default;
+  user-select: text;
+  cursor: text;
 }
 
 .chipIcon {
@@ -264,6 +264,7 @@
   box-shadow: 0 0 0 1px var(--dsw-alias-border-l2);
   cursor: pointer;
   outline: none;
+  user-select: none;
   opacity: 0;
   transition:
     opacity var(--ds-transition-duration) var(--ds-ease-in-out),
