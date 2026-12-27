@@ -7,9 +7,10 @@ import {
   IconFolderOutline20,
   IconTopicOutline20,
 } from '../base/icons.js'
+import { Tooltip } from '../base/Tooltip.js'
 import styles from './ContextChips.module.css'
 
-/** 文件上下文图标：与输入框内文件引用一致的圆角矩形描边 */
+/** 文件上下文图标：圆角矩形描边 */
 const FileContextIcon = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect
@@ -37,7 +38,10 @@ const ContextIcon = ({ item }: { item: MessageContext }) => {
   return <IconTopicOutline20 />
 }
 
-/** 上下文标签行：输入框草稿可逐个移除，已发送消息中只展示 */
+/**
+ * 上下文标签行：输入框草稿显示为灰色圆角胶囊（左侧移除按钮 + 蓝色名称），
+ * 悬停显示来源路径等详情；已发送消息中只展示不提供移除。
+ */
 export const ContextChips = ({
   items,
   onRemove,
@@ -55,26 +59,25 @@ export const ContextChips = ({
   return (
     <div className={clsx(styles.chips, flush && styles.flush)}>
       {items.map((item) => (
-        <span
-          key={item.id}
-          className={styles.chip}
-          title={item.detail ? `${item.title}\n${item.detail}` : item.title}
-        >
-          <span className={styles.icon}>
-            <ContextIcon item={item} />
+        <Tooltip key={item.id} content={item.detail || item.title} placement="top">
+          <span className={clsx(styles.chip, onRemove && styles.removable)}>
+            {onRemove ? (
+              <button
+                type="button"
+                className={styles.remove}
+                aria-label={t('delete')}
+                onClick={() => onRemove(item.id)}
+              >
+                <IconCloseFill14 />
+              </button>
+            ) : (
+              <span className={styles.icon}>
+                <ContextIcon item={item} />
+              </span>
+            )}
+            <span className={styles.title}>{item.title}</span>
           </span>
-          <span className={styles.title}>{item.title}</span>
-          {onRemove ? (
-            <button
-              type="button"
-              className={styles.remove}
-              aria-label={t('delete')}
-              onClick={() => onRemove(item.id)}
-            >
-              <IconCloseFill14 />
-            </button>
-          ) : null}
-        </span>
+        </Tooltip>
       ))}
     </div>
   )
