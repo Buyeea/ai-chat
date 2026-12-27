@@ -1,6 +1,11 @@
 import clsx from 'clsx'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
+import {
+  closeFileChatDrawer,
+  openFileChatDrawer,
+  useFileChatDrawerOpen,
+} from '../../app/fileChatDrawer.js'
 import { useTranslate } from '../../i18n/index.js'
 import { getExtension } from '../../services/attachments.js'
 import {
@@ -91,9 +96,11 @@ const MobileFiles = () => {
   const t = useTranslate()
   const mobileView = useLocalFiles((state) => state.mobileView)
   const selected = useLocalFiles((state) => state.selected)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const openDrawer = () => setDrawerOpen(true)
-  const closeDrawer = () => setDrawerOpen(false)
+  const drawerOpen = useFileChatDrawerOpen()
+  const openDrawer = openFileChatDrawer
+  const closeDrawer = closeFileChatDrawer
+  // 离开文件页时收起对话抽屉，避免再次进入文件页时自动弹出
+  useEffect(() => closeFileChatDrawer, [])
   if (mobileView === 'preview' && selected) {
     return (
       <div className={styles.mobilePreviewPage}>

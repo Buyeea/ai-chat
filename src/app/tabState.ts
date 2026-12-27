@@ -10,4 +10,6 @@ const store = create<{ tab: Tab }>(() => ({ tab: 'home' }))
 
 export const useTab = () => store((state) => state.tab)
 
+export const getTab = () => store.getState().tab
+
 export const setTab = (tab: Tab) => store.setState({ tab })

@@ -10,6 +10,9 @@ const subscribe = (onChange: () => void) => {
 
 export const useIsMobile = () => useSyncExternalStore(subscribe, () => query.matches)
 
+/** 同步读取当前是否为移动端布局（事件回调中使用） */
+export const isMobileViewport = () => query.matches
+
 const preventPageScroll = (event: TouchEvent) => {
   if (event.touches.length !== 1) {
     return
