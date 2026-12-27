@@ -13,7 +13,7 @@
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
   justify-items: end;
-  width: 22px;
+  width: 24px;
   pointer-events: auto;
   transform: translateY(-50%);
 }
@@ -37,7 +37,7 @@
   touch-action: pan-y;
 
   &:hover .bar {
-    width: 18px;
+    width: 11px;
     background-color: var(--dsw-alias-label-secondary);
   }
 
@@ -48,7 +48,7 @@
 
 .bar {
   display: block;
-  width: 12px;
+  width: 8px;
   height: 3px;
   border-radius: 1.5px;
   background-color: var(--dsw-alias-border-l3);
@@ -58,12 +58,12 @@
 }
 
 .barActive {
-  width: 22px;
+  width: 14px;
   background-color: var(--dsw-alias-brand-primary);
 }
 
 .barHit:hover .barActive {
-  width: 22px;
+  width: 14px;
   background-color: var(--dsw-alias-brand-primary);
 }
 
@@ -159,13 +159,13 @@
   align-items: center;
   justify-content: flex-end;
   flex-shrink: 0;
-  width: 22px;
+  width: 14px;
 }
 
 @media not all and (min-width: 768px) {
   .bars {
-    right: 12px;
-    width: 22px;
+    right: 14px;
+    width: 24px;
   }
 
   .panel {
