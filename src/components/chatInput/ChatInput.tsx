@@ -33,6 +33,7 @@ import {
   useDrafts,
 } from '../../services/chat/drafts.js'
 import { contextMarker } from '../../services/chat/contextMarkers.js'
+import { registerChatInput } from '../../services/chat/activeInput.js'
 import {
   getCaretOffset,
   insertEditorText,
@@ -136,9 +137,22 @@ const Input = ({
   const pendingCaretRef = useRef<number | null>(null)
   const previousContextIdsRef = useRef(new Set(contexts.map((item) => item.id)))
   const autoFocusedRef = useRef(false)
+  const activeInputRef = useRef<ReturnType<typeof registerChatInput> | null>(null)
   // 录音结束时按最新选择解析后端，避免闭包拿到旧的模型
   const backendRef = useRef<ModelBackend | null>(backend)
   backendRef.current = backend
+
+  // 注册为可接收右键上下文的输入框；交互时刷新为最近活动输入框
+  useLayoutEffect(() => {
+    const handle = registerChatInput(sessionId)
+    activeInputRef.current = handle
+    return () => {
+      handle.unregister()
+      if (activeInputRef.current === handle) {
+        activeInputRef.current = null
+      }
+    }
+  }, [sessionId])
 
   // 草稿文本或上下文从外部变化（右键添加、移除标签、发送后清空）时重建编辑区
   useLayoutEffect(() => {
@@ -330,6 +344,8 @@ const Input = ({
   return (
     <div
       className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
+      onFocus={() => activeInputRef.current?.touch()}
+      onMouseDown={() => activeInputRef.current?.touch()}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           editorRef.current?.focus({ preventScroll: true })

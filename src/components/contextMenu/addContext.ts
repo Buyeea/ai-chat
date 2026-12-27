@@ -1,5 +1,6 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { translate } from '../../i18n/index.js'
+import { getActiveChatInputSession } from '../../services/chat/activeInput.js'
 import { addDraftContext } from '../../services/chat/drafts.js'
 import { useChatStore } from '../../services/chat/store.js'
 import type { MessageContext } from '../../services/chat/types.js'
@@ -31,7 +32,9 @@ export const openAddContextMenu = (
         void Promise.resolve()
           .then(build)
           .then((context) => {
-            const sessionId = useChatStore.getState().activeId
+            // 优先加入当前可见/最近操作的输入框（文件页侧边栏、移动端抽屉），否则用主话题页当前会话
+            const active = getActiveChatInputSession()
+            const sessionId = active ? active.sessionId : useChatStore.getState().activeId
             const added = addDraftContext(sessionId, context)
             showToast({ key: added ? 'contextAdded' : 'contextAlreadyAdded' })
           })
