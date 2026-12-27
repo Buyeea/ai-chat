@@ -180,7 +180,6 @@ const MobileFilesBody = () => {
 
 const MobileBrowser = () => {
   const t = useTranslate()
-  const rootName = useLocalFiles((state) => state.rootName)
   const path = useLocalFiles((state) => state.path)
   const entries = useLocalFiles((state) => state.entries)
   const loading = useLocalFiles((state) => state.loading)
@@ -188,7 +187,7 @@ const MobileBrowser = () => {
   const sortKey = useLocalFiles((state) => state.sortKey)
   const selectionMode = useLocalFiles((state) => state.selectionMode)
   const selectedKeys = useLocalFiles((state) => state.selectedKeys)
-  const levels = [rootName, ...path]
+  // 存储位置已在标题栏显示，标签行只保留「全部」（根目录）与各级子目录
   const currentLevel = path.length
   const sortOptions: { key: FileSortKey; label: string }[] = [
     { key: 'time', label: t('filesSortTime') },
@@ -236,22 +235,23 @@ const MobileBrowser = () => {
       <div className={styles.mobileCapsules}>
         <button
           type="button"
-          className={styles.mobileCapsule}
+          className={clsx(styles.mobileCapsule, currentLevel === 0 && styles.mobileCapsuleActive)}
+          aria-current={currentLevel === 0 ? 'true' : undefined}
           onClick={() => goToFileDirectoryLevel(0)}
         >
           {t('filesAll')}
         </button>
-        {levels.map((name, index) => (
+        {path.map((name, index) => (
           <button
             key={`${index}:${name}`}
             type="button"
             className={clsx(
               styles.mobileCapsule,
-              index === currentLevel && styles.mobileCapsuleActive
+              index + 1 === currentLevel && styles.mobileCapsuleActive
             )}
             title={name}
-            aria-current={index === currentLevel ? 'true' : undefined}
-            onClick={() => goToFileDirectoryLevel(index)}
+            aria-current={index + 1 === currentLevel ? 'true' : undefined}
+            onClick={() => goToFileDirectoryLevel(index + 1)}
           >
             {name}
           </button>
