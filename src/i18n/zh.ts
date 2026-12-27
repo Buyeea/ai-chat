@@ -162,6 +162,8 @@ export const zh = {
   contextSessionDetail: '对话上下文',
   contextSessionIntro: '对话「{title}」的记录：',
   contextFileIntro: '文件：{path}',
+  contextFileSelectionDetail: '选中内容',
+  contextFileSelectionIntro: '文件：{path}\n选中的内容：',
   contextFolderIntro: '文件夹：{path}\n包含以下条目：',
   contextBinaryNote: '（非文本文件，大小 {size}，仅提供文件信息）',
   contextMessageIntro: '消息（{role}）：',

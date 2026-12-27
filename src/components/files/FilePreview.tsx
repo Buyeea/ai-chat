@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import { useLocalFiles, type SelectedLocalFile } from '../../services/files/localFiles.js'
@@ -7,7 +7,7 @@ import { getPreviewKind, getPreviewMime, type PreviewKind } from '../../services
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { fileEntryContext } from '../../services/chat/context.js'
+import { fileEntryContext, fileSelectionContext } from '../../services/chat/context.js'
 import {
   IconChevronLeftOutline20,
   IconCloseOutline16,
@@ -69,6 +69,7 @@ export const FilePreview = ({
   const t = useTranslate()
   const selected = useLocalFiles((state) => state.selected)
   const [preview, setPreview] = useState<PreviewState | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!selected) {
@@ -229,13 +230,27 @@ export const FilePreview = ({
       className={styles.preview}
       onContextMenu={
         selected
-          ? (event) =>
+          ? (event) => {
+              // 预览正文中选中了部分内容时，把选中片段作为上下文；否则添加整个文件
+              const selection = window.getSelection()
+              const body = bodyRef.current
+              if (selection && !selection.isCollapsed && selection.rangeCount > 0 && body) {
+                const range = selection.getRangeAt(0)
+                const text = selection.toString().trim()
+                if (text && body.contains(range.commonAncestorContainer)) {
+                  openAddContextMenu(event, () =>
+                    fileSelectionContext(selected.name, useLocalFiles.getState().path, text)
+                  )
+                  return
+                }
+              }
               openAddContextMenu(event, () =>
                 fileEntryContext(
                   { kind: 'file', name: selected.name, handle: selected.handle },
                   useLocalFiles.getState().path
                 )
               )
+            }
           : undefined
       }
     >
@@ -285,7 +300,9 @@ export const FilePreview = ({
           </div>
         ) : null}
       </div>
-      <div className={styles.previewBody}>{renderBody()}</div>
+      <div ref={bodyRef} className={styles.previewBody}>
+        {renderBody()}
+      </div>
     </div>
   )
 }

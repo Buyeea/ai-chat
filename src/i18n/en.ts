@@ -176,6 +176,8 @@ export const en = {
   contextSessionDetail: 'Chat context',
   contextSessionIntro: 'History of chat "{title}":',
   contextFileIntro: 'File: {path}',
+  contextFileSelectionDetail: 'Selected text',
+  contextFileSelectionIntro: 'File: {path}\nSelected text:',
   contextFolderIntro: 'Folder: {path}\nContains:',
   contextBinaryNote: '(Not a text file, {size}. File info only.)',
   contextMessageIntro: 'Message ({role}):',

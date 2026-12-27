@@ -132,62 +132,59 @@ const listDirectory = async (
   }
 }
 
-/** 本地文件或文件夹作为上下文：文本文件读取内容，文件夹列出目录树，其余只保留文件信息 */
-export const fileEntryContext = async (
-  entry: FileEntry,
-  path: string[]
-): Promise<MessageContext> => {
-  const fullPath = joinPath(path, entry.name)
-  if (entry.kind === 'directory') {
-    const lines: string[] = []
-    const state = { count: 0, truncated: false }
-    try {
-      await listDirectory(entry.handle, '', 0, lines, state)
-    } catch {
-      lines.length = 0
+/** 本地文件或文件夹作为上下文：文本文件读取内容，文件夹列出目录树，其余只保留文件信息 */ export const fileEntryContext =
+  async (entry: FileEntry, path: string[]): Promise<MessageContext> => {
+    const fullPath = joinPath(path, entry.name)
+    if (entry.kind === 'directory') {
+      const lines: string[] = []
+      const state = { count: 0, truncated: false }
+      try {
+        await listDirectory(entry.handle, '', 0, lines, state)
+      } catch {
+        lines.length = 0
+      }
+      if (state.truncated) {
+        lines.push(translate('contextTruncated'))
+      }
+      return {
+        id: `folder:${fullPath}`,
+        kind: 'folder',
+        title: entry.name,
+        detail: fullPath,
+        content: clip(
+          `${translate('contextFolderIntro', { path: fullPath })}\n${lines.join('\n') || translate('contextEmpty')}`
+        ),
+      }
     }
-    if (state.truncated) {
-      lines.push(translate('contextTruncated'))
+    let body = translate('contextEmpty')
+    try {
+      const file = await entry.handle.getFile()
+      const kind = getPreviewKind(entry.name)
+      if ((kind === 'text' || kind === 'markdown') && file.size <= MAX_CONTEXT_FILE_BYTES) {
+        const source =
+          file.size > MAX_CONTEXT_FILE_BYTES ? file.slice(0, MAX_CONTEXT_FILE_BYTES) : file
+        let text = await source.text()
+        if (text.charCodeAt(0) === 0xfeff) {
+          text = text.slice(1)
+        }
+        if (text.trim()) {
+          body = text
+        }
+      }
+      if (body === translate('contextEmpty')) {
+        body = translate('contextBinaryNote', { size: formatSize(file.size) })
+      }
+    } catch {
+      // 文件不可读取时仅保留路径信息
     }
     return {
-      id: `folder:${fullPath}`,
-      kind: 'folder',
+      id: `file:${fullPath}`,
+      kind: 'file',
       title: entry.name,
       detail: fullPath,
-      content: clip(
-        `${translate('contextFolderIntro', { path: fullPath })}\n${lines.join('\n') || translate('contextEmpty')}`
-      ),
+      content: clip(`${translate('contextFileIntro', { path: fullPath })}\n\n${body}`),
     }
   }
-  let body = translate('contextEmpty')
-  try {
-    const file = await entry.handle.getFile()
-    const kind = getPreviewKind(entry.name)
-    if ((kind === 'text' || kind === 'markdown') && file.size <= MAX_CONTEXT_FILE_BYTES) {
-      const source =
-        file.size > MAX_CONTEXT_FILE_BYTES ? file.slice(0, MAX_CONTEXT_FILE_BYTES) : file
-      let text = await source.text()
-      if (text.charCodeAt(0) === 0xfeff) {
-        text = text.slice(1)
-      }
-      if (text.trim()) {
-        body = text
-      }
-    }
-    if (body === translate('contextEmpty')) {
-      body = translate('contextBinaryNote', { size: formatSize(file.size) })
-    }
-  } catch {
-    // 文件不可读取时仅保留路径信息
-  }
-  return {
-    id: `file:${fullPath}`,
-    kind: 'file',
-    title: entry.name,
-    detail: fullPath,
-    content: clip(`${translate('contextFileIntro', { path: fullPath })}\n\n${body}`),
-  }
-}
 
 /** 发现页对象作为上下文 */
 export const discoverContext = (text: string): MessageContext => ({
@@ -197,3 +194,29 @@ export const discoverContext = (text: string): MessageContext => ({
   detail: translate('contextDiscoverDetail'),
   content: clip(text || translate('contextEmpty')),
 })
+
+/** 简单稳定的文本哈希，用于给选中内容生成短 id */
+const hashText = (text: string): string => {
+  let hash = 2166136261
+  for (let index = 0; index < text.length; index++) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+/** 文件预览中选中的部分内容作为上下文：标题取选中文本首行，detail 标明来源文件 */
+export const fileSelectionContext = (
+  name: string,
+  path: string[],
+  selectedText: string
+): MessageContext => {
+  const fullPath = joinPath(path, name)
+  const snippet = selectedText.trim()
+  return {
+    id: `file-selection:${fullPath}:${hashText(snippet)}`,
+    kind: 'file',
+    title: firstLine(snippet).slice(0, 40) || name,
+    detail: `${fullPath} · ${translate('contextFileSelectionDetail')}`,
+    content: clip(`${translate('contextFileSelectionIntro', { path: fullPath })}\n\n${snippet}`),
+  }
+}
