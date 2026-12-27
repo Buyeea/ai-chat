@@ -3,14 +3,16 @@ import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { getFileExt } from '../attachments.js'
 import type { SessionFileLink } from '../chat/types.js'
 import {
-  clearRootLocation,
+  clearRootHandle,
   createLocationId,
   deleteDirMeta,
   dirMetaKey,
   loadDirMeta,
   loadRootLocation,
+  loadRootLocationMeta,
   saveDirMeta,
   saveRootLocation,
+  saveRootLocationMeta,
   type LocationMode,
 } from './fileDb.js'
 import { createReadOnlyDirectoryHandle } from './legacyFs.js'
@@ -382,13 +384,19 @@ const adoptLocation = async (
     dialog: null,
     busy: false,
   })
-  if (persist) {
-    // 句柄保存失败只影响下次恢复，本次仍可正常浏览
-    void saveRootLocation(handle, locationId, mode).catch(() => {})
-  } else {
-    // 临时目录（传统拖放包装的只读句柄）无法序列化到 IndexedDB，清除旧记录避免下次恢复到其他位置
-    void clearRootLocation()
-  }
+  // 位置信息与目录句柄分开保存：句柄写入失败时仍保留已选位置，浏览器内置存储可在下次打开时重新获取
+  await Promise.allSettled([
+    saveRootLocationMeta({
+      locationId,
+      mode,
+      name: mode === 'opfs' ? '' : handle.name,
+    }),
+    persist
+      ? // 句柄保存失败只影响下次恢复授权，本次仍可正常浏览
+        saveRootLocation(handle, locationId, mode)
+      : // 临时目录（传统拖放包装的只读句柄）无法序列化到 IndexedDB，清除旧句柄避免下次恢复到其他位置
+        clearRootHandle(),
+  ])
   await loadDirectory(handle)
 }
 
@@ -428,55 +436,109 @@ export const initLocalFiles = (): Promise<void> => {
   }
   initPromise = (async () => {
     try {
-      const location = await loadRootLocation()
-      if (!location) {
+      const [location, meta] = await Promise.all([loadRootLocation(), loadRootLocationMeta()])
+      const mode = meta?.mode ?? location?.mode
+      const savedLocationId = meta?.locationId ?? location?.locationId ?? ''
+      if (!mode || !savedLocationId) {
         set({ initialized: true })
         return
       }
-      rootHandle = location.handle
-      locationId = location.locationId
+      // 旧版本只保存了句柄记录，首次加载时补写位置信息
+      if (!meta && location) {
+        void saveRootLocationMeta({
+          locationId: location.locationId,
+          mode: location.mode,
+          name: location.mode === 'opfs' ? '' : location.handle.name,
+        }).catch(() => {})
+      }
+      locationId = savedLocationId
       dirMeta = await loadDirMeta(locationId)
-      directoryStack = [location.handle]
-      // 浏览器内置存储无需权限检查，始终可读写
-      if (location.mode === 'opfs') {
+      // 位置信息与句柄记录位置不一致时丢弃旧句柄，避免恢复到之前的位置
+      const savedHandle =
+        location && (!meta || location.locationId === meta.locationId) ? location.handle : null
+      if (mode === 'opfs') {
+        // 浏览器内置存储每次重新获取根目录，不依赖 IndexedDB 中的句柄副本
+        const handle = (await getBrowserStorageDirectory()) ?? savedHandle
+        if (!handle) {
+          rootHandle = null
+          directoryStack = []
+          locationId = ''
+          dirMeta = new Map()
+          set({
+            initialized: true,
+            rootName: '',
+            locationId: '',
+            permission: 'none',
+            writable: true,
+          })
+          return
+        }
+        rootHandle = handle
+        directoryStack = [handle]
         set({
           initialized: true,
-          rootName: displayRootName(location.handle, 'opfs'),
+          rootName: displayRootName(handle, 'opfs'),
           locationId,
           permission: 'granted',
           writable: true,
         })
-        await loadDirectory(location.handle)
+        await loadDirectory(handle)
         return
       }
-      const permission = await queryPermission(location.handle)
+      if (!savedHandle) {
+        // 没有可用句柄时保留已保存的位置展示，等待用户重新授权或选择位置
+        rootHandle = null
+        directoryStack = []
+        set({
+          initialized: true,
+          rootName: meta?.name ?? '',
+          locationId,
+          permission: 'prompt',
+          writable: false,
+        })
+        return
+      }
+      rootHandle = savedHandle
+      directoryStack = [savedHandle]
+      const rootName = savedHandle.name || meta?.name || ''
+      let permission: LocationPermission = 'prompt'
+      try {
+        permission = await queryPermission(savedHandle)
+      } catch {
+        permission = 'prompt'
+      }
       if (permission === 'granted') {
         set({
           initialized: true,
-          rootName: location.handle.name,
+          rootName,
           locationId,
           permission,
           writable: true,
         })
-        await loadDirectory(location.handle)
+        await loadDirectory(savedHandle)
         return
       }
       // 只读拖拽文件夹：写权限为 prompt 但读权限仍有效时保留只读浏览
-      const readPermission = await queryPermissionMode(location.handle, 'read')
+      let readPermission: LocationPermission = 'prompt'
+      try {
+        readPermission = await queryPermissionMode(savedHandle, 'read')
+      } catch {
+        readPermission = 'prompt'
+      }
       if (readPermission === 'granted') {
         set({
           initialized: true,
-          rootName: location.handle.name,
+          rootName,
           locationId,
           permission: 'granted',
           writable: false,
         })
-        await loadDirectory(location.handle)
+        await loadDirectory(savedHandle)
         return
       }
       set({
         initialized: true,
-        rootName: location.handle.name,
+        rootName,
         locationId,
         permission,
         writable: false,
@@ -516,9 +578,10 @@ export const chooseFileLocation = async () => {
   }
 }
 
-/** 恢复已保存位置的读写访问授权；通过后读取根目录 */
+/** 恢复已保存位置的读写访问授权；通过后读取根目录。没有可用句柄时重新选择位置 */
 export const authorizeFileLocation = async () => {
   if (!rootHandle) {
+    await chooseFileLocation()
     return
   }
   const handle = rootHandle

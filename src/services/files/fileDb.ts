@@ -3,11 +3,19 @@ import type { DirectoryHandle } from './types.js'
 
 /** 文件页的本地配置单独存库，避免与对话数据的事务和版本升级耦合 */
 const DB_NAME = 'chat-demo-files'
-const DB_VERSION = 2
+const DB_VERSION = 3
 const ROOT_KEY = 'root'
 
 /** 存储位置类型：disk 为本地文件夹，opfs 为浏览器内置存储（兼容模式） */
 export type LocationMode = 'disk' | 'opfs'
+
+/** 存储位置的基础信息：与目录句柄分开保存，句柄无法持久化时仍能恢复位置展示 */
+export type LocationMeta = {
+  locationId: string
+  mode: LocationMode
+  /** 本地文件夹名称；浏览器内置存储为空字符串 */
+  name: string
+}
 
 /** locations 表只记录用户授权的根目录句柄；id 固定为 root，后续扩展位置时可追加记录 */
 type StoredLocation = {
@@ -19,6 +27,9 @@ type StoredLocation = {
   mode?: LocationMode
 }
 
+/** locationMeta 表记录存储位置的基础信息，独立于句柄保存 */
+type StoredLocationMeta = LocationMeta & { id: string }
+
 /** dirMeta 表记录每个文件夹的最近修改时间（本产品维护，文件系统 API 不提供） */
 type StoredDirMeta = {
   key: string
@@ -27,6 +38,7 @@ type StoredDirMeta = {
 
 interface FilesDB extends DBSchema {
   locations: { key: string; value: StoredLocation }
+  locationMeta: { key: string; value: StoredLocationMeta }
   dirMeta: { key: string; value: StoredDirMeta }
 }
 
@@ -37,6 +49,9 @@ const getDB = () =>
     upgrade(db) {
       if (!db.objectStoreNames.contains('locations')) {
         db.createObjectStore('locations', { keyPath: 'id' })
+      }
+      if (!db.objectStoreNames.contains('locationMeta')) {
+        db.createObjectStore('locationMeta', { keyPath: 'id' })
       }
       if (!db.objectStoreNames.contains('dirMeta')) {
         db.createObjectStore('dirMeta', { keyPath: 'key' })
@@ -90,8 +105,32 @@ export const saveRootLocation = async (
   await db.put('locations', { id: ROOT_KEY, handle, locationId, mode })
 }
 
-/** 清除保存的存储位置（临时只读拖拽位置无法持久化时使用） */
-export const clearRootLocation = async (): Promise<void> => {
+/** 保存存储位置基础信息：句柄无法写入 IndexedDB 时仍可保留已选位置 */
+export const saveRootLocationMeta = async (meta: LocationMeta): Promise<void> => {
+  const db = await getDB()
+  await db.put('locationMeta', { id: ROOT_KEY, ...meta })
+}
+
+/** 读取存储位置基础信息；旧版本没有该记录时返回 null */
+export const loadRootLocationMeta = async (): Promise<LocationMeta | null> => {
+  try {
+    const db = await getDB()
+    const record = await db.get('locationMeta', ROOT_KEY)
+    if (!record) {
+      return null
+    }
+    return {
+      locationId: record.locationId,
+      mode: record.mode === 'opfs' ? 'opfs' : 'disk',
+      name: record.name,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** 清除保存的目录句柄，保留存储位置基础信息 */
+export const clearRootHandle = async (): Promise<void> => {
   try {
     const db = await getDB()
     await db.delete('locations', ROOT_KEY)
