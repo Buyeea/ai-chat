@@ -182,6 +182,7 @@ export const en = {
   contextFolderIntro: 'Folder: {path}\nContains:',
   contextBinaryNote: '(Not a text file, {size}. File info only.)',
   contextMessageIntro: 'Message ({role}):',
+  contextMessageSelectionIntro: 'Selected content from message ({role}):',
   contextAttachments: 'Attachments: {names}',
   contextEmpty: '(No text content)',
   contextTruncated: '...(truncated)',

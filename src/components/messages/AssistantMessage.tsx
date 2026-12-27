@@ -2,14 +2,14 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo } from 'react'
 import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
-import { assistantMessageContext } from '../../services/chat/context.js'
+import { assistantMessageContext, messageSelectionContext } from '../../services/chat/context.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
 import { continueReply, regenerateReply } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsPageState.js'
-import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { openAddContextMenu, selectedTextWithin } from '../contextMenu/addContext.js'
 import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -62,7 +62,14 @@ export const AssistantMessage = memo(function AssistantMessage({
     <div
       className={styles.message}
       data-message-id={message.id}
-      onContextMenu={(event) => openAddContextMenu(event, () => assistantMessageContext(message))}
+      onContextMenu={(event) => {
+        const selected = selectedTextWithin(event.currentTarget)
+        openAddContextMenu(event, () =>
+          selected
+            ? messageSelectionContext(message.id, t('contextRoleAssistant'), selected)
+            : assistantMessageContext(message)
+        )
+      }}
     >
       {refused ? null : (
         <ReplyArea

@@ -168,6 +168,7 @@ export const zh = {
   contextFolderIntro: '文件夹：{path}\n包含以下条目：',
   contextBinaryNote: '（非文本文件，大小 {size}，仅提供文件信息）',
   contextMessageIntro: '消息（{role}）：',
+  contextMessageSelectionIntro: '消息（{role}）中选中的内容：',
   contextAttachments: '附件：{names}',
   contextEmpty: '（无文字内容）',
   contextTruncated: '…（内容过长已截断）',

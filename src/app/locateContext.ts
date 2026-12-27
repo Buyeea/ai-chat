@@ -45,24 +45,28 @@ const waitForElement = async (selector: string, timeout = 2500): Promise<HTMLEle
   return document.querySelector<HTMLElement>(selector)
 }
 
-const locateMessage = async (messageId: string): Promise<boolean> => {
+/** 找到消息气泡元素；消息不在当前视图时切换到所属缓存会话 */
+const resolveMessageElement = async (messageId: string): Promise<HTMLElement | null> => {
   const selector = `[data-message-id="${CSS.escape(messageId)}"]`
   const existing = document.querySelector<HTMLElement>(selector)
   if (existing) {
-    flash(existing)
-    return true
+    return existing
   }
   // 消息不在当前视图：查找已缓存的会话并切换过去
   const session = Object.values(useChatStore.getState().sessionCache).find((item) =>
     item.messages.some((message) => message.id === messageId)
   )
   if (!session) {
-    return false
+    return null
   }
   setTab('home')
   showMobileChat()
   selectSession(session.id)
-  const element = await waitForElement(selector)
+  return waitForElement(selector)
+}
+
+const locateMessage = async (messageId: string): Promise<boolean> => {
+  const element = await resolveMessageElement(messageId)
   if (!element) {
     return false
   }
@@ -225,8 +229,11 @@ const highlightRange = (range: Range) => {
   }
 }
 
-/** 打开预览后按选中文本定位并高亮；预览异步加载期间重试 */
-const locatePreviewSelection = async (snippet: string): Promise<boolean> => {
+/** 在容器内按选中文本定位并高亮；容器异步加载期间重试 */
+const locateSelectionIn = async (
+  findContainer: () => HTMLElement | null,
+  snippet: string
+): Promise<boolean> => {
   const firstLine =
     snippet
       .split(/\r?\n/)
@@ -237,10 +244,10 @@ const locatePreviewSelection = async (snippet: string): Promise<boolean> => {
     .filter((text, index, list) => text !== '' && list.indexOf(text) === index)
   const deadline = performance.now() + 3000
   while (performance.now() < deadline) {
-    const body = document.querySelector<HTMLElement>('[data-preview-body]')
-    if (body) {
+    const container = findContainer()
+    if (container) {
       for (const candidate of candidates) {
-        const range = findRange(body, candidate)
+        const range = findRange(container, candidate)
         if (range) {
           scrollRangeIntoView(range)
           await new Promise<void>((resolve) => {
@@ -258,13 +265,30 @@ const locatePreviewSelection = async (snippet: string): Promise<boolean> => {
   return false
 }
 
-/** 取出文件选中片段的原文；旧数据没有 quote 字段时从内容中兜底解析 */
+/** 取出选中片段的原文；旧数据没有 quote 字段时从内容中兜底解析 */
 const selectionSnippet = (context: MessageContext): string => {
   if (context.quote?.trim()) {
     return context.quote
   }
   const separator = context.content.indexOf('\n\n')
   return separator === -1 ? '' : context.content.slice(separator + 2)
+}
+
+/** 消息中选中片段：定位到所属消息并只高亮选中的那部分内容 */
+const locateMessageSelection = async (
+  messageId: string,
+  context: MessageContext
+): Promise<boolean> => {
+  const element = await resolveMessageElement(messageId)
+  if (!element) {
+    return false
+  }
+  const snippet = selectionSnippet(context)
+  if (snippet && (await locateSelectionIn(() => element, snippet))) {
+    return true
+  }
+  flash(element)
+  return true
 }
 
 const locateFile = async (context: MessageContext): Promise<boolean> => {
@@ -291,7 +315,13 @@ const locateFile = async (context: MessageContext): Promise<boolean> => {
       if (isSelection) {
         // 选中片段：打开预览后只高亮选中的那部分内容
         const snippet = selectionSnippet(context)
-        if (snippet && (await locatePreviewSelection(snippet))) {
+        if (
+          snippet &&
+          (await locateSelectionIn(
+            () => document.querySelector<HTMLElement>('[data-preview-body]'),
+            snippet
+          ))
+        ) {
           return true
         }
         const preview = await waitForElement('[data-preview-name]', 1200)
@@ -318,7 +348,12 @@ const locateFile = async (context: MessageContext): Promise<boolean> => {
 export const locateContext = async (context: MessageContext): Promise<void> => {
   let found = false
   try {
-    if (context.id.startsWith('message:')) {
+    if (context.id.startsWith('message-selection:')) {
+      const raw = context.id.slice('message-selection:'.length)
+      const separator = raw.lastIndexOf(':')
+      const messageId = separator === -1 ? raw : raw.slice(0, separator)
+      found = await locateMessageSelection(messageId, context)
+    } else if (context.id.startsWith('message:')) {
       found = await locateMessage(context.id.slice('message:'.length))
     } else if (context.id.startsWith('session:')) {
       found = await locateSession(context.id.slice('session:'.length))

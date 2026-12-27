@@ -10,8 +10,8 @@ import type { UserMessage as UserMessageType } from '../../services/chat/types.j
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { ContextChips } from '../chatInput/ContextChips.js'
-import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { userMessageContext } from '../../services/chat/context.js'
+import { openAddContextMenu, selectedTextWithin } from '../contextMenu/addContext.js'
+import { messageSelectionContext, userMessageContext } from '../../services/chat/context.js'
 import { ensureChatBackend } from '../settings/settingsPageState.js'
 import {
   BranchSwitcher,
@@ -72,7 +72,14 @@ export const UserMessage = memo(function UserMessage({
     <div
       className={clsx(styles.container, isFirst && styles.isFirst)}
       data-message-id={message.id}
-      onContextMenu={(event) => openAddContextMenu(event, () => userMessageContext(message))}
+      onContextMenu={(event) => {
+        const selected = selectedTextWithin(event.currentTarget)
+        openAddContextMenu(event, () =>
+          selected
+            ? messageSelectionContext(message.id, t('contextRoleUser'), selected)
+            : userMessageContext(message)
+        )
+      }}
     >
       {message.contexts && message.contexts.length > 0 ? (
         <div className={styles.contexts}>

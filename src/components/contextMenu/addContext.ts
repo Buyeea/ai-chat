@@ -48,6 +48,23 @@ const resolveAddContextTarget = (): { sessionId: string | null; reveal: () => vo
   }
 }
 
+/** 容器内是否有非折叠选区；有则返回选中的纯文本 */
+export const selectedTextWithin = (container: Element | null): string | null => {
+  if (!container) {
+    return null
+  }
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    return null
+  }
+  const range = selection.getRangeAt(0)
+  if (!container.contains(range.commonAncestorContainer)) {
+    return null
+  }
+  const text = selection.toString().trim()
+  return text || null
+}
+
 /**
  * 在对象上右键（移动端长按）时弹出菜单，点击后把该对象整理成上下文标签加入当前对话输入框的草稿。
  * 输入框与文本域保留浏览器原生右键菜单。

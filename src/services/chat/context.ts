@@ -224,3 +224,20 @@ export const fileSelectionContext = (
     quote: snippet,
   }
 }
+
+/** 对话消息中选中的部分内容作为上下文：标题取选中文本首行，只携带选中片段 */
+export const messageSelectionContext = (
+  messageId: string,
+  role: string,
+  selectedText: string
+): MessageContext => {
+  const snippet = selectedText.trim()
+  return {
+    id: `message-selection:${messageId}:${hashText(snippet)}`,
+    kind: 'message',
+    title: firstLine(snippet).slice(0, 40) || translate('messageTocEmpty'),
+    detail: `${role} · ${translate('contextFileSelectionDetail')}`,
+    content: clip(`${translate('contextMessageSelectionIntro', { role })}\n\n${snippet}`),
+    quote: snippet,
+  }
+}
