@@ -1,0 +1,32 @@
+/* 输入框上方的工作区/文件来源与状态提示 */
+.workspaceHint {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: var(--dsw-alias-button-elevated-fill);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
+
+.workspaceHintLabel {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspaceHintDetail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+}
