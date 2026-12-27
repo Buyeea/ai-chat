@@ -4,6 +4,7 @@ import {
   openFileDialog,
   openFileDirectory,
   selectLocalFile,
+  useLocalFiles,
 } from '../../services/files/localFiles.js'
 import type { FileEntry } from '../../services/files/types.js'
 import { IconButton } from '../base/IconButton.js'
@@ -24,6 +25,7 @@ import {
 /** 列表项右侧「...」菜单：预览/打开、下载、重命名、移动、复制、详情、删除 */
 export const FileEntryMenu = ({ entry }: { entry: FileEntry }) => {
   const t = useTranslate()
+  const writable = useLocalFiles((state) => state.writable)
 
   const download = () => {
     void downloadLocalEntry(entry).then((error) => {
@@ -32,6 +34,29 @@ export const FileEntryMenu = ({ entry }: { entry: FileEntry }) => {
       }
     })
   }
+
+  const writeOptions: MenuOption[] = writable
+    ? [
+        {
+          key: 'rename',
+          label: t('filesRename'),
+          icon: <IconEditOutline16 />,
+          onSelect: () => openFileDialog({ type: 'rename', entry }),
+        },
+        {
+          key: 'move',
+          label: t('filesMove'),
+          icon: <IconMoveOutline16 />,
+          onSelect: () => openFileDialog({ type: 'move', entries: [entry] }),
+        },
+        {
+          key: 'copy',
+          label: t('filesCopy'),
+          icon: <IconCopyOutline16 />,
+          onSelect: () => openFileDialog({ type: 'copy', entries: [entry] }),
+        },
+      ]
+    : []
 
   const options: MenuOption[] = [
     {
@@ -56,37 +81,24 @@ export const FileEntryMenu = ({ entry }: { entry: FileEntry }) => {
           },
         ]
       : []),
-    {
-      key: 'rename',
-      label: t('filesRename'),
-      icon: <IconEditOutline16 />,
-      onSelect: () => openFileDialog({ type: 'rename', entry }),
-    },
-    {
-      key: 'move',
-      label: t('filesMove'),
-      icon: <IconMoveOutline16 />,
-      onSelect: () => openFileDialog({ type: 'move', entries: [entry] }),
-    },
-    {
-      key: 'copy',
-      label: t('filesCopy'),
-      icon: <IconCopyOutline16 />,
-      onSelect: () => openFileDialog({ type: 'copy', entries: [entry] }),
-    },
+    ...writeOptions,
     {
       key: 'details',
       label: t('filesDetails'),
       icon: <IconBrowseOutline16 />,
       onSelect: () => openFileDialog({ type: 'details', entry }),
     },
-    {
-      key: 'delete',
-      label: t('delete'),
-      icon: <IconTrashOutline16 />,
-      danger: true,
-      onSelect: () => openFileDialog({ type: 'delete', entries: [entry] }),
-    },
+    ...(writable
+      ? [
+          {
+            key: 'delete',
+            label: t('delete'),
+            icon: <IconTrashOutline16 />,
+            danger: true,
+            onSelect: () => openFileDialog({ type: 'delete', entries: [entry] }),
+          },
+        ]
+      : []),
   ]
 
   return (

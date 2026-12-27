@@ -101,6 +101,19 @@ export const en = {
   filesDetailsModified: 'Modified',
   filesDetailsFolderType: 'Folder',
   filesDetailsFileType: 'File',
+  filesBrowserStorageName: 'Browser storage',
+  filesLocationTitle: 'Choose storage location',
+  filesLocationCompatHint:
+    'This environment cannot show the folder permission prompt. Choose a storage location in one of the following ways:',
+  filesDropFolder: 'Drop a folder here',
+  filesDropFolderHint:
+    'Use a real local folder; read/write when the browser allows writing, otherwise read-only',
+  filesDropFolderInvalid: 'Please drop a folder',
+  filesUseBrowserStorage: 'Use browser storage',
+  filesBrowserStorageHint:
+    'Files are stored inside this browser without permission and support creating, uploading, renaming, moving, copying and deleting',
+  filesBrowserStorageUnsupported: 'Browser storage is not available in this browser',
+  filesReadOnly: 'Read-only',
   discoverPlaceholder: 'Discover is coming soon',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:

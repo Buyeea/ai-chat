@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import clsx from 'clsx'
+import { useEffect, useState, type DragEvent } from 'react'
 import { useTranslate, type TranslationMessage } from '../../i18n/index.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import {
+  adoptDroppedDirectory,
+  chooseBrowserStorageLocation,
   closeFileDialog,
   copyLocalEntries,
   createLocalDirectory,
@@ -15,7 +18,7 @@ import {
   useLocalFiles,
   type FileDialog,
 } from '../../services/files/localFiles.js'
-import type { FileEntry } from '../../services/files/types.js'
+import type { EntryHandle, FileEntry } from '../../services/files/types.js'
 import { formatDateTime } from '../../utils/format.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -23,6 +26,7 @@ import { Modal } from '../base/Modal.js'
 import {
   IconChevronLeftOutline20,
   IconChevronRightOutline14,
+  IconFolderFill20,
   IconFolderOutline20,
 } from '../base/icons.js'
 import styles from './FilesPage.module.css'
@@ -57,9 +61,121 @@ export const FileDialogs = () => {
       )
     case 'details':
       return <DetailsDialog key={`details:${entryKey(dialog.entry)}`} entry={dialog.entry} />
+    case 'location':
+      return <LocationDialog />
     default:
       return null
   }
+}
+
+/** 拖拽项上可选的 File System Access 目录句柄入口 */
+type DropItem = DataTransferItem & {
+  getAsFileSystemHandle?: () => Promise<EntryHandle | null>
+}
+
+/** 兼容弹窗：无法弹出授权确认框时，通过拖拽文件夹或浏览器内置存储选择位置 */
+const LocationDialog = () => {
+  const t = useTranslate()
+  const busy = useLocalFiles((state) => state.busy)
+  const [dragActive, setDragActive] = useState(false)
+  const [error, setError] = useState<TranslationMessage | null>(null)
+
+  // 弹窗打开期间阻止拖拽文件夹或文件到页面其他位置触发浏览器跳转
+  useEffect(() => {
+    const prevent = (event: Event) => event.preventDefault()
+    window.addEventListener('dragover', prevent)
+    window.addEventListener('drop', prevent)
+    return () => {
+      window.removeEventListener('dragover', prevent)
+      window.removeEventListener('drop', prevent)
+    }
+  }, [])
+
+  const useStorage = async () => {
+    if (busy) {
+      return
+    }
+    setError(null)
+    const result = await chooseBrowserStorageLocation()
+    if (result) {
+      setError(result)
+      return
+    }
+    closeFileDialog()
+  }
+
+  const onDrop = async (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragActive(false)
+    if (busy) {
+      return
+    }
+    const items = Array.from(event.dataTransfer.items) as DropItem[]
+    const item = items.find(
+      (entry) => entry.kind === 'file' && typeof entry.getAsFileSystemHandle === 'function'
+    )
+    if (!item?.getAsFileSystemHandle) {
+      setError({ key: 'filesDropFolderInvalid' })
+      return
+    }
+    setError(null)
+    try {
+      const handle = await item.getAsFileSystemHandle()
+      if (!handle || handle.kind !== 'directory') {
+        setError({ key: 'filesDropFolderInvalid' })
+        return
+      }
+      const result = await adoptDroppedDirectory(handle)
+      if (result) {
+        setError(result)
+        return
+      }
+      closeFileDialog()
+    } catch {
+      setError({ key: 'filesOperationFailed' })
+    }
+  }
+
+  return (
+    <Modal
+      title={t('filesLocationTitle')}
+      closable
+      onClose={closeFileDialog}
+      footer={
+        <Button variant="outlined" size="m" onClick={closeFileDialog}>
+          {t('close')}
+        </Button>
+      }
+    >
+      <div className={styles.locationDialog}>
+        <div className={styles.dialogText}>{t('filesLocationCompatHint')}</div>
+        <div
+          className={clsx(styles.dropZone, dragActive && styles.dropZoneActive)}
+          onDragOver={(event) => {
+            event.preventDefault()
+            setDragActive(true)
+          }}
+          onDragEnter={(event) => {
+            event.preventDefault()
+            setDragActive(true)
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(event) => void onDrop(event)}
+        >
+          <span className={styles.dropZoneIcon}>
+            <IconFolderFill20 />
+          </span>
+          <span className={styles.dropZoneTitle}>{t('filesDropFolder')}</span>
+          <span className={styles.dropZoneHint}>{t('filesDropFolderHint')}</span>
+        </div>
+        <Button variant="primary" size="m" block disabled={busy} onClick={() => void useStorage()}>
+          {t('filesUseBrowserStorage')}
+        </Button>
+        <div className={styles.locationDialogNote}>{t('filesBrowserStorageHint')}</div>
+        {error ? <div className={styles.dialogError}>{t(error.key, error.params)}</div> : null}
+      </div>
+    </Modal>
+  )
 }
 
 const NameDialog = ({

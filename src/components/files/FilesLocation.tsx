@@ -14,9 +14,13 @@ export const FilesLocation = () => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
   const permission = useLocalFiles((state) => state.permission)
+  const writable = useLocalFiles((state) => state.writable)
   return (
     <div className={styles.location}>
-      <div className={styles.locationLabel}>{t('filesStorageLocation')}</div>
+      <div className={styles.locationLabel}>
+        {t('filesStorageLocation')}
+        {rootName && permission === 'granted' && !writable ? ` · ${t('filesReadOnly')}` : ''}
+      </div>
       <div className={styles.locationRow}>
         <span className={styles.locationIcon}>
           <IconFolderOutline20 />

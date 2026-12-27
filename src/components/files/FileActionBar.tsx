@@ -51,12 +51,14 @@ export const FileActionBar = ({ variant }: { variant: 'mobile' | 'desktop' }) =>
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
   const permission = useLocalFiles((state) => state.permission)
+  const writable = useLocalFiles((state) => state.writable)
   const entries = useLocalFiles((state) => state.entries)
   const selectionMode = useLocalFiles((state) => state.selectionMode)
   const selectedCount = useLocalFiles((state) => state.selectedKeys.length)
   const busy = useLocalFiles((state) => state.busy)
   const inputRef = useRef<HTMLInputElement>(null)
-  const canBrowse = rootName !== '' && permission === 'granted'
+  // 只读位置（如无写权限的拖拽文件夹）不显示写入类操作
+  const canBrowse = rootName !== '' && permission === 'granted' && writable
 
   if (!canBrowse) {
     return null

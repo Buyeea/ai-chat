@@ -57,3 +57,23 @@ export const getShowDirectoryPicker = (): DirectoryPickerWindow['showDirectoryPi
   typeof window === 'undefined'
     ? undefined
     : (window as unknown as DirectoryPickerWindow).showDirectoryPicker
+
+/** 浏览器内置存储（OPFS）入口：无需授权，读写权限始终可用 */
+type StorageManagerWithDirectory = {
+  getDirectory?: () => Promise<DirectoryHandle>
+}
+
+export const getBrowserStorageDirectory = async (): Promise<DirectoryHandle | null> => {
+  if (typeof navigator === 'undefined' || !navigator.storage) {
+    return null
+  }
+  const getDirectory = (navigator.storage as unknown as StorageManagerWithDirectory).getDirectory
+  if (typeof getDirectory !== 'function') {
+    return null
+  }
+  try {
+    return await getDirectory.call(navigator.storage)
+  } catch {
+    return null
+  }
+}

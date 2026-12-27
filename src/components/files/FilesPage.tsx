@@ -109,6 +109,7 @@ const MobileLocationControl = () => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
   const permission = useLocalFiles((state) => state.permission)
+  const writable = useLocalFiles((state) => state.writable)
   return (
     <div className={styles.mobileLocation}>
       <span
@@ -117,6 +118,9 @@ const MobileLocationControl = () => {
       >
         {rootName || t('filesNoLocation')}
       </span>
+      {rootName && permission === 'granted' && !writable ? (
+        <span className={styles.mobileLocationReadOnly}>{t('filesReadOnly')}</span>
+      ) : null}
       {rootName && permission !== 'granted' ? (
         <button
           type="button"

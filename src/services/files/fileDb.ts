@@ -6,12 +6,17 @@ const DB_NAME = 'chat-demo-files'
 const DB_VERSION = 2
 const ROOT_KEY = 'root'
 
+/** 存储位置类型：disk 为本地文件夹，opfs 为浏览器内置存储（兼容模式） */
+export type LocationMode = 'disk' | 'opfs'
+
 /** locations 表只记录用户授权的根目录句柄；id 固定为 root，后续扩展位置时可追加记录 */
 type StoredLocation = {
   id: string
   handle: DirectoryHandle
   /** 位置唯一标识，用于关联目录元信息；旧记录在读取时补齐 */
   locationId: string
+  /** 位置类型；旧记录缺少该字段时按本地文件夹处理 */
+  mode?: LocationMode
 }
 
 /** dirMeta 表记录每个文件夹的最近修改时间（本产品维护，文件系统 API 不提供） */
@@ -55,6 +60,7 @@ export const dirMetaKey = (locationId: string, path: string[]) => `${locationId}
 export const loadRootLocation = async (): Promise<{
   handle: DirectoryHandle
   locationId: string
+  mode: LocationMode
 } | null> => {
   try {
     const db = await getDB()
@@ -62,12 +68,13 @@ export const loadRootLocation = async (): Promise<{
     if (!record) {
       return null
     }
+    const mode: LocationMode = record.mode === 'opfs' ? 'opfs' : 'disk'
     if (record.locationId) {
-      return { handle: record.handle, locationId: record.locationId }
+      return { handle: record.handle, locationId: record.locationId, mode }
     }
     const locationId = createLocationId()
-    await db.put('locations', { ...record, locationId })
-    return { handle: record.handle, locationId }
+    await db.put('locations', { ...record, locationId, mode })
+    return { handle: record.handle, locationId, mode }
   } catch {
     return null
   }
@@ -76,10 +83,11 @@ export const loadRootLocation = async (): Promise<{
 /** 保存用户选择的根目录句柄与位置 ID，下次打开时据此恢复存储位置 */
 export const saveRootLocation = async (
   handle: DirectoryHandle,
-  locationId: string
+  locationId: string,
+  mode: LocationMode
 ): Promise<void> => {
   const db = await getDB()
-  await db.put('locations', { id: ROOT_KEY, handle, locationId })
+  await db.put('locations', { id: ROOT_KEY, handle, locationId, mode })
 }
 
 /** 读取某个存储位置的全部目录元信息，返回 dirMetaKey → modifiedAt */

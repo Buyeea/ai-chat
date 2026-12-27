@@ -746,6 +746,14 @@
   color: #fff;
 }
 
+.mobileLocationReadOnly {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
 .mobileBrowser {
   display: flex;
   flex: 1;
@@ -1293,4 +1301,64 @@
   color: var(--dsw-alias-label-primary);
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* 兼容选择存储位置弹窗：拖拽文件夹与浏览器内置存储入口 */
+.locationDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 132px;
+  padding: 16px;
+  border: 1.5px dashed var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background-color: var(--dsw-specific-selector);
+  text-align: center;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.dropZoneActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+}
+
+.dropZoneIcon {
+  display: flex;
+  color: var(--dsw-alias-brand-primary);
+
+  svg {
+    display: block;
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.dropZoneTitle {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dropZoneHint,
+.locationDialogNote {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.locationDialogNote {
+  text-align: left;
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { TranslationMessage } from '../../i18n/index.js'
+import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { getFileExt } from '../attachments.js'
 import {
   createLocationId,
@@ -9,6 +9,7 @@ import {
   loadRootLocation,
   saveDirMeta,
   saveRootLocation,
+  type LocationMode,
 } from './fileDb.js'
 import {
   copyHandleToDirectory,
@@ -26,10 +27,12 @@ import {
   writeFileToDirectory,
 } from './fileOps.js'
 import {
+  getBrowserStorageDirectory,
   getShowDirectoryPicker,
   type DirectoryHandle,
   type FileEntry,
   type FileHandle,
+  type FilePermissionMode,
 } from './types.js'
 
 /** 目录访问权限：none 表示尚未选择位置 */
@@ -55,6 +58,7 @@ export type FileDialog =
   | { type: 'delete'; entries: FileEntry[] }
   | { type: 'move' | 'copy'; entries: FileEntry[] }
   | { type: 'details'; entry: FileEntry }
+  | { type: 'location' }
 
 type LocalFilesState = {
   /** 浏览器是否支持 File System Access API */
@@ -63,6 +67,8 @@ type LocalFilesState = {
   initialized: boolean
   rootName: string
   permission: LocationPermission
+  /** 是否拥有当前存储位置的读写权限；拖拽的本地文件夹可能只能读取 */
+  writable: boolean
   /** 当前目录相对根目录的路径（不含根目录本身） */
   path: string[]
   entries: FileEntry[]
@@ -90,6 +96,7 @@ export const useLocalFiles = create<LocalFilesState>(() => ({
   initialized: false,
   rootName: '',
   permission: 'none',
+  writable: true,
   path: [],
   entries: [],
   loading: false,
@@ -127,8 +134,14 @@ const currentPath = () => directoryStack.slice(1).map((handle) => handle.name)
 const currentDirectory = (): DirectoryHandle | null =>
   directoryStack[directoryStack.length - 1] ?? null
 
-const queryPermission = async (handle: DirectoryHandle): Promise<LocationPermission> =>
-  handle.queryPermission ? await handle.queryPermission({ mode: 'readwrite' }) : 'granted'
+const queryPermissionMode = async (
+  handle: DirectoryHandle,
+  mode: FilePermissionMode
+): Promise<LocationPermission> =>
+  handle.queryPermission ? await handle.queryPermission({ mode }) : 'granted'
+
+const queryPermission = (handle: DirectoryHandle): Promise<LocationPermission> =>
+  queryPermissionMode(handle, 'readwrite')
 
 const describeOperationError = (error: unknown): TranslationMessage => {
   const name = errorName(error)
@@ -324,6 +337,62 @@ const loadDirectory = async (directory: DirectoryHandle, silent = false) => {
   }
 }
 
+/** 当前运行环境是否为 Electron（IDE 内置浏览器等），其无法显示文件夹授权确认框 */
+const isElectronBrowser = () =>
+  typeof navigator !== 'undefined' && /Electron\//i.test(navigator.userAgent)
+
+/** 存储位置显示名称：浏览器内置存储使用本地化名称，本地文件夹使用句柄名 */
+const displayRootName = (handle: DirectoryHandle, mode: LocationMode) =>
+  mode === 'opfs' ? translate('filesBrowserStorageName') : handle.name
+
+/** 采用新的存储位置：重置目录栈、列表与元信息，保存句柄并读取根目录 */
+const adoptLocation = async (handle: DirectoryHandle, mode: LocationMode, writable: boolean) => {
+  rootHandle = handle
+  directoryStack = [handle]
+  locationId = createLocationId()
+  dirMeta = new Map()
+  ++listRequest
+  ++metaRequest
+  set({
+    initialized: true,
+    rootName: displayRootName(handle, mode),
+    permission: 'granted',
+    writable,
+    path: [],
+    entries: [],
+    loading: false,
+    error: null,
+    selected: null,
+    mobileView: 'list',
+    selectionMode: false,
+    selectedKeys: [],
+    dialog: null,
+    busy: false,
+  })
+  // 句柄保存失败只影响下次恢复，本次仍可正常浏览
+  void saveRootLocation(handle, locationId, mode).catch(() => {})
+  await loadDirectory(handle)
+}
+
+/** 读取句柄的指定模式权限，未授予时在用户操作中请求一次 */
+const ensurePermission = async (
+  handle: DirectoryHandle,
+  mode: FilePermissionMode
+): Promise<boolean> => {
+  try {
+    const query = handle.queryPermission ? await handle.queryPermission({ mode }) : 'granted'
+    if (query === 'granted') {
+      return true
+    }
+    if (!handle.requestPermission) {
+      return false
+    }
+    return (await handle.requestPermission({ mode })) === 'granted'
+  } catch {
+    return false
+  }
+}
+
 /**
  * 恢复上次保存的存储位置：已授权时直接读取根目录；未授权时只显示位置，
  * 等用户点击授权后再读取。只执行一次，切换页面不会重复请求权限。
@@ -350,17 +419,42 @@ export const initLocalFiles = (): Promise<void> => {
       locationId = location.locationId
       dirMeta = await loadDirMeta(locationId)
       directoryStack = [location.handle]
-      const permission = await queryPermission(location.handle)
-      set({ initialized: true, rootName: location.handle.name, permission })
-      if (permission === 'granted') {
+      // 浏览器内置存储无需权限检查，始终可读写
+      if (location.mode === 'opfs') {
+        set({
+          initialized: true,
+          rootName: displayRootName(location.handle, 'opfs'),
+          permission: 'granted',
+          writable: true,
+        })
         await loadDirectory(location.handle)
+        return
       }
+      const permission = await queryPermission(location.handle)
+      if (permission === 'granted') {
+        set({ initialized: true, rootName: location.handle.name, permission, writable: true })
+        await loadDirectory(location.handle)
+        return
+      }
+      // 只读拖拽文件夹：写权限为 prompt 但读权限仍有效时保留只读浏览
+      const readPermission = await queryPermissionMode(location.handle, 'read')
+      if (readPermission === 'granted') {
+        set({
+          initialized: true,
+          rootName: location.handle.name,
+          permission: 'granted',
+          writable: false,
+        })
+        await loadDirectory(location.handle)
+        return
+      }
+      set({ initialized: true, rootName: location.handle.name, permission, writable: false })
     } catch {
       rootHandle = null
       directoryStack = []
       locationId = ''
       dirMeta = new Map()
-      set({ initialized: true, rootName: '', permission: 'none' })
+      set({ initialized: true, rootName: '', permission: 'none', writable: true })
     } finally {
       initPromise = undefined
     }
@@ -368,8 +462,12 @@ export const initLocalFiles = (): Promise<void> => {
   return initPromise
 }
 
-/** 选择（或切换）设备存储位置：打开系统目录选择器并以读写权限记住句柄 */
+/** 选择（或切换）设备存储位置：Electron 环境无法显示授权确认框，直接打开兼容选择弹窗 */
 export const chooseFileLocation = async () => {
+  if (isElectronBrowser()) {
+    set({ dialog: { type: 'location' } })
+    return
+  }
   const showPicker = getShowDirectoryPicker()
   if (!showPicker) {
     set({ supported: false })
@@ -377,34 +475,12 @@ export const chooseFileLocation = async () => {
   }
   try {
     const handle = await showPicker({ id: 'chat-demo-files', mode: 'readwrite' })
-    rootHandle = handle
-    directoryStack = [handle]
-    locationId = createLocationId()
-    dirMeta = new Map()
-    ++listRequest
-    ++metaRequest
-    set({
-      initialized: true,
-      rootName: handle.name,
-      permission: 'granted',
-      path: [],
-      entries: [],
-      loading: false,
-      error: null,
-      selected: null,
-      mobileView: 'list',
-      selectionMode: false,
-      selectedKeys: [],
-      dialog: null,
-    })
-    // 句柄保存失败只影响下次恢复，本次仍可正常浏览
-    void saveRootLocation(handle, locationId).catch(() => {})
-    await loadDirectory(handle)
+    await adoptLocation(handle, 'disk', true)
   } catch (error) {
     if (errorName(error) === 'AbortError') {
       return
     }
-    set({ error: { key: 'filesPickFailed' } })
+    set({ error: null, dialog: { type: 'location' } })
   }
 }
 
@@ -419,7 +495,12 @@ export const authorizeFileLocation = async () => {
       ? await handle.requestPermission({ mode: 'readwrite' })
       : 'granted'
     if (permission !== 'granted') {
-      set({ permission, error: { key: 'filesPermissionDenied' } })
+      set({
+        permission,
+        writable: false,
+        error: { key: 'filesPermissionDenied' },
+        ...(isElectronBrowser() ? { dialog: { type: 'location' as const } } : {}),
+      })
       return
     }
     directoryStack = [handle]
@@ -427,6 +508,7 @@ export const authorizeFileLocation = async () => {
     ++metaRequest
     set({
       permission: 'granted',
+      writable: true,
       path: [],
       entries: [],
       selected: null,
@@ -438,7 +520,42 @@ export const authorizeFileLocation = async () => {
     })
     await loadDirectory(handle)
   } catch {
-    set({ permission: 'prompt', error: { key: 'filesPermissionDenied' } })
+    set({
+      permission: 'prompt',
+      writable: false,
+      error: { key: 'filesPermissionDenied' },
+      ...(isElectronBrowser() ? { dialog: { type: 'location' as const } } : {}),
+    })
+  }
+}
+
+/** 使用浏览器内置存储（OPFS）作为存储位置：无需授权且完全读写，用于兼容无法弹出授权框的环境 */
+export const chooseBrowserStorageLocation = async (): Promise<TranslationMessage | null> => {
+  const handle = await getBrowserStorageDirectory()
+  if (!handle) {
+    return { key: 'filesBrowserStorageUnsupported' }
+  }
+  try {
+    await adoptLocation(handle, 'opfs', true)
+    return null
+  } catch {
+    return { key: 'filesOperationFailed' }
+  }
+}
+
+/** 采用拖拽进来的本地文件夹：可读即可浏览，写权限未授予时降级为只读 */
+export const adoptDroppedDirectory = async (
+  handle: DirectoryHandle
+): Promise<TranslationMessage | null> => {
+  try {
+    if (!(await ensurePermission(handle, 'read'))) {
+      return { key: 'filesPermissionDenied' }
+    }
+    const writable = await ensurePermission(handle, 'readwrite')
+    await adoptLocation(handle, 'disk', writable)
+    return null
+  } catch {
+    return { key: 'filesOperationFailed' }
   }
 }
 
