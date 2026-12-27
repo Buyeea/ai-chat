@@ -208,6 +208,7 @@
 
 /* 输入文本中的内联上下文标签：与正文同处一行 */
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -215,7 +216,7 @@
   max-width: 200px;
   height: 20px;
   margin: 2px 1px 0;
-  padding: 0 4px 0 2px;
+  padding: 0 5px 0 2px;
   border-radius: 10px;
   background-color: var(--dsw-specific-selector);
   color: var(--dsw-alias-brand-primary);
@@ -247,6 +248,10 @@
 }
 
 .chipRemove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -256,8 +261,9 @@
   padding: 0;
   border: none;
   border-radius: 50%;
-  background-color: transparent;
+  background-color: var(--dsw-specific-input-major);
   color: var(--dsw-alias-label-secondary);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2);
   cursor: pointer;
   outline: none;
   opacity: 0;
