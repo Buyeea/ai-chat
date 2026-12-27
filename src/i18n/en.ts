@@ -14,7 +14,7 @@ export const en = {
   sessionSaveFailed:
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
-  appName: 'Welcome to AIERS',
+  appName: 'Welcome to AIS',
   tabHome: 'Topics',
   tabFiles: 'Files',
   tabDiscover: 'Discover',
