@@ -732,6 +732,36 @@ export const selectLocalFile = (entry: FileEntry) => {
 /** 关闭文件预览：桌面端清空预览区，移动端返回文件清单 */
 export const closeLocalFilePreview = () => set({ selected: null, mobileView: 'list' })
 
+/** 打开当前存储位置下指定路径的目录（供上下文定位使用）；路径不可访问时返回 false */
+export const openFileDirectoryPath = async (path: string[]): Promise<boolean> => {
+  if (!get().initialized) {
+    await initLocalFiles()
+  }
+  const root = rootHandle
+  if (!root || get().permission !== 'granted') {
+    return false
+  }
+  try {
+    const stack: DirectoryHandle[] = [root]
+    for (let depth = 1; depth <= path.length; depth++) {
+      stack.push(await getDirectoryByPath(root, path.slice(0, depth)))
+    }
+    directoryStack = stack
+    set({
+      selected: null,
+      mobileView: 'list',
+      error: null,
+      selectionMode: false,
+      selectedKeys: [],
+      dialog: null,
+    })
+    await loadDirectory(stack[stack.length - 1])
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** 切换排序方式并立即重排当前列表 */
 export const setFileSort = (sortKey: FileSortKey) => {
   set((state) => ({ sortKey, entries: sortEntries(state.entries, sortKey) }))

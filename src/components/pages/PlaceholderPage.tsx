@@ -9,6 +9,7 @@ export const PlaceholderPage = () => {
   return (
     <div
       className={styles.page}
+      data-discover-page="true"
       onContextMenu={(event) =>
         openAddContextMenu(event, () => discoverContext(t('discoverPlaceholder')))
       }

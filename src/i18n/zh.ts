@@ -157,6 +157,7 @@ export const zh = {
   contextAdded: '已添加到当前对话输入框',
   contextAlreadyAdded: '该上下文已在当前对话输入框中',
   contextAddFailed: '添加上下文失败，请重试',
+  contextLocateFailed: '未找到该对象，可能已移动或删除',
   contextRoleUser: '用户',
   contextRoleAssistant: '助手',
   contextSessionDetail: '对话上下文',

@@ -54,6 +54,7 @@ export const SessionItem = memo(function SessionItem({
   return (
     <div
       className={clsx(styles.item, active && styles.active)}
+      data-session-id={session.id}
       onClick={() => {
         selectSession(session.id)
         onOpen?.()

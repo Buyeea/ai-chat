@@ -47,6 +47,7 @@ import {
   removeContextMarkers,
 } from '../../services/chat/contextMarkers.js'
 import { registerChatInput } from '../../services/chat/activeInput.js'
+import { locateContext } from '../../app/locateContext.js'
 import {
   CONTEXT_CLIPBOARD_MIME,
   getCaretOffset,
@@ -485,15 +486,30 @@ const Input = ({
           onClick={(event) => {
             const target = event.target as HTMLElement
             const removeButton = target.closest<HTMLElement>('[data-context-remove]')
-            if (!removeButton) {
+            if (removeButton) {
+              event.preventDefault()
+              event.stopPropagation()
+              const chip = removeButton.closest<HTMLElement>('[data-context-id]')
+              const contextId = chip?.dataset.contextId
+              if (contextId) {
+                removeContext(contextId)
+              }
               return
             }
-            event.preventDefault()
-            event.stopPropagation()
-            const chip = removeButton.closest<HTMLElement>('[data-context-id]')
+            const chip = target.closest<HTMLElement>('[data-context-id]')
             const contextId = chip?.dataset.contextId
-            if (contextId) {
-              removeContext(contextId)
+            if (!contextId) {
+              return
+            }
+            // 选中文字时不触发定位，保留普通选择行为
+            const selection = window.getSelection()
+            if (selection && !selection.isCollapsed) {
+              return
+            }
+            const context = contexts.find((item) => item.id === contextId)
+            if (context) {
+              event.preventDefault()
+              void locateContext(context)
             }
           }}
           onKeyDown={(event) => {

@@ -55,6 +55,8 @@ const EntryRow = ({
   return (
     <div
       className={styles.entryRow}
+      data-entry-kind={entry.kind}
+      data-entry-name={entry.name}
       onContextMenu={(event) =>
         openAddContextMenu(event, () => fileEntryContext(entry, useLocalFiles.getState().path))
       }

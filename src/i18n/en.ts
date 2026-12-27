@@ -171,6 +171,7 @@ export const en = {
   contextAdded: 'Added to the current chat input',
   contextAlreadyAdded: 'This context is already in the current chat input',
   contextAddFailed: 'Failed to add context. Please try again.',
+  contextLocateFailed: 'Object not found; it may have been moved or deleted',
   contextRoleUser: 'User',
   contextRoleAssistant: 'Assistant',
   contextSessionDetail: 'Chat context',

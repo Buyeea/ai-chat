@@ -265,7 +265,7 @@ export const FilePreview = ({
           />
         ) : null}
         <div className={styles.previewTitleWrap}>
-          <div className={styles.previewName} title={selected.name}>
+          <div className={styles.previewName} title={selected.name} data-preview-name="true">
             {selected.name}
           </div>
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}

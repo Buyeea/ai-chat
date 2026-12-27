@@ -321,6 +321,8 @@ const MobileEntryRow = ({
   return (
     <div
       className={clsx(styles.mobileRow, selected && styles.mobileRowSelected)}
+      data-entry-kind={entry.kind}
+      data-entry-name={entry.name}
       onContextMenu={(event) =>
         openAddContextMenu(event, () => fileEntryContext(entry, useLocalFiles.getState().path))
       }
