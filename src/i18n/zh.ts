@@ -110,6 +110,23 @@ export const zh = {
   filesChatOpen: '对话',
   filesChatEmptyFolder: '暂无与当前目录相关的对话，发送消息将自动关联到这里',
   filesChatEmptyFile: '暂无与该文件相关的对话，发送消息将自动关联到当前文件',
+  filesKnowledgeBaseFile: '知识库：{name}',
+  filesKnowledgeBaseFolder: '知识库：{name}（含子目录）',
+  filesKnowledgeBaseReady: '{count} 个文件',
+  filesKnowledgeBasePartial: '已使用 {count} 个，省略 {skipped} 个',
+  filesKnowledgeBaseTruncated: '已使用 {count} 个，内容过多已截断',
+  filesKnowledgeBaseEmpty: '暂无可用内容',
+  filesKnowledgeBaseUnavailable: '位置未授权或已切换，暂不可用',
+  knowledgeBaseUnavailable:
+    '关联的知识库位置当前不可用（未授权或已切换存储位置），本轮未携带知识库内容',
+  knowledgeBaseUploadFailed: '{count} 个知识库文件上传失败，本轮未携带这些文件',
+  knowledgeBaseIntroFolder:
+    '以下是本对话自动关联的知识库：当前目录「{name}」及其子目录中文件的内容。回答时请优先依据这些内容；若内容不足以回答，请明确说明。',
+  knowledgeBaseIntroFile:
+    '以下是本对话自动关联的知识库：当前打开的文件「{name}」。回答时请优先依据该文件内容；若内容不足以回答，请明确说明。',
+  knowledgeBaseFileHeader: '--- 文件：{path} ---',
+  knowledgeBaseFileTruncated: '（内容过长，以下仅保留开头部分）',
+  knowledgeBaseAttachmentsNote: '以下知识库文件已按顺序作为文档或图片附件提供：{names}',
   discoverPlaceholder: '发现功能建设中',
   deleteSessionModalContentTitle: '永久删除对话',
   deleteSessionWithFilesDescription: '删除后，该对话及其中上传的文件将不可恢复。确认删除吗？',

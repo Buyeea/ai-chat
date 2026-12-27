@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { getFileExt } from '../attachments.js'
+import type { SessionFileLink } from '../chat/types.js'
 import {
   clearRootLocation,
   createLocationId,
@@ -1015,5 +1016,32 @@ export const listFileSubdirectories = async (path: string[]): Promise<string[]> 
     return directories.map((child) => child.name)
   } catch {
     return []
+  }
+}
+
+/**
+ * 解析会话关联位置对应的目录或文件句柄，供聊天时自动构建知识库。
+ * 当前存储位置与关联不一致、或未授权访问时返回 null。
+ */
+export const resolveLinkedFileSource = async (
+  link: SessionFileLink
+): Promise<
+  { kind: 'directory'; handle: DirectoryHandle } | { kind: 'file'; handle: FileHandle } | null
+> => {
+  if (!get().initialized) {
+    await initLocalFiles()
+  }
+  const root = rootHandle
+  if (!root || get().permission !== 'granted' || locationId !== link.locationId) {
+    return null
+  }
+  try {
+    const directory = await getDirectoryByPath(root, link.path)
+    if (!link.file) {
+      return { kind: 'directory', handle: directory }
+    }
+    return { kind: 'file', handle: await directory.getFileHandle(link.file) }
+  } catch {
+    return null
   }
 }

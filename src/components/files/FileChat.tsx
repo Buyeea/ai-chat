@@ -3,6 +3,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { prefetchSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionFileLink, SessionSummary } from '../../services/chat/types.js'
 import { createFileLink, fileLinkKey, matchesFileLink } from '../../services/files/fileLink.js'
+import { useKnowledgeBaseStatus } from '../../services/files/knowledgeBase.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
 import { Button } from '../base/Button.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
@@ -53,6 +54,43 @@ export const useFileSessionSelection = (scope: SessionFileLink | null) => {
           : (linked[0]?.id ?? null)
   const select = useCallback((id: string | null) => setSelection({ scopeKey, id }), [scopeKey])
   return { linked, selectedId, select }
+}
+
+/** 输入框上方提示当前对话自动使用的知识库来源与最近一次构建结果 */
+const KnowledgeBaseHint = ({ scope }: { scope: SessionFileLink | null }) => {
+  const t = useTranslate()
+  const rootName = useLocalFiles((state) => state.rootName)
+  const status = useKnowledgeBaseStatus((state) =>
+    scope ? state.status[fileLinkKey(scope)] : undefined
+  )
+  if (!scope) {
+    return null
+  }
+  const name = scope.file ?? scope.path.at(-1) ?? rootName
+  const label = t(scope.file ? 'filesKnowledgeBaseFile' : 'filesKnowledgeBaseFolder', {
+    name: name || t('filesNoLocation'),
+  })
+  let detail = ''
+  if (status) {
+    if (status.state === 'unavailable') {
+      detail = t('filesKnowledgeBaseUnavailable')
+    } else if (status.state === 'empty') {
+      detail = t('filesKnowledgeBaseEmpty')
+    } else if (status.state === 'partial') {
+      detail =
+        status.skipped > 0
+          ? t('filesKnowledgeBasePartial', { count: status.included, skipped: status.skipped })
+          : t('filesKnowledgeBaseTruncated', { count: status.included })
+    } else {
+      detail = t('filesKnowledgeBaseReady', { count: status.included })
+    }
+  }
+  return (
+    <div className={styles.kbHint} title={detail ? `${label} · ${detail}` : label}>
+      <span className={styles.kbHintLabel}>{label}</span>
+      {detail ? <span className={styles.kbHintDetail}>{detail}</span> : null}
+    </div>
+  )
 }
 
 /** 文件页嵌入的完整对话内容：已有会话显示消息与输入框，无会话或新建时显示输入框 */
@@ -106,6 +144,7 @@ export const FileChatBody = ({
           streaming={streaming}
           footer={
             <div className={styles.inputArea}>
+              <KnowledgeBaseHint scope={scope} />
               <ChatInput sessionId={session.id} autoFocus={false} />
               <div className={styles.caveat}>{t('contentCaveat')}</div>
             </div>
@@ -125,6 +164,7 @@ export const FileChatBody = ({
         ) : null}
       </div>
       <div className={styles.inputArea}>
+        <KnowledgeBaseHint scope={scope} />
         <ChatInput sessionId={null} fileLink={scope} onCreated={onCreated} autoFocus={false} />
         <div className={styles.caveat}>{t('contentCaveat')}</div>
       </div>

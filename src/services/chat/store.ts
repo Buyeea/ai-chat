@@ -52,6 +52,11 @@ import {
 } from './reply.js'
 import { requestTitle } from './titleRequest.js'
 import {
+  clearKnowledgeBaseUploads,
+  prepareKnowledgeBase,
+  type PreparedKnowledgeBase,
+} from '../files/knowledgeBase.js'
+import {
   toSessionSummary,
   type AssistantMessage,
   type FileAttachment,
@@ -1152,9 +1157,15 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
       let preparing = true
       let receivedContent = false
+      /** 本轮按会话关联位置自动构建的知识库 */
+      let knowledge: PreparedKnowledgeBase | null = null
       try {
         const prepared = await prepareFiles(sessionId, request, backend, controller.signal)
         preparing = false
+        const link = getSession(sessionId)?.fileLink
+        if (link) {
+          knowledge = await prepareKnowledgeBase(link, backend, controller.signal)
+        }
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         // 不支持扩展的服务商（如 tokenhub）不发送这些字段，否则会因 latest_reminder 未知角色被判 400。
         const extensions = extensionsEnabled
@@ -1165,7 +1176,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         // OpenAI 协议只能内联图片，被跳过的非图片附件在回复里说明
         const skipped = openai ? countSkippedFiles(prepared) : 0
         const notice: TranslationMessage | undefined =
-          skipped > 0 ? { key: 'replyOpenAIFilesSkipped', params: { count: skipped } } : undefined
+          knowledge && !knowledge.available
+            ? { key: 'knowledgeBaseUnavailable' }
+            : knowledge && knowledge.uploadFailures > 0
+              ? { key: 'knowledgeBaseUploadFailed', params: { count: knowledge.uploadFailures } }
+              : skipped > 0
+                ? { key: 'replyOpenAIFilesSkipped', params: { count: skipped } }
+                : undefined
         reply = { ...reply, latestReminder, ...(notice ? { notice } : {}) }
         updateReply(sessionId, reply)
         persist(sessionId)
@@ -1178,14 +1195,20 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           initial.thinking ?? false,
           extensions ? latestReminder : undefined,
           extensions,
-          inlineFiles
+          inlineFiles,
+          knowledge?.files
         )
-        // 不支持扩展时不发 latest_reminder 角色，改为把同样的提醒拼进 system
+        // 不支持扩展时不发 latest_reminder 角色，改为把同样的提醒拼进 system；知识库内容始终拼进 system
         const system = composeSystemPrompt(
           useSettings.getState().systemPrompt,
-          extensions || !latestReminder
-            ? ''
-            : translate('reminderContext', { value: latestReminder })
+          [
+            extensions || !latestReminder
+              ? ''
+              : translate('reminderContext', { value: latestReminder }),
+            knowledge?.text ?? '',
+          ]
+            .filter(Boolean)
+            .join('\n\n')
         )
         const events = streamMessage(
           backend.model.protocol,
@@ -1276,6 +1299,23 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           !receivedContent &&
           reuploadInvalidatedFiles(sessionId, request, error)
         ) {
+          await waitForRetry(attempt, controller.signal)
+          if (controller.signal.aborted) {
+            reply = settleReply(reply, 'stopped', Date.now())
+            break
+          }
+          continue
+        }
+        // 知识库文档/图片的 file_id 失效：清空上传缓存后重新上传并重发
+        if (
+          attempt < FILE_RETRY_LIMIT &&
+          !receivedContent &&
+          knowledge &&
+          knowledge.files.length > 0 &&
+          error instanceof ApiError &&
+          getFileErrorCode(error)
+        ) {
+          clearKnowledgeBaseUploads()
           await waitForRetry(attempt, controller.signal)
           if (controller.signal.aborted) {
             reply = settleReply(reply, 'stopped', Date.now())

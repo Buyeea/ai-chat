@@ -157,7 +157,6 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 0 12px;
 }
 
 .chatNewTop {
@@ -191,6 +190,7 @@
   box-sizing: border-box;
   width: 100%;
   margin: auto auto 0;
+  padding: 0 12px;
   background: linear-gradient(
     to bottom,
     transparent 0%,
@@ -208,6 +208,39 @@
   text-align: center;
   color: var(--dsw-alias-label-tertiary);
   user-select: none;
+}
+
+/* 输入框上方的知识库来源与状态提示 */
+.kbHint {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: var(--dsw-alias-button-elevated-fill);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
+
+.kbHintLabel {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kbHintDetail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
 }
 
 /* 移动端对话入口 */
@@ -401,10 +434,6 @@
 
 @media not all and (min-width: 768px) {
   .inputArea {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .chatNew {
-    padding: 0 16px;
+    padding: 0 12px env(safe-area-inset-bottom);
   }
 }
