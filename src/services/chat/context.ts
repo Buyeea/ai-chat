@@ -132,59 +132,62 @@ const listDirectory = async (
   }
 }
 
-/** 本地文件或文件夹作为上下文：文本文件读取内容，文件夹列出目录树，其余只保留文件信息 */ export const fileEntryContext =
-  async (entry: FileEntry, path: string[]): Promise<MessageContext> => {
-    const fullPath = joinPath(path, entry.name)
-    if (entry.kind === 'directory') {
-      const lines: string[] = []
-      const state = { count: 0, truncated: false }
-      try {
-        await listDirectory(entry.handle, '', 0, lines, state)
-      } catch {
-        lines.length = 0
-      }
-      if (state.truncated) {
-        lines.push(translate('contextTruncated'))
-      }
-      return {
-        id: `folder:${fullPath}`,
-        kind: 'folder',
-        title: entry.name,
-        detail: fullPath,
-        content: clip(
-          `${translate('contextFolderIntro', { path: fullPath })}\n${lines.join('\n') || translate('contextEmpty')}`
-        ),
-      }
-    }
-    let body = translate('contextEmpty')
+/** 本地文件或文件夹作为上下文：文本文件读取内容，文件夹列出目录树，其余只保留文件信息 */
+export const fileEntryContext = async (
+  entry: FileEntry,
+  path: string[]
+): Promise<MessageContext> => {
+  const fullPath = joinPath(path, entry.name)
+  if (entry.kind === 'directory') {
+    const lines: string[] = []
+    const state = { count: 0, truncated: false }
     try {
-      const file = await entry.handle.getFile()
-      const kind = getPreviewKind(entry.name)
-      if ((kind === 'text' || kind === 'markdown') && file.size <= MAX_CONTEXT_FILE_BYTES) {
-        const source =
-          file.size > MAX_CONTEXT_FILE_BYTES ? file.slice(0, MAX_CONTEXT_FILE_BYTES) : file
-        let text = await source.text()
-        if (text.charCodeAt(0) === 0xfeff) {
-          text = text.slice(1)
-        }
-        if (text.trim()) {
-          body = text
-        }
-      }
-      if (body === translate('contextEmpty')) {
-        body = translate('contextBinaryNote', { size: formatSize(file.size) })
-      }
+      await listDirectory(entry.handle, '', 0, lines, state)
     } catch {
-      // 文件不可读取时仅保留路径信息
+      lines.length = 0
+    }
+    if (state.truncated) {
+      lines.push(translate('contextTruncated'))
     }
     return {
-      id: `file:${fullPath}`,
-      kind: 'file',
+      id: `folder:${fullPath}`,
+      kind: 'folder',
       title: entry.name,
       detail: fullPath,
-      content: clip(`${translate('contextFileIntro', { path: fullPath })}\n\n${body}`),
+      content: clip(
+        `${translate('contextFolderIntro', { path: fullPath })}\n${lines.join('\n') || translate('contextEmpty')}`
+      ),
     }
   }
+  let body = translate('contextEmpty')
+  try {
+    const file = await entry.handle.getFile()
+    const kind = getPreviewKind(entry.name)
+    if ((kind === 'text' || kind === 'markdown') && file.size <= MAX_CONTEXT_FILE_BYTES) {
+      const source =
+        file.size > MAX_CONTEXT_FILE_BYTES ? file.slice(0, MAX_CONTEXT_FILE_BYTES) : file
+      let text = await source.text()
+      if (text.charCodeAt(0) === 0xfeff) {
+        text = text.slice(1)
+      }
+      if (text.trim()) {
+        body = text
+      }
+    }
+    if (body === translate('contextEmpty')) {
+      body = translate('contextBinaryNote', { size: formatSize(file.size) })
+    }
+  } catch {
+    // 文件不可读取时仅保留路径信息
+  }
+  return {
+    id: `file:${fullPath}`,
+    kind: 'file',
+    title: entry.name,
+    detail: fullPath,
+    content: clip(`${translate('contextFileIntro', { path: fullPath })}\n\n${body}`),
+  }
+}
 
 /** 发现页对象作为上下文 */
 export const discoverContext = (text: string): MessageContext => ({
