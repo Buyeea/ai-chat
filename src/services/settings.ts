@@ -55,7 +55,15 @@ export type ModelConfig = {
   isDefault: boolean
 }
 
-/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型 */
+/** 文件页上次退出时的位置：存储位置 id、相对根目录的目录路径、打开的文件名与移动端视图 */
+export type FilesLastView = {
+  locationId: string
+  path: string[]
+  file: string
+  mobileView: 'list' | 'preview'
+}
+
+/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型、文件页上次位置 */
 type Settings = {
   locale: Locale
   themePreference: ThemePreference
@@ -78,6 +86,8 @@ type Settings = {
   models: ModelConfig[]
   /** 各话题选用的模型卡片 id；键为话题 id，'' 是尚未发送的新话题。未选择时回落到默认模型 */
   topicModelIds: Record<string, string>
+  /** 文件页上次退出时的目录与打开的文件；null 表示未记录 */
+  filesLastView: FilesLastView | null
 }
 
 const KEYS = {
@@ -93,6 +103,7 @@ const KEYS = {
   search: 'topic-demo:search',
   siderCollapsed: 'topic-demo:sider-collapsed',
   filesPanelWidth: 'topic-demo:files-panel-width',
+  filesLastView: 'topic-demo:files-last-view',
   providers: 'topic-demo:providers',
   models: 'topic-demo:models',
   topicModels: 'topic-demo:topic-models',
@@ -158,6 +169,38 @@ const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide'
 const initialFilesPanelWidth = (): number => {
   const saved = Number(read(KEYS.filesPanelWidth))
   return Number.isFinite(saved) && saved > 0 ? saved : 0
+}
+
+/** 读取文件页上次位置；字段不合法时按未记录处理 */
+const readFilesLastView = (): FilesLastView | null => {
+  const raw = read(KEYS.filesLastView)
+  if (!raw) {
+    return null
+  }
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (typeof value !== 'object' || value === null) {
+      return null
+    }
+    const record = value as Record<string, unknown>
+    if (typeof record.locationId !== 'string' || !record.locationId) {
+      return null
+    }
+    if (!Array.isArray(record.path) || record.path.some((item) => typeof item !== 'string')) {
+      return null
+    }
+    if (typeof record.file !== 'string') {
+      return null
+    }
+    return {
+      locationId: record.locationId,
+      path: record.path as string[],
+      file: record.file,
+      mobileView: record.mobileView === 'preview' ? 'preview' : 'list',
+    }
+  } catch {
+    return null
+  }
 }
 
 const MODEL_CAPABILITIES: readonly ModelCapability[] = [
@@ -407,6 +450,7 @@ export const useSettings = create<Settings>(() => {
     providers,
     models: stored.models,
     topicModelIds: readTopicModels(),
+    filesLastView: readFilesLastView(),
   }
 })
 
@@ -475,6 +519,12 @@ export const setFilesPanelWidth = (filesPanelWidth: number) => {
     Number.isFinite(filesPanelWidth) && filesPanelWidth > 0 ? Math.round(filesPanelWidth) : 0
   write(KEYS.filesPanelWidth, width > 0 ? String(width) : null)
   useSettings.setState({ filesPanelWidth: width })
+}
+
+/** 记录或清空文件页上次退出时的位置 */
+export const setFilesLastView = (filesLastView: FilesLastView | null) => {
+  write(KEYS.filesLastView, filesLastView ? JSON.stringify(filesLastView) : null)
+  useSettings.setState({ filesLastView })
 }
 
 /** 记录某个话题选用的模型；modelId 为 null 时清除该话题的选择，回到默认模型 */

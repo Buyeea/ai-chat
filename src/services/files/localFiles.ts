@@ -16,6 +16,7 @@ import {
   type LocationMode,
 } from './fileDb.js'
 import { createReadOnlyDirectoryHandle } from './legacyFs.js'
+import { setFilesLastView, useSettings } from '../settings.js'
 import {
   copyHandleToDirectory,
   countDirectoryEntries,
@@ -142,6 +143,20 @@ const errorName = (error: unknown) =>
 const currentPath = () => directoryStack.slice(1).map((handle) => handle.name)
 const currentDirectory = (): DirectoryHandle | null =>
   directoryStack[directoryStack.length - 1] ?? null
+
+/** 记录当前文件页位置；未授权读取目录时不覆盖上次位置 */
+const persistLastView = () => {
+  const state = get()
+  if (!state.locationId || state.permission !== 'granted') {
+    return
+  }
+  setFilesLastView({
+    locationId: state.locationId,
+    path: state.path,
+    file: state.selected?.name ?? '',
+    mobileView: state.selected ? state.mobileView : 'list',
+  })
+}
 
 const queryPermissionMode = async (
   handle: DirectoryHandle,
@@ -335,6 +350,7 @@ const loadDirectory = async (directory: DirectoryHandle, silent = false) => {
         sorted.some((entry) => entryKey(entry) === key)
       ),
     }))
+    persistLastView()
     if (base.length > 0) {
       void loadEntriesMeta(base, pathSnapshot, request)
     }
@@ -384,6 +400,7 @@ const adoptLocation = async (
     dialog: null,
     busy: false,
   })
+  setFilesLastView(null)
   // 位置信息与目录句柄分开保存：句柄写入失败时仍保留已选位置，浏览器内置存储可在下次打开时重新获取
   await Promise.allSettled([
     saveRootLocationMeta({
@@ -417,6 +434,65 @@ const ensurePermission = async (
   } catch {
     return false
   }
+}
+
+/**
+ * 恢复上次退出时的文件页位置：重建目录栈并重新打开上次的文件；
+ * 位置不属于当前存储位置、目录或文件已不存在时回退根目录。
+ */
+const restoreLastView = async (root: DirectoryHandle) => {
+  const saved = useSettings.getState().filesLastView
+  if (!saved || saved.locationId !== get().locationId) {
+    directoryStack = [root]
+    set({
+      selected: null,
+      mobileView: 'list',
+      error: null,
+      selectionMode: false,
+      selectedKeys: [],
+      dialog: null,
+    })
+    await loadDirectory(root)
+    return
+  }
+  const stack: DirectoryHandle[] = [root]
+  try {
+    for (let depth = 1; depth <= saved.path.length; depth++) {
+      stack.push(await getDirectoryByPath(root, saved.path.slice(0, depth)))
+    }
+  } catch {
+    directoryStack = [root]
+    set({
+      selected: null,
+      mobileView: 'list',
+      error: null,
+      selectionMode: false,
+      selectedKeys: [],
+      dialog: null,
+    })
+    await loadDirectory(root)
+    return
+  }
+  directoryStack = stack
+  const directory = stack[stack.length - 1]
+  let selected: SelectedLocalFile | null = null
+  if (saved.file) {
+    try {
+      const handle = await directory.getFileHandle(saved.file)
+      selected = { name: saved.file, handle }
+    } catch {
+      selected = null
+    }
+  }
+  set({
+    selected,
+    mobileView: selected && saved.mobileView === 'preview' ? 'preview' : 'list',
+    error: null,
+    selectionMode: false,
+    selectedKeys: [],
+    dialog: null,
+  })
+  await loadDirectory(directory)
 }
 
 /**
@@ -482,7 +558,7 @@ export const initLocalFiles = (): Promise<void> => {
           permission: 'granted',
           writable: true,
         })
-        await loadDirectory(handle)
+        await restoreLastView(handle)
         return
       }
       if (!savedHandle) {
@@ -515,7 +591,7 @@ export const initLocalFiles = (): Promise<void> => {
           permission,
           writable: true,
         })
-        await loadDirectory(savedHandle)
+        await restoreLastView(savedHandle)
         return
       }
       // 只读拖拽文件夹：写权限为 prompt 但读权限仍有效时保留只读浏览
@@ -533,7 +609,7 @@ export const initLocalFiles = (): Promise<void> => {
           permission: 'granted',
           writable: false,
         })
-        await loadDirectory(savedHandle)
+        await restoreLastView(savedHandle)
         return
       }
       set({
@@ -604,16 +680,10 @@ export const authorizeFileLocation = async () => {
     set({
       permission: 'granted',
       writable: true,
-      path: [],
-      entries: [],
-      selected: null,
-      mobileView: 'list',
-      selectionMode: false,
-      selectedKeys: [],
-      dialog: null,
       error: null,
+      dialog: null,
     })
-    await loadDirectory(handle)
+    await restoreLastView(handle)
   } catch {
     set({
       permission: 'prompt',
@@ -727,10 +797,14 @@ export const selectLocalFile = (entry: FileEntry) => {
     mobileView: 'preview',
     error: null,
   })
+  persistLastView()
 }
 
 /** 关闭文件预览：桌面端清空预览区，移动端返回文件清单 */
-export const closeLocalFilePreview = () => set({ selected: null, mobileView: 'list' })
+export const closeLocalFilePreview = () => {
+  set({ selected: null, mobileView: 'list' })
+  persistLastView()
+}
 
 /** 打开当前存储位置下指定路径的目录（供上下文定位使用）；路径不可访问时返回 false */
 export const openFileDirectoryPath = async (path: string[]): Promise<boolean> => {
