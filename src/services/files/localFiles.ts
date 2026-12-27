@@ -729,8 +729,8 @@ export const selectLocalFile = (entry: FileEntry) => {
   })
 }
 
-/** 移动端预览页返回文件清单 */
-export const showMobileFileList = () => set({ mobileView: 'list' })
+/** 关闭文件预览：桌面端清空预览区，移动端返回文件清单 */
+export const closeLocalFilePreview = () => set({ selected: null, mobileView: 'list' })
 
 /** 切换排序方式并立即重排当前列表 */
 export const setFileSort = (sortKey: FileSortKey) => {

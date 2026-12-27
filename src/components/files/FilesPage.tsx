@@ -6,6 +6,7 @@ import { getExtension } from '../../services/attachments.js'
 import {
   authorizeFileLocation,
   chooseFileLocation,
+  closeLocalFilePreview,
   entryKey,
   goToFileDirectoryLevel,
   initLocalFiles,
@@ -13,7 +14,6 @@ import {
   refreshFileDirectory,
   selectLocalFile,
   setFileSort,
-  showMobileFileList,
   toggleFileSelection,
   useLocalFiles,
   type FileSortKey,
@@ -78,7 +78,7 @@ const DesktopFiles = () => {
         <FileActionBar variant="desktop" />
       </aside>
       <section className={styles.previewPane}>
-        <FilePreview />
+        <FilePreview onClose={closeLocalFilePreview} />
       </section>
       <FileSessionsPanel />
     </div>
@@ -96,7 +96,7 @@ const MobileFiles = () => {
     return (
       <div className={styles.mobilePreviewPage}>
         <FilePreview
-          onBack={showMobileFileList}
+          onBack={closeLocalFilePreview}
           chatEntry={<MobileChatEntry variant="header" onOpen={openDrawer} />}
         />
         {drawerOpen ? <FileSessionsDrawer onClose={closeDrawer} /> : null}

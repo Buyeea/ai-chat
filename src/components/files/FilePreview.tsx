@@ -8,6 +8,7 @@ import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import {
   IconChevronLeftOutline20,
+  IconCloseOutline16,
   IconDownloadOutline16,
   IconFolderOutline20,
   IconRightUpOutline14,
@@ -54,9 +55,12 @@ const downloadFile = (url: string, name: string) => {
  */
 export const FilePreview = ({
   onBack,
+  onClose,
   chatEntry,
 }: {
   onBack?: () => void
+  /** 桌面端关闭预览 */
+  onClose?: () => void
   /** 移动端预览页标题栏右侧的对话入口 */
   chatEntry?: ReactNode
 }) => {
@@ -236,7 +240,7 @@ export const FilePreview = ({
           </div>
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}
         </div>
-        {actionUrl || chatEntry ? (
+        {actionUrl || chatEntry || onClose ? (
           <div className={styles.previewActions}>
             {chatEntry}
             {actionUrl ? (
@@ -254,6 +258,14 @@ export const FilePreview = ({
                   onClick={() => downloadFile(actionUrl, selected.name)}
                 />
               </>
+            ) : null}
+            {onClose ? (
+              <IconButton
+                icon={<IconCloseOutline16 />}
+                tooltip={t('close')}
+                tooltipPlacement="bottom"
+                onClick={onClose}
+              />
             ) : null}
           </div>
         ) : null}
