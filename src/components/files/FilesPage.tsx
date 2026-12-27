@@ -21,6 +21,8 @@ import {
 import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
 import { IconCheckOutline16, IconFolderFill20 } from '../base/icons.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { fileEntryContext } from '../../services/chat/context.js'
 import { FileActionBar } from './FileActionBar.js'
 import { FileBrowser } from './FileBrowser.js'
 import { FileDialogs } from './FileDialogs.js'
@@ -317,7 +319,12 @@ const MobileEntryRow = ({
     }
   }
   return (
-    <div className={clsx(styles.mobileRow, selected && styles.mobileRowSelected)}>
+    <div
+      className={clsx(styles.mobileRow, selected && styles.mobileRowSelected)}
+      onContextMenu={(event) =>
+        openAddContextMenu(event, () => fileEntryContext(entry, useLocalFiles.getState().path))
+      }
+    >
       <button type="button" className={styles.mobileRowMain} onClick={open}>
         <span
           className={clsx(

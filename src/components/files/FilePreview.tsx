@@ -6,6 +6,8 @@ import { useLocalFiles, type SelectedLocalFile } from '../../services/files/loca
 import { getPreviewKind, getPreviewMime, type PreviewKind } from '../../services/files/preview.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { fileEntryContext } from '../../services/chat/context.js'
 import {
   IconChevronLeftOutline20,
   IconCloseOutline16,
@@ -223,7 +225,20 @@ export const FilePreview = ({
   }
 
   return (
-    <div className={styles.preview}>
+    <div
+      className={styles.preview}
+      onContextMenu={
+        selected
+          ? (event) =>
+              openAddContextMenu(event, () =>
+                fileEntryContext(
+                  { kind: 'file', name: selected.name, handle: selected.handle },
+                  useLocalFiles.getState().path
+                )
+              )
+          : undefined
+      }
+    >
       <div className={clsx(styles.previewHeader, onBack && styles.previewHeaderWithBack)}>
         {onBack ? (
           <IconButton

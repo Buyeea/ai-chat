@@ -3,6 +3,7 @@ declare const styles: {
   readonly "isFirst": string;
   readonly "actions": string;
   readonly "files": string;
+  readonly "contexts": string;
   readonly "filesWithDocuments": string;
   readonly "bubble": string;
   readonly "bottom": string;

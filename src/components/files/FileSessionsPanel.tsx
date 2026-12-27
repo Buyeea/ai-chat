@@ -12,6 +12,9 @@ import { setFilesPanelWidth, useSettings } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { IconChevronDownOutline14, IconLinkOutline16, IconPlusOutline16 } from '../base/icons.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { sessionContext } from '../../services/chat/context.js'
+import { loadSessionForContext } from '../../services/chat/store.js'
 import {
   FileChatBody,
   FileSessionDeleteButton,
@@ -236,6 +239,11 @@ export const FileSessionsPanel = () => {
                   className={clsx(styles.tab, active && styles.tabActive)}
                   title={title}
                   onClick={() => select(session.id)}
+                  onContextMenu={(event) =>
+                    openAddContextMenu(event, async () =>
+                      sessionContext(session, await loadSessionForContext(session.id))
+                    )
+                  }
                 >
                   {title}
                 </button>

@@ -9,6 +9,9 @@ import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
+import { ContextChips } from '../chatInput/ContextChips.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { userMessageContext } from '../../services/chat/context.js'
 import { ensureChatBackend } from '../settings/settingsPageState.js'
 import {
   BranchSwitcher,
@@ -66,7 +69,16 @@ export const UserMessage = memo(function UserMessage({
   }
 
   return (
-    <div className={clsx(styles.container, isFirst && styles.isFirst)} data-message-id={message.id}>
+    <div
+      className={clsx(styles.container, isFirst && styles.isFirst)}
+      data-message-id={message.id}
+      onContextMenu={(event) => openAddContextMenu(event, () => userMessageContext(message))}
+    >
+      {message.contexts && message.contexts.length > 0 ? (
+        <div className={styles.contexts}>
+          <ContextChips items={message.contexts} flush />
+        </div>
+      ) : null}
       {message.files.length > 0 ? (
         <div
           className={clsx(

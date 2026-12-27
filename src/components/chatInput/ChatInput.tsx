@@ -27,6 +27,7 @@ import {
   getDraft,
   prepareDraftMessage,
   removeDraftAttachment,
+  removeDraftContext,
   retryDraftAttachment,
   setDraftText,
   useDrafts,
@@ -40,6 +41,7 @@ import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
+import { ContextChips } from './ContextChips.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
@@ -87,7 +89,7 @@ const Input = ({
 }) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
-  const { text, attachments } = draft
+  const { text, attachments, contexts } = draft
   const setText = (value: string) => setDraftText(sessionId, value)
   const draftReady = useUploads((state) => prepareDraftMessage(draft, state.tasks) !== null)
   const streaming = useChatStore(
@@ -174,6 +176,14 @@ const Input = ({
     },
     [sessionId]
   )
+  const removeContext = useCallback(
+    (id: string) => {
+      if (!useChatStore.getState().importingHistory) {
+        removeDraftContext(sessionId, id)
+      }
+    },
+    [sessionId]
+  )
   const dragging = useFileDrop(acceptFiles)
 
   /** 转写结果插入到光标处，并把光标移到插入内容之后 */
@@ -254,6 +264,7 @@ const Input = ({
         }
       }}
     >
+      <ContextChips items={contexts} onRemove={removeContext} />
       <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
       <div className={styles.textareaWrapper}>
         <textarea

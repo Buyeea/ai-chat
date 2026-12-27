@@ -398,6 +398,12 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
   return load.promise
 }
 
+/** 读取完整会话用于右键添加为上下文；会话不存在或读取失败返回 undefined */
+export const loadSessionForContext = async (id: string): Promise<Session | undefined> => {
+  await ensureSessionLoaded(id)
+  return getSession(id)
+}
+
 /** 等所有回复的收尾（落盘）完成 */
 const waitForIdle = (sessionId?: string) =>
   new Promise<void>((resolve) => {
@@ -606,7 +612,7 @@ export const sendMessage = (targetSessionId: string | null, fileLink?: SessionFi
   if (!model) {
     return false
   }
-  const { text, files } = prepared
+  const { text, files, contexts } = prepared
   const now = Date.now()
   let sessionId = targetSessionId
   if (
@@ -654,6 +660,7 @@ export const sendMessage = (targetSessionId: string | null, fileLink?: SessionFi
       isImage,
       mimeType,
     })),
+    ...(contexts.length > 0 ? { contexts } : {}),
     createdAt: now,
   }
   const reply = createReply(model)
@@ -724,6 +731,7 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     role: 'user',
     content: text,
     files: previous.files,
+    ...(previous.contexts ? { contexts: previous.contexts } : {}),
     createdAt: Date.now(),
   }
   const model = getConversationModel(sessionId)
@@ -1022,7 +1030,11 @@ const fillTitle = async (
   if (!titleBackend || !answer.trim()) {
     return
   }
-  const title = await requestTitle(titleBackend, question.content, answer)
+  const title = await requestTitle(
+    titleBackend,
+    question.content || question.contexts?.map((item) => item.title).join(' / ') || '',
+    answer
+  )
   const summary = get().sessions.find((item) => item.id === sessionId)
   if (!title || !summary || summary.title || deletingSessions.has(sessionId)) {
     return

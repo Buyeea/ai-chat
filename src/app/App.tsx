@@ -27,6 +27,7 @@ import { FilesPage } from '../components/files/FilesPage.js'
 import { PlaceholderPage } from '../components/pages/PlaceholderPage.js'
 import { TabBar } from '../components/tabbar/TabBar.js'
 import { Toast } from '../components/base/Toast.js'
+import { ContextMenuHost } from '../components/contextMenu/ContextMenu.js'
 import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
@@ -190,6 +191,7 @@ export const App = () => {
         <SearchPanel />
       </div>
       <Toast />
+      <ContextMenuHost />
     </>
   )
 }

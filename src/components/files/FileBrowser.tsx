@@ -14,6 +14,8 @@ import {
 import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { fileEntryContext } from '../../services/chat/context.js'
 import {
   IconCheckOutline16,
   IconChevronLeftOutline20,
@@ -51,7 +53,12 @@ const EntryRow = ({
     }
   }
   return (
-    <div className={styles.entryRow}>
+    <div
+      className={styles.entryRow}
+      onContextMenu={(event) =>
+        openAddContextMenu(event, () => fileEntryContext(entry, useLocalFiles.getState().path))
+      }
+    >
       <button
         type="button"
         className={clsx(styles.entry, active && styles.entryActive)}

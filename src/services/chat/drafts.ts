@@ -10,7 +10,7 @@ import {
   validateFiles,
   type UploadTask,
 } from '../attachments.js'
-import type { FileAttachment } from './types.js'
+import type { FileAttachment, MessageContext } from './types.js'
 import type { ModelBackend } from '../settings.js'
 
 export type DraftAttachment = {
@@ -20,9 +20,9 @@ export type DraftAttachment = {
   isImage: boolean
 }
 
-type Draft = { text: string; attachments: DraftAttachment[] }
+type Draft = { text: string; attachments: DraftAttachment[]; contexts: MessageContext[] }
 
-export const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
+export const EMPTY_DRAFT: Draft = { text: '', attachments: [], contexts: [] }
 
 /** 草稿只保存在本次页面的内存中，独立于会话详情缓存；null 是新对话的草稿。 */
 export const useDrafts = create<{ drafts: Map<string | null, Draft> }>(() => ({
@@ -36,7 +36,7 @@ const updateDraft = (sessionId: string | null, update: (draft: Draft) => Draft) 
   useDrafts.setState((state) => {
     const draft = update(state.drafts.get(sessionId) ?? EMPTY_DRAFT)
     const drafts = new Map(state.drafts)
-    if (draft.text || draft.attachments.length > 0) {
+    if (draft.text || draft.attachments.length > 0 || draft.contexts.length > 0) {
       drafts.set(sessionId, draft)
     } else {
       drafts.delete(sessionId)
@@ -99,10 +99,27 @@ export const retryDraftAttachment = (
   }
 }
 
+/** 添加上下文标签：同一对象已存在时不重复添加，返回是否新增 */
+export const addDraftContext = (sessionId: string | null, context: MessageContext): boolean => {
+  const { contexts } = getDraft(sessionId)
+  if (contexts.some((item) => item.id === context.id)) {
+    return false
+  }
+  updateDraft(sessionId, (draft) => ({ ...draft, contexts: [...draft.contexts, context] }))
+  return true
+}
+
+export const removeDraftContext = (sessionId: string | null, contextId: string) => {
+  updateDraft(sessionId, (draft) => ({
+    ...draft,
+    contexts: draft.contexts.filter((item) => item.id !== contextId),
+  }))
+}
+
 /** 发送按钮和实际提交共用规则：有内容，且全部附件已就绪（已上传，或当前协议不需要服务端文件）。 */
 export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTask>) => {
   const text = draft.text.trim()
-  if (!text && draft.attachments.length === 0) {
+  if (!text && draft.attachments.length === 0 && draft.contexts.length === 0) {
     return null
   }
   const files: (FileAttachment & { blob: Blob })[] = []
@@ -133,7 +150,7 @@ export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTa
       blob: attachment.file,
     })
   }
-  return { text, files }
+  return { text, files, contexts: draft.contexts }
 }
 
 export const removeDraftAttachment = (sessionId: string | null, attachmentId: string) => {

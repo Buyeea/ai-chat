@@ -208,17 +208,25 @@ const isUsableReply = (message: Message): message is AssistantMessage =>
   !message.blocks.some((block) => block.type === 'text' && block.isTemplate) &&
   getReplyText(message) !== ''
 
-/** 有文件时用内容块数组：先文件后文本，文件默认按 Files API 的 file_id 引用 */
+/** 上下文标签拼成发送给模型的引用文本，放在本轮提问文字之前 */
+const toContextText = (contexts: UserMessage['contexts']) =>
+  contexts && contexts.length > 0
+    ? contexts.map((context) => `【上下文】${context.title}\n${context.content}`).join('\n\n')
+    : ''
+
+/** 有文件时用内容块数组：先文件后文本（上下文引用在前），文件默认按 Files API 的 file_id 引用 */
 const toUserParam = (
-  { content, files }: UserMessage,
+  { content, files, contexts }: UserMessage,
   inline?: Map<string, FileBlockParam>
 ): MessageParam => {
   const blocks = toFileBlocks(files, inline)
+  const contextText = toContextText(contexts)
+  const text = [contextText, content].filter(Boolean).join('\n\n')
   return blocks.length === 0
-    ? { role: 'user', content }
+    ? { role: 'user', content: text }
     : {
         role: 'user',
-        content: [...blocks, ...(content ? [{ type: 'text' as const, text: content }] : [])],
+        content: [...blocks, ...(text ? [{ type: 'text' as const, text }] : [])],
       }
 }
 
@@ -340,8 +348,8 @@ export const toRequestMessages = (
     }
   }
   for (const [user, reply] of getContextRounds(history)) {
-    // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
-    if (!user.content && toFileBlocks(user.files, inline).length === 0) {
+    // 历史提问没有文字、附件也都没有 serverId、也没有上下文时，提问为空，连同回答一起省略。
+    if (!user.content && !user.contexts?.length && toFileBlocks(user.files, inline).length === 0) {
       continue
     }
     appendReminder(reply.latestReminder)

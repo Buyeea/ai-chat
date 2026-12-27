@@ -17,5 +17,14 @@ export const getMessageTocItems = (messages: Message[]): MessageTocItem[] =>
   messages.flatMap((message): MessageTocItem[] =>
     message.role !== 'user'
       ? []
-      : [{ id: message.id, text: firstLine(message.content) || message.files[0]?.name || '' }]
+      : [
+          {
+            id: message.id,
+            text:
+              firstLine(message.content) ||
+              message.files[0]?.name ||
+              message.contexts?.[0]?.title ||
+              '',
+          },
+        ]
   )

@@ -2,10 +2,12 @@ import clsx from 'clsx'
 import { memo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { IconEditOutline16, IconEllipsisOutline16, IconTrashOutline16 } from '../base/icons.js'
-import { renameSession, selectSession } from '../../services/chat/store.js'
+import { renameSession, loadSessionForContext, selectSession } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { sessionContext } from '../../services/chat/context.js'
 import styles from './SessionItem.module.css'
 
 export const SessionItem = memo(function SessionItem({
@@ -56,6 +58,11 @@ export const SessionItem = memo(function SessionItem({
         selectSession(session.id)
         onOpen?.()
       }}
+      onContextMenu={(event) =>
+        openAddContextMenu(event, async () =>
+          sessionContext(session, await loadSessionForContext(session.id))
+        )
+      }
     >
       <div className={styles.title}>{displayTitle}</div>
       <Menu
