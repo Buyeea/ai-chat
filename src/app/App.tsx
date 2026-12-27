@@ -28,6 +28,7 @@ import { PlaceholderPage } from '../components/pages/PlaceholderPage.js'
 import { TabBar } from '../components/tabbar/TabBar.js'
 import { Toast } from '../components/base/Toast.js'
 import { ContextMenuHost } from '../components/contextMenu/ContextMenu.js'
+import { installContextLongPress } from '../components/contextMenu/longPress.js'
 import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
@@ -84,6 +85,8 @@ export const App = () => {
   // 文件数、存储空间达到上限时，附件上只显示「上传失败」，原因用 toast 说明
   useEffect(() => onUploadNotice(showToast), [])
   useEffect(bindChatPersistence, [])
+  // 移动端长按对象弹出添加上下文菜单
+  useEffect(() => installContextLongPress(), [])
 
   // 搜索结果面板只属于当前会话
   useEffect(closeSearchPanel, [activeId])
