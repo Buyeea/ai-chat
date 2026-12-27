@@ -106,6 +106,7 @@ export const zh = {
   filesBrowserStorageUnsupported: '当前浏览器不支持本地存储位置',
   filesReadOnly: '只读',
   filesChatPanelTitle: '相关对话',
+  filesChatResizePanel: '调整对话侧边栏宽度',
   filesChatSwitch: '切换对话',
   filesChatOpen: '对话',
   filesChatEmptyFolder: '暂无与当前目录相关的对话，发送消息将自动关联到这里',

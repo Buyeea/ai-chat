@@ -71,6 +71,8 @@ type Settings = {
   thinking: boolean
   search: boolean
   siderCollapsed: boolean
+  /** 文件页右侧对话侧边栏宽度；0 表示使用默认自适应宽度 */
+  filesPanelWidth: number
   providers: Provider[]
   models: ModelConfig[]
   /** 各对话选用的模型卡片 id；键为会话 id，'' 是尚未发送的新对话。未选择时回落到默认模型 */
@@ -89,6 +91,7 @@ const KEYS = {
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
   siderCollapsed: 'chat-demo:sider-collapsed',
+  filesPanelWidth: 'chat-demo:files-panel-width',
   providers: 'chat-demo:providers',
   models: 'chat-demo:models',
   sessionModels: 'chat-demo:session-models',
@@ -150,6 +153,11 @@ const initialThemePreference = (): ThemePreference => {
 
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
+
+const initialFilesPanelWidth = (): number => {
+  const saved = Number(read(KEYS.filesPanelWidth))
+  return Number.isFinite(saved) && saved > 0 ? saved : 0
+}
 
 const MODEL_CAPABILITIES: readonly ModelCapability[] = [
   'text',
@@ -391,6 +399,7 @@ export const useSettings = create<Settings>(() => {
     thinking: read(KEYS.thinking) === 'true',
     search: read(KEYS.search) === 'true',
     siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+    filesPanelWidth: initialFilesPanelWidth(),
     providers,
     models: stored.models,
     sessionModelIds: readSessionModels(),
@@ -455,6 +464,13 @@ export const setSearch = (search: boolean) => {
 export const setSiderCollapsed = (siderCollapsed: boolean) => {
   write(KEYS.siderCollapsed, String(siderCollapsed))
   useSettings.setState({ siderCollapsed })
+}
+
+export const setFilesPanelWidth = (filesPanelWidth: number) => {
+  const width =
+    Number.isFinite(filesPanelWidth) && filesPanelWidth > 0 ? Math.round(filesPanelWidth) : 0
+  write(KEYS.filesPanelWidth, width > 0 ? String(width) : null)
+  useSettings.setState({ filesPanelWidth: width })
 }
 
 /** 记录某个对话选用的模型；modelId 为 null 时清除该对话的选择，回到默认模型 */

@@ -1,5 +1,6 @@
 /* 桌面端文件页右侧相关对话侧边栏 */
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -9,6 +10,35 @@
   border-left: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-primary);
   background-color: var(--dsw-alias-bg-base);
+}
+
+/* 左侧边界的宽度调整拖拽条 */
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+
+  &::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 2px;
+    background-color: transparent;
+    content: '';
+    transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    background-color: var(--dsw-alias-brand-primary);
+  }
 }
 
 .panelHeader {

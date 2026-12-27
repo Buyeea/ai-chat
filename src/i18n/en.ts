@@ -115,6 +115,7 @@ export const en = {
   filesBrowserStorageUnsupported: 'Browser storage is not available in this browser',
   filesReadOnly: 'Read-only',
   filesChatPanelTitle: 'Related chats',
+  filesChatResizePanel: 'Resize conversation sidebar',
   filesChatSwitch: 'Switch chat',
   filesChatOpen: 'Chats',
   filesChatEmptyFolder:
