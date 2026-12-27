@@ -180,6 +180,8 @@ export const zh = {
   toolFindFailTooltip: '未查找到相关内容',
   readingLink: '正在阅读',
   commonNetworkErrorToast: '网络异常，请检查你的网络状况',
+  commonNetworkProxyRequired:
+    '网络请求失败：直接打开 index.html 或使用无代理的静态托管时，浏览器会因跨域限制无法访问模型接口。请运行 node server/static.js 后访问 http://127.0.0.1:8091，或将 dist 部署到带同源代理的服务器。',
   replyInvalidApiKey: 'API Key 无效或已被删除，请更换后重试',
   replyInsufficientBalance: '账户余额不足，请充值后重试',
   replyRateLimited: '请求过于频繁，请稍后再试',

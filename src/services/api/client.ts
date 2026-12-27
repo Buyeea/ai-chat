@@ -136,13 +136,44 @@ const resolveRequestUrl = async (url: string): Promise<string> => {
   }
 }
 
+/**
+ * 判断网络异常是否由缺少同源代理导致：直接打开本地 index.html，或纯静态部署跨源请求失败时，
+ * 浏览器跨域限制无法在页面内绕过，给出可操作的部署提示而不是笼统的网络异常。
+ */
+const isProxyMissingForRequest = async (requestUrl: string): Promise<boolean> => {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  const { protocol, origin } = window.location
+  if (protocol === 'file:') {
+    return true
+  }
+  if (protocol !== 'http:' && protocol !== 'https:') {
+    return false
+  }
+  try {
+    const target = new URL(requestUrl, window.location.href)
+    if ((target.protocol !== 'http:' && target.protocol !== 'https:') || target.origin === origin) {
+      return false
+    }
+    return !(await hasProxy())
+  } catch {
+    return false
+  }
+}
+
 export const request = async (url: string, init: RequestInit): Promise<Response> => {
   let response: Response
+  let requestUrl = url
   try {
-    response = await fetch(await resolveRequestUrl(url), init)
+    requestUrl = await resolveRequestUrl(url)
+    response = await fetch(requestUrl, init)
   } catch (error) {
     if (init.signal?.aborted) {
       throw error
+    }
+    if (await isProxyMissingForRequest(requestUrl)) {
+      throw new ApiError('network', { key: 'commonNetworkProxyRequired' })
     }
     throw new ApiError('network', error instanceof Error ? error.message : String(error))
   }

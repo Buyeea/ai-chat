@@ -194,6 +194,8 @@ export const en = {
   toolFindFailTooltip: 'No related content found',
   readingLink: 'Reading',
   commonNetworkErrorToast: 'Network Error. Please check your network status.',
+  commonNetworkProxyRequired:
+    'Network request failed: opening index.html directly or hosting it as static files bypasses the same-origin proxy, so the browser blocks the API request by CORS. Run "node server/static.js" and open http://127.0.0.1:8091, or deploy dist/ behind a same-origin proxy.',
   replyInvalidApiKey:
     'The API Key is invalid or has been deleted. Please replace it and try again.',
   replyInsufficientBalance: 'Insufficient account balance. Please top up and try again.',
