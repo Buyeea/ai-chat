@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { getExtension } from '../../services/attachments.js'
@@ -27,14 +27,16 @@ import { FileDialogs } from './FileDialogs.js'
 import { FileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
 import { FilePreview } from './FilePreview.js'
+import { FileSessionsDrawer, MobileChatEntry } from './FileSessionsDrawer.js'
+import { FileSessionsPanel } from './FileSessionsPanel.js'
 import { FilesLocation } from './FilesLocation.js'
 import { getEntryMetaText } from './entryMetaText.js'
 import styles from './FilesPage.module.css'
 
 /**
- * 文件页：桌面端与话题页一致，左侧侧边栏（存储位置 + 文件列表 + 操作栏）与右侧预览；
+ * 文件页：桌面端左侧侧边栏（存储位置 + 文件列表 + 操作栏）、右侧预览与相关对话侧边栏；
  * 移动端首屏按参考图显示目录标签、排序栏与文件清单，底部操作栏在主导航上方，
- * 点文件进入全屏预览页，返回回到清单。
+ * 点文件进入全屏预览页，返回回到清单；对话以底部抽屉弹出。
  */
 export const FilesPage = () => {
   useEffect(() => {
@@ -78,6 +80,7 @@ const DesktopFiles = () => {
       <section className={styles.previewPane}>
         <FilePreview />
       </section>
+      <FileSessionsPanel />
     </div>
   )
 }
@@ -86,10 +89,17 @@ const MobileFiles = () => {
   const t = useTranslate()
   const mobileView = useLocalFiles((state) => state.mobileView)
   const selected = useLocalFiles((state) => state.selected)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const openDrawer = () => setDrawerOpen(true)
+  const closeDrawer = () => setDrawerOpen(false)
   if (mobileView === 'preview' && selected) {
     return (
       <div className={styles.mobilePreviewPage}>
-        <FilePreview onBack={showMobileFileList} />
+        <FilePreview
+          onBack={showMobileFileList}
+          chatEntry={<MobileChatEntry variant="header" onOpen={openDrawer} />}
+        />
+        {drawerOpen ? <FileSessionsDrawer onClose={closeDrawer} /> : null}
       </div>
     )
   }
@@ -100,6 +110,8 @@ const MobileFiles = () => {
         <MobileLocationControl />
       </div>
       <MobileFilesBody />
+      <MobileChatEntry variant="floating" onOpen={openDrawer} />
+      {drawerOpen ? <FileSessionsDrawer onClose={closeDrawer} /> : null}
     </div>
   )
 }

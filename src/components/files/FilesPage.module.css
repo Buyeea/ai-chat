@@ -601,6 +601,7 @@
 }
 
 .mobileListPage {
+  position: relative;
   padding: 0;
 }
 

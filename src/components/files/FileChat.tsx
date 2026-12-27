@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslate } from '../../i18n/index.js'
+import { prefetchSession, useChatStore } from '../../services/chat/store.js'
+import type { SessionFileLink, SessionSummary } from '../../services/chat/types.js'
+import { createFileLink, fileLinkKey, matchesFileLink } from '../../services/files/fileLink.js'
+import { useLocalFiles } from '../../services/files/localFiles.js'
+import { Button } from '../base/Button.js'
+import { ChatInput } from '../chatInput/ChatInput.js'
+import { MessageList } from '../messages/MessageList.js'
+import styles from './FileSessions.module.css'
+
+/** 当前文件上下文对应的关联目标；只在指定条件下关联当前打开的文件，否则关联当前目录 */
+export const useFileScopeLink = (includeSelectedFile: boolean): SessionFileLink | null => {
+  const locationId = useLocalFiles((state) => state.locationId)
+  const path = useLocalFiles((state) => state.path)
+  const selectedName = useLocalFiles((state) =>
+    includeSelectedFile ? (state.selected?.name ?? null) : null
+  )
+  return useMemo(
+    () => createFileLink(locationId, path, selectedName ?? undefined),
+    [locationId, path, selectedName]
+  )
+}
+
+/** 与当前上下文关联的会话摘要，按最近更新排序（沿用会话列表顺序） */
+export const useLinkedSessions = (scope: SessionFileLink | null): SessionSummary[] => {
+  const sessions = useChatStore((state) => state.sessions)
+  return useMemo(
+    () => sessions.filter((session) => matchesFileLink(session.fileLink, scope)),
+    [sessions, scope]
+  )
+}
+
+/**
+ * 关联会话的选择状态：默认选中最近更新的关联会话；
+ * 上下文切换后自动恢复默认；select(null) 表示在当前上下文开启新对话。
+ */
+export const useFileSessionSelection = (scope: SessionFileLink | null) => {
+  const linked = useLinkedSessions(scope)
+  const scopeKey = fileLinkKey(scope)
+  const [selection, setSelection] = useState<{
+    scopeKey: string
+    id: string | null | undefined
+  }>({ scopeKey, id: undefined })
+  const manualId = selection.scopeKey === scopeKey ? selection.id : undefined
+  const selectedId =
+    manualId === undefined
+      ? (linked[0]?.id ?? null)
+      : manualId === null
+        ? null
+        : linked.some((session) => session.id === manualId)
+          ? manualId
+          : (linked[0]?.id ?? null)
+  const select = useCallback((id: string | null) => setSelection({ scopeKey, id }), [scopeKey])
+  return { linked, selectedId, select }
+}
+
+/** 文件页嵌入的完整对话内容：已有会话显示消息与输入框，无会话或新建时显示输入框 */
+export const FileChatBody = ({
+  scope,
+  sessionId,
+  linkedCount,
+  onCreated,
+}: {
+  scope: SessionFileLink | null
+  sessionId: string | null
+  linkedCount: number
+  onCreated: (sessionId: string) => void
+}) => {
+  const t = useTranslate()
+  const session = useChatStore((state) =>
+    sessionId !== null && Object.hasOwn(state.sessionCache, sessionId)
+      ? state.sessionCache[sessionId]
+      : undefined
+  )
+  const loadError = useChatStore((state) =>
+    sessionId === null ? false : state.sessionLoadErrors[sessionId] === true
+  )
+  const streaming = useChatStore((state) =>
+    sessionId === null ? false : Object.hasOwn(state.streaming, sessionId)
+  )
+
+  useEffect(() => {
+    if (sessionId !== null && !session && !loadError) {
+      prefetchSession(sessionId)
+    }
+  }, [sessionId, session, loadError])
+
+  if (sessionId !== null) {
+    if (!session) {
+      return (
+        <div className={styles.chatHint}>
+          <span>{loadError ? t('sessionLoadFailed') : t('sessionLoading')}</span>
+          {loadError ? (
+            <Button variant="outlined" size="s" onClick={() => prefetchSession(sessionId)}>
+              {t('retry')}
+            </Button>
+          ) : null}
+        </div>
+      )
+    }
+    return (
+      <div className={styles.chatView}>
+        <MessageList
+          session={session}
+          streaming={streaming}
+          footer={
+            <div className={styles.inputArea}>
+              <ChatInput sessionId={session.id} autoFocus={false} />
+              <div className={styles.caveat}>{t('contentCaveat')}</div>
+            </div>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.chatNew}>
+      <div className={styles.chatNewTop}>
+        {linkedCount === 0 ? (
+          <span className={styles.chatNewHint}>
+            {t(scope?.file ? 'filesChatEmptyFile' : 'filesChatEmptyFolder')}
+          </span>
+        ) : null}
+      </div>
+      <div className={styles.inputArea}>
+        <ChatInput sessionId={null} fileLink={scope} onCreated={onCreated} autoFocus={false} />
+        <div className={styles.caveat}>{t('contentCaveat')}</div>
+      </div>
+    </div>
+  )
+}

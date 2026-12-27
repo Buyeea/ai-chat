@@ -44,15 +44,47 @@ import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { useTranslate } from '../../i18n/index.js'
+import type { SessionFileLink } from '../../services/chat/types.js'
 import styles from './ChatInput.module.css'
 
 /** 输入框：自适应高度的文本框 + 文件 + 深度思考与智能搜索开关 + 语音输入 + 发送 / 停止 */
-export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
+export const ChatInput = memo(function ChatInput({
+  sessionId,
+  fileLink,
+  onCreated,
+  autoFocus = true,
+}: {
+  sessionId: string | null
+  /** 新建会话时记录的本地文件位置关联 */
+  fileLink?: SessionFileLink | null
+  /** 新建会话成功后的回调 */
+  onCreated?: (sessionId: string) => void
+  /** 是否自动聚焦输入框（嵌入文件页侧边栏 / 抽屉时关闭） */
+  autoFocus?: boolean
+}) {
   // 切换目标时释放录音、转写和 DOM 状态；文字与附件由草稿服务保留。
-  return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
+  return (
+    <Input
+      key={sessionId === null ? 'new' : `session:${sessionId}`}
+      sessionId={sessionId}
+      fileLink={fileLink ?? null}
+      onCreated={onCreated}
+      autoFocus={autoFocus}
+    />
+  )
 })
 
-const Input = ({ sessionId }: { sessionId: string | null }) => {
+const Input = ({
+  sessionId,
+  fileLink,
+  onCreated,
+  autoFocus,
+}: {
+  sessionId: string | null
+  fileLink: SessionFileLink | null
+  onCreated?: (sessionId: string) => void
+  autoFocus: boolean
+}) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
@@ -187,16 +219,22 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       return
     }
     // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
-    if (!ensureChatBackend(sessionId) || !sendMessage(sessionId)) {
+    if (
+      !ensureChatBackend(sessionId) ||
+      !sendMessage(sessionId, sessionId === null ? (fileLink ?? undefined) : undefined)
+    ) {
       return
     }
     // 新对话选用的模型跟到刚创建的会话上，之后的新对话重新回到默认模型
     if (sessionId === null) {
       const createdId = useChatStore.getState().activeId
-      const chosenId = useSettings.getState().sessionModelIds['']
-      if (createdId && chosenId) {
-        setSessionModel(createdId, chosenId)
-        setSessionModel(null, null)
+      if (createdId) {
+        const chosenId = useSettings.getState().sessionModelIds['']
+        if (chosenId) {
+          setSessionModel(createdId, chosenId)
+          setSessionModel(null, null)
+        }
+        onCreated?.(createdId)
       }
     }
     stopReadAloud()
@@ -224,7 +262,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           placeholder={t('chatInputPlaceholderChat')}
           rows={2}
           // 移动端不自动聚焦，避免一打开就弹出键盘
-          autoFocus={!isMobile}
+          autoFocus={autoFocus && !isMobile}
           disabled={importingHistory}
           value={text}
           onChange={(event) => setText(event.target.value)}

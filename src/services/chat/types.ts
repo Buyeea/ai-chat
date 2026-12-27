@@ -110,6 +110,17 @@ export type AssistantMessage = MessageBranch & {
 
 export type Message = UserMessage | AssistantMessage
 
+/**
+ * 会话关联的本地文件位置：在文件页当前目录或打开的文件里新建对话时记录。
+ * file 缺省表示关联整个目录，有值时表示只关联该文件。
+ */
+export type SessionFileLink = {
+  locationId: string
+  /** 相对存储位置根目录的目录路径 */
+  path: string[]
+  file?: string
+}
+
 export type Session = {
   id: string
   title: string
@@ -119,10 +130,14 @@ export type Session = {
   messages: Message[]
   /** undefined 表示线性消息列表；null 表示空会话。 */
   rootMessageId?: string | null
+  /** 在文件页新建对话时自动记录的关联位置；普通对话缺省 */
+  fileLink?: SessionFileLink
 }
 
 /** 会话列表元数据；消息只在打开会话时加载。 */
-export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'>
+export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'> & {
+  fileLink?: SessionFileLink
+}
 
 /** 显式提取字段，避免将完整会话的消息带进列表。 */
 export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
@@ -130,4 +145,5 @@ export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
   title: session.title,
   createdAt: session.createdAt,
   updatedAt: session.updatedAt,
+  ...(session.fileLink ? { fileLink: session.fileLink } : {}),
 })

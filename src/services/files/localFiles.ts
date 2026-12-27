@@ -69,6 +69,8 @@ type LocalFilesState = {
   /** 是否已完成上次存储位置的恢复检查 */
   initialized: boolean
   rootName: string
+  /** 当前存储位置的唯一标识，随位置切换重建；用于关联位置相关的记录 */
+  locationId: string
   permission: LocationPermission
   /** 是否拥有当前存储位置的读写权限；拖拽的本地文件夹可能只能读取 */
   writable: boolean
@@ -98,6 +100,7 @@ export const useLocalFiles = create<LocalFilesState>(() => ({
   supported: isSupported(),
   initialized: false,
   rootName: '',
+  locationId: '',
   permission: 'none',
   writable: true,
   path: [],
@@ -364,6 +367,7 @@ const adoptLocation = async (
   set({
     initialized: true,
     rootName: displayRootName(handle, mode),
+    locationId,
     permission: 'granted',
     writable,
     path: [],
@@ -437,6 +441,7 @@ export const initLocalFiles = (): Promise<void> => {
         set({
           initialized: true,
           rootName: displayRootName(location.handle, 'opfs'),
+          locationId,
           permission: 'granted',
           writable: true,
         })
@@ -445,7 +450,13 @@ export const initLocalFiles = (): Promise<void> => {
       }
       const permission = await queryPermission(location.handle)
       if (permission === 'granted') {
-        set({ initialized: true, rootName: location.handle.name, permission, writable: true })
+        set({
+          initialized: true,
+          rootName: location.handle.name,
+          locationId,
+          permission,
+          writable: true,
+        })
         await loadDirectory(location.handle)
         return
       }
@@ -455,19 +466,26 @@ export const initLocalFiles = (): Promise<void> => {
         set({
           initialized: true,
           rootName: location.handle.name,
+          locationId,
           permission: 'granted',
           writable: false,
         })
         await loadDirectory(location.handle)
         return
       }
-      set({ initialized: true, rootName: location.handle.name, permission, writable: false })
+      set({
+        initialized: true,
+        rootName: location.handle.name,
+        locationId,
+        permission,
+        writable: false,
+      })
     } catch {
       rootHandle = null
       directoryStack = []
       locationId = ''
       dirMeta = new Map()
-      set({ initialized: true, rootName: '', permission: 'none', writable: true })
+      set({ initialized: true, rootName: '', locationId: '', permission: 'none', writable: true })
     } finally {
       initPromise = undefined
     }

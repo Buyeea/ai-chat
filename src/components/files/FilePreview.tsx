@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import { useLocalFiles, type SelectedLocalFile } from '../../services/files/localFiles.js'
@@ -52,7 +52,14 @@ const downloadFile = (url: string, name: string) => {
  * 文件预览：读取选中的本机文件，按类型展示图片、PDF、文本/代码、Markdown、音频与视频；
  * 其余类型或过大的文本显示文件信息并提供新窗口打开、下载。
  */
-export const FilePreview = ({ onBack }: { onBack?: () => void }) => {
+export const FilePreview = ({
+  onBack,
+  chatEntry,
+}: {
+  onBack?: () => void
+  /** 移动端预览页标题栏右侧的对话入口 */
+  chatEntry?: ReactNode
+}) => {
   const t = useTranslate()
   const selected = useLocalFiles((state) => state.selected)
   const [preview, setPreview] = useState<PreviewState | null>(null)
@@ -229,20 +236,25 @@ export const FilePreview = ({ onBack }: { onBack?: () => void }) => {
           </div>
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}
         </div>
-        {actionUrl ? (
+        {actionUrl || chatEntry ? (
           <div className={styles.previewActions}>
-            <IconButton
-              icon={<IconRightUpOutline14 />}
-              tooltip={t('filesOpenInNewTab')}
-              tooltipPlacement="bottom"
-              onClick={() => openInNewTab(actionUrl)}
-            />
-            <IconButton
-              icon={<IconDownloadOutline16 />}
-              tooltip={t('filesDownload')}
-              tooltipPlacement="bottom"
-              onClick={() => downloadFile(actionUrl, selected.name)}
-            />
+            {chatEntry}
+            {actionUrl ? (
+              <>
+                <IconButton
+                  icon={<IconRightUpOutline14 />}
+                  tooltip={t('filesOpenInNewTab')}
+                  tooltipPlacement="bottom"
+                  onClick={() => openInNewTab(actionUrl)}
+                />
+                <IconButton
+                  icon={<IconDownloadOutline16 />}
+                  tooltip={t('filesDownload')}
+                  tooltipPlacement="bottom"
+                  onClick={() => downloadFile(actionUrl, selected.name)}
+                />
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>

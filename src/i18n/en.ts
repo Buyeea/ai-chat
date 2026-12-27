@@ -114,6 +114,13 @@ export const en = {
     'Files are stored inside this browser without permission and support creating, uploading, renaming, moving, copying and deleting',
   filesBrowserStorageUnsupported: 'Browser storage is not available in this browser',
   filesReadOnly: 'Read-only',
+  filesChatPanelTitle: 'Related chats',
+  filesChatSwitch: 'Switch chat',
+  filesChatOpen: 'Chats',
+  filesChatEmptyFolder:
+    'No chats linked to this folder yet. New messages are linked here automatically.',
+  filesChatEmptyFile:
+    'No chats linked to this file yet. New messages are linked to this file automatically.',
   discoverPlaceholder: 'Discover is coming soon',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:

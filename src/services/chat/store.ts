@@ -57,6 +57,7 @@ import {
   type FileAttachment,
   type Message,
   type Session,
+  type SessionFileLink,
   type SessionSummary,
   type UserMessage,
 } from './types.js'
@@ -485,6 +486,14 @@ export const selectSession = (id: string) => {
   }
 }
 
+/** 仅加载指定会话详情，不改变当前会话（文件页侧边栏 / 移动端抽屉使用）。 */
+export const prefetchSession = (id: string) => {
+  if (get().sessions.some((session) => session.id === id)) {
+    touchSession(id)
+    void ensureSessionLoaded(id)
+  }
+}
+
 export const renameSession = (id: string, title: string) => {
   if (get().importingHistory || deletingSessions.has(id)) {
     return
@@ -576,10 +585,10 @@ const removeSessionData = async (id: string): Promise<boolean> => {
 export const stopReply = (sessionId: string) => getStreamController(sessionId)?.abort()
 
 /**
- * 提交指定会话的最新草稿；null 表示新建会话。
+ * 提交指定会话的最新草稿；null 表示新建会话，此时可用 fileLink 记录关联的本地文件位置。
  * 同步接收成功才清空草稿，附件原件由会话接管；保存失败仍通过保存入口重试。
  */
-export const sendMessage = (targetSessionId: string | null) => {
+export const sendMessage = (targetSessionId: string | null, fileLink?: SessionFileLink) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
@@ -602,6 +611,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     return false
   }
   if (sessionId === null) {
+    const link = fileLink ? { ...fileLink, path: [...fileLink.path] } : undefined
     const session: Session = {
       id: createId(),
       title: '',
@@ -609,6 +619,7 @@ export const sendMessage = (targetSessionId: string | null) => {
       updatedAt: now,
       messages: [],
       rootMessageId: null,
+      ...(link ? { fileLink: link } : {}),
     }
     sessionId = session.id
     touchSession(session.id)
