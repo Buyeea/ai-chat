@@ -50,6 +50,8 @@ export type MessageContext = {
   /** 副标题，如文件路径或消息角色 */
   detail?: string
   content: string
+  /** 文件选中片段的原文，点击标签时据此在文件中定位高亮 */
+  quote?: string
 }
 
 export type UserMessage = MessageBranch & {

@@ -221,5 +221,6 @@ export const fileSelectionContext = (
     title: firstLine(snippet).slice(0, 40) || name,
     detail: `${fullPath} · ${translate('contextFileSelectionDetail')}`,
     content: clip(`${translate('contextFileSelectionIntro', { path: fullPath })}\n\n${snippet}`),
+    quote: snippet,
   }
 }

@@ -111,11 +111,168 @@ const parseFileContextPath = (
   return { path: parts, name, kind }
 }
 
+type CharPosition = { node: Text; offset: number }
+
+const normalizeSnippet = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/** 提取预览正文文本节点并归一化（连续空白合并为单个空格），同时记录每个字符的来源位置 */
+const normalizeTextNodes = (nodes: Text[]): { text: string; map: CharPosition[] } => {
+  let text = ''
+  const map: CharPosition[] = []
+  let pendingSpace: CharPosition | null = null
+  for (const node of nodes) {
+    const value = node.nodeValue ?? ''
+    for (let index = 0; index < value.length; index++) {
+      const char = value[index]
+      if (/\s/.test(char)) {
+        if (text.length > 0 && !pendingSpace) {
+          pendingSpace = { node, offset: index }
+        }
+        continue
+      }
+      if (pendingSpace) {
+        map.push(pendingSpace)
+        text += ' '
+        pendingSpace = null
+      }
+      map.push({ node, offset: index })
+      text += char
+    }
+  }
+  return { text, map }
+}
+
+/** 在预览正文中查找选中文本对应的 DOM 范围 */
+const findRange = (container: HTMLElement, snippet: string): Range | null => {
+  const target = normalizeSnippet(snippet)
+  if (!target) {
+    return null
+  }
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE && node.nodeValue?.trim()) {
+      nodes.push(node as Text)
+    }
+  }
+  const { text, map } = normalizeTextNodes(nodes)
+  const index = text.indexOf(target)
+  if (index === -1) {
+    return null
+  }
+  const start = map[index]
+  const end = map[index + target.length - 1]
+  if (!start || !end) {
+    return null
+  }
+  const range = document.createRange()
+  range.setStart(start.node, start.offset)
+  range.setEnd(end.node, end.offset + 1)
+  return range
+}
+
+const startElementOf = (range: Range): HTMLElement | null =>
+  range.startContainer.nodeType === Node.ELEMENT_NODE
+    ? (range.startContainer as HTMLElement)
+    : range.startContainer.parentElement
+
+/** 把范围起始位置滚动到最近可滚动容器的上部可见区域 */
+const scrollRangeIntoView = (range: Range) => {
+  const rect = range.getBoundingClientRect()
+  let parent = startElementOf(range)
+  while (parent) {
+    const style = getComputedStyle(parent)
+    if (/(auto|scroll)/.test(style.overflowY) && parent.scrollHeight > parent.clientHeight) {
+      const containerRect = parent.getBoundingClientRect()
+      parent.scrollTo({
+        top: parent.scrollTop + rect.top - containerRect.top - parent.clientHeight / 3,
+      })
+      return
+    }
+    parent = parent.parentElement
+  }
+  window.scrollTo({ top: window.scrollY + rect.top - window.innerHeight / 3 })
+}
+
+/** 用浮层标出 Range 覆盖的文本区域并淡出，不改动预览 DOM */
+const highlightRange = (range: Range) => {
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0 && rect.height > 0
+  )
+  if (rects.length === 0) {
+    return
+  }
+  const color =
+    getComputedStyle(document.body).getPropertyValue('--dsw-alias-brand-primary').trim() ||
+    'rgba(77, 107, 254, 0.85)'
+  const layer = document.createElement('div')
+  layer.style.cssText = 'position:fixed;inset:0;z-index:1200;pointer-events:none;'
+  for (const rect of rects) {
+    const mark = document.createElement('div')
+    mark.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;border-radius:3px;background-color:${color};opacity:0.28;`
+    layer.appendChild(mark)
+  }
+  document.body.appendChild(layer)
+  const remove = () => layer.remove()
+  if (typeof layer.animate === 'function') {
+    const animation = layer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
+      duration: 2200,
+      easing: 'ease-out',
+    })
+    animation.onfinish = remove
+  } else {
+    window.setTimeout(remove, 2200)
+  }
+}
+
+/** 打开预览后按选中文本定位并高亮；预览异步加载期间重试 */
+const locatePreviewSelection = async (snippet: string): Promise<boolean> => {
+  const firstLine =
+    snippet
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find(Boolean) ?? snippet
+  const candidates = [snippet, firstLine, snippet.slice(0, 60)]
+    .map(normalizeSnippet)
+    .filter((text, index, list) => text !== '' && list.indexOf(text) === index)
+  const deadline = performance.now() + 3000
+  while (performance.now() < deadline) {
+    const body = document.querySelector<HTMLElement>('[data-preview-body]')
+    if (body) {
+      for (const candidate of candidates) {
+        const range = findRange(body, candidate)
+        if (range) {
+          scrollRangeIntoView(range)
+          await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => resolve())
+          })
+          highlightRange(range)
+          return true
+        }
+      }
+    }
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
+  }
+  return false
+}
+
+/** 取出文件选中片段的原文；旧数据没有 quote 字段时从内容中兜底解析 */
+const selectionSnippet = (context: MessageContext): string => {
+  if (context.quote?.trim()) {
+    return context.quote
+  }
+  const separator = context.content.indexOf('\n\n')
+  return separator === -1 ? '' : context.content.slice(separator + 2)
+}
+
 const locateFile = async (context: MessageContext): Promise<boolean> => {
   const parsed = parseFileContextPath(context)
   if (!parsed) {
     return false
   }
+  const isSelection = context.id.startsWith('file-selection:')
   setTab('files')
   const opened = await openFileDirectoryPath(parsed.path)
   if (!opened) {
@@ -125,19 +282,35 @@ const locateFile = async (context: MessageContext): Promise<boolean> => {
   if (!element) {
     return false
   }
-  flash(element)
   if (parsed.kind === 'file') {
     const entry = useLocalFiles
       .getState()
       .entries.find((item) => item.kind === 'file' && item.name === parsed.name)
     if (entry) {
       selectLocalFile(entry)
+      if (isSelection) {
+        // 选中片段：打开预览后只高亮选中的那部分内容
+        const snippet = selectionSnippet(context)
+        if (snippet && (await locatePreviewSelection(snippet))) {
+          return true
+        }
+        const preview = await waitForElement('[data-preview-name]', 1200)
+        if (preview) {
+          flash(preview)
+        }
+        return true
+      }
       const preview = await waitForElement('[data-preview-name]', 1200)
       if (preview) {
         flash(preview)
       }
     }
+    if (!isSelection) {
+      flash(element)
+    }
+    return true
   }
+  flash(element)
   return true
 }
 

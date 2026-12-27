@@ -300,7 +300,7 @@ export const FilePreview = ({
           </div>
         ) : null}
       </div>
-      <div ref={bodyRef} className={styles.previewBody}>
+      <div ref={bodyRef} className={styles.previewBody} data-preview-body="true">
         {renderBody()}
       </div>
     </div>
