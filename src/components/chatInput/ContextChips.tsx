@@ -17,6 +17,20 @@ const FileContextIcon = () => (
   </svg>
 )
 
+/** 文件选中片段上下文图标：文档内带文字行 */
+const SelectionContextIcon = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M5.4 2.9h5.3l4 4v10.2a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1V3.9a1 1 0 0 1 1-1Z"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinejoin="round"
+    />
+    <path d="M10.7 2.9v4h4" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+    <path d="M7 10.4h6M7 13.2h3.8" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
+  </svg>
+)
+
 /** 消息上下文图标：引用符号 */
 const MessageContextIcon = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -35,6 +49,9 @@ const ContextIcon = ({ item }: { item: MessageContext }) => {
   }
   if (item.kind === 'file') {
     return <FileContextIcon />
+  }
+  if (item.kind === 'selection') {
+    return <SelectionContextIcon />
   }
   if (item.kind === 'discover') {
     return <IconCompassOutline20 />

@@ -10,6 +10,9 @@ const KIND_ICONS: Record<MessageContext['kind'], string> = {
     '<path d="M2.9 6.3c0-.8.65-1.45 1.45-1.45h3.05l1.75 2h6.5c.8 0 1.45.65 1.45 1.45v6.05c0 .8-.65 1.45-1.45 1.45H4.35c-.8 0-1.45-.65-1.45-1.45V6.3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
   // 文件：带折角的文档
   file: '<path d="M5.4 2.9h5.3l4 4v10.2a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1V3.9a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.7 2.9v4h4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+  // 文件选中片段：文档内带文字行
+  selection:
+    '<path d="M5.4 2.9h5.3l4 4v10.2a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1V3.9a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10.7 2.9v4h4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M7 10.4h6M7 13.2h3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
   discover:
     '<circle cx="10" cy="10" r="7.1" stroke="currentColor" stroke-width="1.4"/><path d="m12.9 7.1-1.55 4.25L7.1 12.9l1.55-4.25L12.9 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
   // 消息：引用符号
@@ -204,7 +207,14 @@ export const CONTEXT_CLIPBOARD_MIME = 'application/x-chat-context'
 
 export type ContextClipboardPayload = { text: string; contexts: MessageContext[] }
 
-const CONTEXT_KINDS: MessageContext['kind'][] = ['session', 'file', 'folder', 'message', 'discover']
+const CONTEXT_KINDS: MessageContext['kind'][] = [
+  'session',
+  'file',
+  'selection',
+  'folder',
+  'message',
+  'discover',
+]
 
 /** 解析剪贴板里的上下文标签数据；格式不符时返回 null，按普通文本粘贴 */
 export const parseContextClipboard = (raw: string): ContextClipboardPayload | null => {

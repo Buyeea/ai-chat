@@ -217,7 +217,7 @@ export const fileSelectionContext = (
   const snippet = selectedText.trim()
   return {
     id: `file-selection:${fullPath}:${hashText(snippet)}`,
-    kind: 'file',
+    kind: 'selection',
     title: firstLine(snippet).slice(0, 40) || name,
     detail: `${fullPath} · ${translate('contextFileSelectionDetail')}`,
     content: clip(`${translate('contextFileSelectionIntro', { path: fullPath })}\n\n${snippet}`),

@@ -33,8 +33,14 @@ type MessageBranch = {
   selectedChildId?: string
 }
 
-/** 对话上下文来源类型：会话、文件、文件夹、对话消息、发现页对象 */
-export type MessageContextKind = 'session' | 'file' | 'folder' | 'message' | 'discover'
+/** 对话上下文来源类型：会话、文件、文件选中片段、文件夹、对话消息、发现页对象 */
+export type MessageContextKind =
+  | 'session'
+  | 'file'
+  | 'selection'
+  | 'folder'
+  | 'message'
+  | 'discover'
 
 /** 添加到输入框的上下文标签：content 在发送时随消息带给模型，id 用于去重与删除 */
 export type MessageContext = {
