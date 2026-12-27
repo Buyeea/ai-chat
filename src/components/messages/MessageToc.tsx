@@ -13,8 +13,8 @@ import styles from './MessageToc.module.css'
 const DESKTOP_ACTIVE_OFFSET = 96
 const MOBILE_ACTIVE_OFFSET = 32
 /** 收起状态下每个刻度占用的纵向高度，与展开清单行高一致以避免切换时跳动 */
-const BAR_STEP = 28
-const BAR_MAX_HEIGHT = 360
+const BAR_STEP = 20
+const BAR_MAX_HEIGHT = 280
 
 /**
  * 浮动对话目录：右侧纵向刻度对应每条用户提问，当前提问刻度高亮为蓝色长条；
