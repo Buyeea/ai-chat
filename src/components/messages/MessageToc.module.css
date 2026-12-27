@@ -75,7 +75,9 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: min(300px, calc(100% - 32px));
+  width: max-content;
+  min-width: min(120px, calc(100% - 32px));
+  max-width: min(300px, calc(100% - 32px));
   max-height: min(calc(100% - 12px), 300px);
   overflow: hidden;
   border-radius: 12px;
@@ -170,7 +172,8 @@
 
   .panel {
     right: 6px;
-    width: min(240px, calc(100% - 12px));
+    min-width: min(110px, calc(100% - 12px));
+    max-width: min(240px, calc(100% - 12px));
     max-height: calc(100% - 8px);
     border-radius: 10px;
   }
