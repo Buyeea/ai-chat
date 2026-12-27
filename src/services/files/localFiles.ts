@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { getFileExt } from '../attachments.js'
 import {
+  clearRootLocation,
   createLocationId,
   deleteDirMeta,
   dirMetaKey,
@@ -11,6 +12,7 @@ import {
   saveRootLocation,
   type LocationMode,
 } from './fileDb.js'
+import { createReadOnlyDirectoryHandle } from './legacyFs.js'
 import {
   copyHandleToDirectory,
   countDirectoryEntries,
@@ -33,6 +35,7 @@ import {
   type FileEntry,
   type FileHandle,
   type FilePermissionMode,
+  type LegacyFsEntry,
 } from './types.js'
 
 /** 目录访问权限：none 表示尚未选择位置 */
@@ -346,7 +349,12 @@ const displayRootName = (handle: DirectoryHandle, mode: LocationMode) =>
   mode === 'opfs' ? translate('filesBrowserStorageName') : handle.name
 
 /** 采用新的存储位置：重置目录栈、列表与元信息，保存句柄并读取根目录 */
-const adoptLocation = async (handle: DirectoryHandle, mode: LocationMode, writable: boolean) => {
+const adoptLocation = async (
+  handle: DirectoryHandle,
+  mode: LocationMode,
+  writable: boolean,
+  persist = true
+) => {
   rootHandle = handle
   directoryStack = [handle]
   locationId = createLocationId()
@@ -369,8 +377,13 @@ const adoptLocation = async (handle: DirectoryHandle, mode: LocationMode, writab
     dialog: null,
     busy: false,
   })
-  // 句柄保存失败只影响下次恢复，本次仍可正常浏览
-  void saveRootLocation(handle, locationId, mode).catch(() => {})
+  if (persist) {
+    // 句柄保存失败只影响下次恢复，本次仍可正常浏览
+    void saveRootLocation(handle, locationId, mode).catch(() => {})
+  } else {
+    // 临时目录（传统拖放包装的只读句柄）无法序列化到 IndexedDB，清除旧记录避免下次恢复到其他位置
+    void clearRootLocation()
+  }
   await loadDirectory(handle)
 }
 
@@ -543,17 +556,25 @@ export const chooseBrowserStorageLocation = async (): Promise<TranslationMessage
   }
 }
 
-/** 采用拖拽进来的本地文件夹：可读即可浏览，写权限未授予时降级为只读 */
+/**
+ * 采用拖拽进来的本地文件夹：优先使用 FSA 句柄（有读权限即可浏览，有写权限则完全读写）；
+ * Electron 等环境拿不到读权限时退回传统拖放目录项，以只读方式浏览
+ */
 export const adoptDroppedDirectory = async (
-  handle: DirectoryHandle
+  handle: DirectoryHandle | null,
+  legacyEntry: LegacyFsEntry | null
 ): Promise<TranslationMessage | null> => {
   try {
-    if (!(await ensurePermission(handle, 'read'))) {
-      return { key: 'filesPermissionDenied' }
+    if (handle && (await queryPermissionMode(handle, 'read')) === 'granted') {
+      const writable = await ensurePermission(handle, 'readwrite')
+      await adoptLocation(handle, 'disk', writable)
+      return null
     }
-    const writable = await ensurePermission(handle, 'readwrite')
-    await adoptLocation(handle, 'disk', writable)
-    return null
+    if (legacyEntry?.isDirectory) {
+      await adoptLocation(createReadOnlyDirectoryHandle(legacyEntry), 'disk', false, false)
+      return null
+    }
+    return { key: 'filesPermissionDenied' }
   } catch {
     return { key: 'filesOperationFailed' }
   }

@@ -53,6 +53,20 @@ type DirectoryPickerWindow = {
   }) => Promise<DirectoryHandle>
 }
 
+/** 拖放目录的传统 File and Directory Entries API 最小类型（标准 DOM 类型未声明） */
+export type LegacyFsEntry = {
+  isFile: boolean
+  isDirectory: boolean
+  name: string
+  file?: (success: (file: File) => void, error?: (reason: unknown) => void) => void
+  createReader?: () => {
+    readEntries: (
+      success: (entries: LegacyFsEntry[]) => void,
+      error?: (reason: unknown) => void
+    ) => void
+  }
+}
+
 export const getShowDirectoryPicker = (): DirectoryPickerWindow['showDirectoryPicker'] =>
   typeof window === 'undefined'
     ? undefined

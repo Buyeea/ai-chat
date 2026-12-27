@@ -90,6 +90,16 @@ export const saveRootLocation = async (
   await db.put('locations', { id: ROOT_KEY, handle, locationId, mode })
 }
 
+/** 清除保存的存储位置（临时只读拖拽位置无法持久化时使用） */
+export const clearRootLocation = async (): Promise<void> => {
+  try {
+    const db = await getDB()
+    await db.delete('locations', ROOT_KEY)
+  } catch {
+    // 清理失败不影响当前浏览
+  }
+}
+
 /** 读取某个存储位置的全部目录元信息，返回 dirMetaKey → modifiedAt */
 export const loadDirMeta = async (locationId: string): Promise<Map<string, number>> => {
   const map = new Map<string, number>()

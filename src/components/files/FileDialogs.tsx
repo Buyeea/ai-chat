@@ -18,7 +18,7 @@ import {
   useLocalFiles,
   type FileDialog,
 } from '../../services/files/localFiles.js'
-import type { EntryHandle, FileEntry } from '../../services/files/types.js'
+import type { EntryHandle, FileEntry, LegacyFsEntry } from '../../services/files/types.js'
 import { formatDateTime } from '../../utils/format.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -68,9 +68,10 @@ export const FileDialogs = () => {
   }
 }
 
-/** 拖拽项上可选的 File System Access 目录句柄入口 */
+/** 拖拽项上可选的 File System Access 目录句柄与传统目录项入口 */
 type DropItem = DataTransferItem & {
   getAsFileSystemHandle?: () => Promise<EntryHandle | null>
+  webkitGetAsEntry?: () => LegacyFsEntry | null
 }
 
 /** 兼容弹窗：无法弹出授权确认框时，通过拖拽文件夹或浏览器内置存储选择位置 */
@@ -111,21 +112,30 @@ const LocationDialog = () => {
       return
     }
     const items = Array.from(event.dataTransfer.items) as DropItem[]
-    const item = items.find(
-      (entry) => entry.kind === 'file' && typeof entry.getAsFileSystemHandle === 'function'
-    )
-    if (!item?.getAsFileSystemHandle) {
+    const item = items.find((entry) => entry.kind === 'file')
+    if (!item) {
       setError({ key: 'filesDropFolderInvalid' })
       return
     }
     setError(null)
-    try {
-      const handle = await item.getAsFileSystemHandle()
-      if (!handle || handle.kind !== 'directory') {
-        setError({ key: 'filesDropFolderInvalid' })
-        return
+    // 传统入口必须在 drop 事件同步阶段读取，句柄解析失败时作为只读回退
+    const legacyEntry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null
+    let handle: EntryHandle | null = null
+    if (item.getAsFileSystemHandle) {
+      try {
+        handle = await item.getAsFileSystemHandle()
+      } catch {
+        handle = null
       }
-      const result = await adoptDroppedDirectory(handle)
+    }
+    const directoryHandle = handle?.kind === 'directory' ? handle : null
+    const legacyDirectory = legacyEntry?.isDirectory ? legacyEntry : null
+    if (!directoryHandle && !legacyDirectory) {
+      setError({ key: 'filesDropFolderInvalid' })
+      return
+    }
+    try {
+      const result = await adoptDroppedDirectory(directoryHandle, legacyDirectory)
       if (result) {
         setError(result)
         return
