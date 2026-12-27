@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
@@ -15,6 +15,8 @@ import {
 import {
   FileChatBody,
   FileSessionDeleteButton,
+  FileSessionRenameButton,
+  SessionRenameInput,
   useFileScopeLink,
   useFileSessionSelection,
   useLinkedSessions,
@@ -62,6 +64,7 @@ export const FileSessionsDrawer = ({ onClose }: { onClose: () => void }) => {
   const { linked, selectedId, select } = useFileSessionSelection(scope)
   const current = linked.find((session) => session.id === selectedId)
   const title = selectedId === null ? t('untitledChat') : current?.title || t('untitledChat')
+  const [renamingId, setRenamingId] = useState<string | null>(null)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -85,7 +88,22 @@ export const FileSessionsDrawer = ({ onClose }: { onClose: () => void }) => {
             tooltip={t('close')}
             onClick={onClose}
           />
-          <div className={styles.drawerTitle}>{title}</div>
+          {current && renamingId === current.id ? (
+            <SessionRenameInput
+              session={current}
+              className={styles.drawerTitleInput}
+              onDone={() => setRenamingId(null)}
+            />
+          ) : (
+            <div className={styles.drawerTitle}>{title}</div>
+          )}
+          {current && renamingId !== current.id ? (
+            <FileSessionRenameButton
+              session={current}
+              size="m"
+              onRename={() => setRenamingId(current.id)}
+            />
+          ) : null}
           <FileSessionDeleteButton session={current} size="m" />
           <Menu
             align="end"

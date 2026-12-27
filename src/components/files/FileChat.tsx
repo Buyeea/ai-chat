@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { prefetchSession, removeSession, useChatStore } from '../../services/chat/store.js'
+import {
+  prefetchSession,
+  removeSession,
+  renameSession,
+  useChatStore,
+} from '../../services/chat/store.js'
 import type { SessionFileLink, SessionSummary } from '../../services/chat/types.js'
 import { createFileLink, fileLinkKey, matchesFileLink } from '../../services/files/fileLink.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { Modal } from '../base/Modal.js'
-import { IconTrashOutline16 } from '../base/icons.js'
+import { IconEditOutline16, IconTrashOutline16 } from '../base/icons.js'
 import { showToast } from '../base/toastState.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { WorkspaceHint } from '../chatInput/WorkspaceHint.js'
@@ -121,6 +126,68 @@ export const FileSessionDeleteButton = ({
         </Modal>
       ) : null}
     </>
+  )
+}
+
+/** 关联对话的重命名入口：与话题页会话列表一致，显示铅笔按钮 */
+export const FileSessionRenameButton = ({
+  session,
+  size = 'xs',
+  onRename,
+}: {
+  session: SessionSummary | undefined
+  size?: 'xs' | 'm' | 'xl'
+  onRename: () => void
+}) => {
+  const t = useTranslate()
+  if (!session) {
+    return null
+  }
+  return (
+    <IconButton
+      size={size}
+      icon={<IconEditOutline16 />}
+      tooltip={t('sessionItemMenuRenameOption')}
+      tooltipPlacement="bottom"
+      onClick={onRename}
+    />
+  )
+}
+
+/** 关联对话标题的内联重命名输入框：回车或失焦保存，Esc 取消 */
+export const SessionRenameInput = ({
+  session,
+  className,
+  onDone,
+}: {
+  session: SessionSummary
+  className: string
+  onDone: () => void
+}) => {
+  const t = useTranslate()
+  const displayTitle = session.title || t('untitledChat')
+  const finish = (title: string) => {
+    onDone()
+    const trimmed = title.trim()
+    if (trimmed && trimmed !== displayTitle) {
+      renameSession(session.id, trimmed)
+    }
+  }
+  return (
+    <input
+      className={className}
+      defaultValue={displayTitle}
+      autoFocus
+      onFocus={(event) => event.target.select()}
+      onBlur={(event) => finish(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          finish(event.currentTarget.value)
+        } else if (event.key === 'Escape') {
+          onDone()
+        }
+      }}
+    />
   )
 }
 

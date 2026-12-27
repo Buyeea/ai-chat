@@ -106,6 +106,22 @@
   }
 }
 
+.tabInput {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 132px;
+  max-width: 148px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-brand-primary);
+  border-radius: 15px;
+  background-color: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
 .tabsMore {
   display: flex;
   align-items: center;
@@ -363,6 +379,23 @@
   color: var(--dsw-alias-label-primary);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.drawerTitleInput {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 34px;
+  margin: 0 4px;
+  padding: 0 8px;
+  border: 1px solid var(--dsw-alias-brand-primary);
+  border-radius: 8px;
+  background-color: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
 }
 
 .switchButton {

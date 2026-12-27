@@ -7,6 +7,8 @@ import { IconChevronDownOutline14, IconLinkOutline16, IconPlusOutline16 } from '
 import {
   FileChatBody,
   FileSessionDeleteButton,
+  FileSessionRenameButton,
+  SessionRenameInput,
   useFileScopeLink,
   useFileSessionSelection,
 } from './FileChat.js'
@@ -23,6 +25,7 @@ export const FileSessionsPanel = () => {
   const current = linked.find((session) => session.id === selectedId)
   const tabsRef = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState(false)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
 
   // Tab 总宽度超出可用宽度时显示切换按钮
   useLayoutEffect(() => {
@@ -52,6 +55,9 @@ export const FileSessionsPanel = () => {
     <aside className={styles.panel}>
       <div className={styles.panelHeader}>
         <div className={styles.panelTitle}>{t('filesChatPanelTitle')}</div>
+        {current && renamingId !== current.id ? (
+          <FileSessionRenameButton session={current} onRename={() => setRenamingId(current.id)} />
+        ) : null}
         <FileSessionDeleteButton session={current} />
         <IconButton
           icon={<IconPlusOutline16 />}
@@ -64,6 +70,16 @@ export const FileSessionsPanel = () => {
         <div className={styles.tabsRow}>
           <div ref={tabsRef} className={styles.tabs} role="tablist">
             {linked.map((session) => {
+              if (session.id === renamingId) {
+                return (
+                  <SessionRenameInput
+                    key={session.id}
+                    session={session}
+                    className={styles.tabInput}
+                    onDone={() => setRenamingId(null)}
+                  />
+                )
+              }
               const active = session.id === selectedId
               const title = session.title || t('untitledChat')
               return (
