@@ -1,15 +1,15 @@
 declare const styles: {
   readonly "root": string;
-  readonly "button": string;
-  readonly "buttonActive": string;
+  readonly "bars": string;
+  readonly "barsHidden": string;
+  readonly "barHit": string;
+  readonly "bar": string;
+  readonly "barActive": string;
   readonly "panel": string;
-  readonly "header": string;
-  readonly "title": string;
-  readonly "close": string;
   readonly "list": string;
-  readonly "item": string;
-  readonly "itemActive": string;
-  readonly "index": string;
-  readonly "text": string;
+  readonly "row": string;
+  readonly "rowActive": string;
+  readonly "rowText": string;
+  readonly "tick": string;
 };
 export = styles;

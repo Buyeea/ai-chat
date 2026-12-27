@@ -1,17 +1,24 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type {
+  FocusEvent as ReactFocusEvent,
+  PointerEvent as ReactPointerEvent,
+  RefObject,
+} from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import type { MessageTocItem } from '../../services/chat/toc.js'
-import { IconCloseOutline16, IconTocOutline16 } from '../base/icons.js'
 import styles from './MessageToc.module.css'
 
 /** 判定当前项的滚动阈值：消息顶部进入距容器顶部该距离内即视为当前项 */
 const DESKTOP_ACTIVE_OFFSET = 96
 const MOBILE_ACTIVE_OFFSET = 32
+/** 收起状态下每个刻度占用的纵向高度，与展开清单行高一致以避免切换时跳动 */
+const BAR_STEP = 44
+const BAR_MAX_HEIGHT = 440
 
 /**
- * 浮动对话目录：右侧悬浮按钮展开用户提问清单，滚动时高亮当前提问，点击平滑定位并收起。
+ * 浮动对话目录：右侧纵向刻度对应每条用户提问，当前提问刻度高亮为蓝色长条；
+ * 鼠标移入（或键盘聚焦）时展开右侧提问清单，点击条目平滑定位。
  * 提问少于 2 条时不显示。
  */
 export const MessageToc = ({
@@ -28,12 +35,11 @@ export const MessageToc = ({
   onJump: (messageId: string) => void
 }) => {
   const t = useTranslate()
-  const panelId = useId()
   const [open, setOpen] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const pointerTypeRef = useRef<string>('mouse')
   const itemsRef = useRef(items)
   itemsRef.current = items
   const itemsSignature = items.map((item) => item.id).join('|')
@@ -73,9 +79,9 @@ export const MessageToc = ({
     setActiveId(current)
   }, [isMobile, scrollRef])
 
-  // 展开时监听滚动，节流计算当前提问并高亮。
+  // 始终监听滚动，节流计算当前提问并高亮对应刻度。
   useLayoutEffect(() => {
-    if (!open || !visible) {
+    if (!visible) {
       return
     }
     const scroll = scrollRef.current
@@ -100,9 +106,9 @@ export const MessageToc = ({
         cancelAnimationFrame(frame)
       }
     }
-  }, [open, visible, itemsSignature, updateActive, scrollRef])
+  }, [visible, itemsSignature, updateActive, scrollRef])
 
-  // 当前项变化时把目录项滚入清单可视区。
+  // 当前项变化时把清单条目滚入面板可视区。
   useLayoutEffect(() => {
     if (!open || activeId === null) {
       return
@@ -121,14 +127,14 @@ export const MessageToc = ({
     }
   }, [open, activeId])
 
-  // 点击目录外区域或按 Esc 关闭目录。
+  // 展开时点击目录外区域或按 Esc 关闭。
   useEffect(() => {
     if (!open) {
       return
     }
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null
-      if (target && (panelRef.current?.contains(target) || buttonRef.current?.contains(target))) {
+      if (target && rootRef.current?.contains(target)) {
         return
       }
       setOpen(false)
@@ -150,41 +156,53 @@ export const MessageToc = ({
     return null
   }
 
+  const handlePointerEnter = (event: ReactPointerEvent<HTMLDivElement>) => {
+    pointerTypeRef.current = event.pointerType
+    if (event.pointerType === 'mouse') {
+      setOpen(true)
+    }
+  }
+
+  const handlePointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse') {
+      setOpen(false)
+    }
+  }
+
+  const handleFocus = () => {
+    setOpen(true)
+  }
+
+  const handleBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setOpen(false)
+    }
+  }
+
+  const selectItem = (messageId: string) => {
+    onJump(messageId)
+    // 鼠标悬停时保持展开，触摸/键盘选择后收起。
+    if (pointerTypeRef.current !== 'mouse') {
+      setOpen(false)
+    }
+  }
+
   return (
-    <div className={styles.root}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={clsx(styles.button, open && styles.buttonActive)}
-        aria-label={t('messageTocTitle')}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        title={t('messageTocTitle')}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <IconTocOutline16 />
-      </button>
+    <div
+      ref={rootRef}
+      className={styles.root}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onPointerDown={(event) => {
+        pointerTypeRef.current = event.pointerType
+      }}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+    >
       {open ? (
-        <div
-          ref={panelRef}
-          id={panelId}
-          className={styles.panel}
-          role="navigation"
-          aria-label={t('messageTocTitle')}
-        >
-          <div className={styles.header}>
-            <span className={styles.title}>{t('messageTocTitle')}</span>
-            <button
-              type="button"
-              className={styles.close}
-              aria-label={t('close')}
-              onClick={() => setOpen(false)}
-            >
-              <IconCloseOutline16 />
-            </button>
-          </div>
+        <div className={styles.panel} role="navigation" aria-label={t('messageTocTitle')}>
           <div ref={listRef} className={styles.list}>
-            {items.map((item, index) => {
+            {items.map((item) => {
               const label = item.text || t('messageTocEmpty')
               const active = item.id === activeId
               return (
@@ -192,22 +210,42 @@ export const MessageToc = ({
                   key={item.id}
                   type="button"
                   data-toc-id={item.id}
-                  className={clsx(styles.item, active && styles.itemActive)}
+                  className={clsx(styles.row, active && styles.rowActive)}
                   aria-current={active ? 'true' : undefined}
                   title={label}
-                  onClick={() => {
-                    onJump(item.id)
-                    setOpen(false)
-                  }}
+                  onClick={() => selectItem(item.id)}
                 >
-                  <span className={styles.index}>{index + 1}</span>
-                  <span className={styles.text}>{label}</span>
+                  <span className={styles.rowText}>{label}</span>
+                  <span className={styles.tick}>
+                    <span className={clsx(styles.bar, active && styles.barActive)} />
+                  </span>
                 </button>
               )
             })}
           </div>
         </div>
       ) : null}
+      <div
+        className={clsx(styles.bars, open && styles.barsHidden)}
+        style={{ height: `${Math.min(items.length * BAR_STEP, BAR_MAX_HEIGHT)}px` }}
+      >
+        {items.map((item) => {
+          const label = item.text || t('messageTocEmpty')
+          const active = item.id === activeId
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={styles.barHit}
+              aria-label={label}
+              title={label}
+              onClick={() => setOpen(true)}
+            >
+              <span className={clsx(styles.bar, active && styles.barActive)} />
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

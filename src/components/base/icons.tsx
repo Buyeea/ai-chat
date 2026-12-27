@@ -282,18 +282,6 @@ export const IconMenuOutline20 = () => (
   </svg>
 )
 
-/** 对话目录：三条长度递减的横线 */
-export const IconTocOutline16 = () => (
-  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path
-      d="M2.5 4.25h11M2.5 8h9M2.5 11.75h7"
-      stroke="currentColor"
-      strokeWidth={1.4}
-      strokeLinecap="round"
-    />
-  </svg>
-)
-
 export const IconNewChatOutline20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
