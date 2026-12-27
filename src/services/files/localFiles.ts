@@ -1020,7 +1020,7 @@ export const listFileSubdirectories = async (path: string[]): Promise<string[]> 
 }
 
 /**
- * 解析会话关联位置对应的目录或文件句柄，供聊天时自动构建知识库。
+ * 解析会话关联位置对应的目录或文件句柄，供聊天时自动携带工作区或文件内容。
  * 当前存储位置与关联不一致、或未授权访问时返回 null。
  */
 export const resolveLinkedFileSource = async (

@@ -318,7 +318,7 @@ export const composeSystemPrompt = (systemPrompt: string, context?: string): str
  * 失败或没有回答的轮次不进上下文。续写时末尾再带上本轮 assistant。
  * `extensions` 为 false 时不插入 DeepSeek Chat Engine 的 latest_reminder 角色（其他服务商会拒绝）。
  * `inline` 里给出的图片按内联 base64 发送，其余附件仍用 file 引用。
- * `questionFiles` 为本轮额外附带的知识库文档/图片附件，只追加到当前提问，不写入历史消息。
+ * `questionFiles` 为本轮额外附带的关联工作区或文件附件，只追加到当前提问，不写入历史消息。
  */
 export const toRequestMessages = (
   history: Message[],

@@ -210,8 +210,8 @@
   user-select: none;
 }
 
-/* 输入框上方的知识库来源与状态提示 */
-.kbHint {
+/* 输入框上方的工作区/文件来源与状态提示 */
+.workspaceHint {
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -229,14 +229,14 @@
   white-space: nowrap;
 }
 
-.kbHintLabel {
+.workspaceHintLabel {
   flex-shrink: 0;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.kbHintDetail {
+.workspaceHintDetail {
   min-width: 0;
   overflow: hidden;
   color: var(--dsw-alias-label-tertiary);

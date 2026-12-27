@@ -17,21 +17,21 @@ import { resolveLinkedFileSource } from './localFiles.js'
 import { getPreviewKind } from './preview.js'
 import type { DirectoryHandle, EntryHandle } from './types.js'
 
-/** 知识库最多纳入的文件数；超出后停止读取并标记截断 */
-const MAX_KB_FILES = 40
+/** 工作区最多纳入的文件数；超出后停止读取并标记截断 */
+const MAX_WORKSPACE_FILES = 40
 /** 目录递归最大深度，避免异常深的目录拖慢发送 */
-const MAX_KB_DEPTH = 8
+const MAX_WORKSPACE_DEPTH = 8
 /** 单个文本文件最多读取的字节数与字符数 */
-const MAX_KB_TEXT_FILE_BYTES = 128 * 1024
-const MAX_KB_TEXT_FILE_CHARS = 8000
-/** 注入 system 的文本类知识库总字符上限 */
-const MAX_KB_TEXT_TOTAL_CHARS = 24000
+const MAX_WORKSPACE_TEXT_FILE_BYTES = 128 * 1024
+const MAX_WORKSPACE_TEXT_FILE_CHARS = 8000
+/** 注入 system 的文本类工作区内容总字符上限 */
+const MAX_WORKSPACE_TEXT_TOTAL_CHARS = 24000
 /** 自动上传的文档/图片数量与总大小上限 */
-const MAX_KB_UPLOAD_FILES = 20
-const MAX_KB_UPLOAD_BYTES = 64 * 1024 * 1024
-const KB_UPLOAD_CONCURRENCY = 3
+const MAX_WORKSPACE_UPLOAD_FILES = 20
+const MAX_WORKSPACE_UPLOAD_BYTES = 64 * 1024 * 1024
+const WORKSPACE_UPLOAD_CONCURRENCY = 3
 
-export type KnowledgeBaseStatus = {
+export type WorkspaceStatus = {
   state: 'ready' | 'partial' | 'empty' | 'unavailable'
   included: number
   skipped: number
@@ -39,15 +39,15 @@ export type KnowledgeBaseStatus = {
   updatedAt: number
 }
 
-/** 最近一次构建知识库的结果，按关联目标记录，供文件页显示可用状态 */
-export const useKnowledgeBaseStatus = create<{
-  status: Record<string, KnowledgeBaseStatus>
+/** 最近一次构建工作区/文件内容的结果，按关联目标记录，供文件页显示可用状态 */
+export const useWorkspaceStatus = create<{
+  status: Record<string, WorkspaceStatus>
 }>(() => ({ status: {} }))
 
-export type PreparedKnowledgeBase = {
+export type PreparedWorkspace = {
   /** 关联位置当前是否可读取 */
   available: boolean
-  /** 注入 system 的知识库内容文本 */
+  /** 注入 system 的工作区/文件内容文本 */
   text: string
   /** 上传成功、按顺序作为文档/图片块发送的附件 */
   files: FileAttachment[]
@@ -87,15 +87,15 @@ type CollectBudget = {
   truncated: boolean
 }
 
-/** 二进制知识库文件的服务端 id 缓存，键包含文件大小与修改时间 */
+/** 已上传工作区/文件附件的服务端 id 缓存，键包含文件大小与修改时间 */
 const uploadedCache = new Map<string, string>()
 
-export const clearKnowledgeBaseUploads = () => {
+export const clearWorkspaceUploads = () => {
   uploadedCache.clear()
 }
 
-const setKnowledgeStatus = (key: string, status: KnowledgeBaseStatus) => {
-  useKnowledgeBaseStatus.setState((state) => ({
+const setWorkspaceStatus = (key: string, status: WorkspaceStatus) => {
+  useWorkspaceStatus.setState((state) => ({
     status: { ...state.status, [key]: status },
   }))
 }
@@ -110,15 +110,15 @@ const compareEntries = (a: EntryHandle, b: EntryHandle) => {
 }
 
 /** 按文件类型决定纳入方式：文本直接读取、受支持的文档/图片上传、其余跳过 */
-const addKnowledgeFile = async (budget: CollectBudget, path: string, name: string, file: File) => {
-  if (budget.scanned >= MAX_KB_FILES) {
+const addWorkspaceFile = async (budget: CollectBudget, path: string, name: string, file: File) => {
+  if (budget.scanned >= MAX_WORKSPACE_FILES) {
     budget.truncated = true
     return
   }
   budget.scanned += 1
   const previewKind = getPreviewKind(name)
   if (previewKind === 'text' || previewKind === 'markdown') {
-    const remaining = MAX_KB_TEXT_TOTAL_CHARS - budget.textChars
+    const remaining = MAX_WORKSPACE_TEXT_TOTAL_CHARS - budget.textChars
     if (remaining <= 0) {
       budget.skipped += 1
       budget.truncated = true
@@ -126,10 +126,12 @@ const addKnowledgeFile = async (budget: CollectBudget, path: string, name: strin
     }
     try {
       const source =
-        file.size > MAX_KB_TEXT_FILE_BYTES ? file.slice(0, MAX_KB_TEXT_FILE_BYTES) : file
+        file.size > MAX_WORKSPACE_TEXT_FILE_BYTES
+          ? file.slice(0, MAX_WORKSPACE_TEXT_FILE_BYTES)
+          : file
       let content = stripBom(await source.text())
-      let truncated = file.size > MAX_KB_TEXT_FILE_BYTES
-      const limit = Math.min(MAX_KB_TEXT_FILE_CHARS, remaining)
+      let truncated = file.size > MAX_WORKSPACE_TEXT_FILE_BYTES
+      const limit = Math.min(MAX_WORKSPACE_TEXT_FILE_CHARS, remaining)
       if (content.length > limit) {
         content = content.slice(0, limit)
         truncated = true
@@ -166,8 +168,8 @@ const addKnowledgeFile = async (budget: CollectBudget, path: string, name: strin
     return
   }
   if (
-    budget.uploadCount >= MAX_KB_UPLOAD_FILES ||
-    budget.uploadBytes + file.size > MAX_KB_UPLOAD_BYTES
+    budget.uploadCount >= MAX_WORKSPACE_UPLOAD_FILES ||
+    budget.uploadBytes + file.size > MAX_WORKSPACE_UPLOAD_BYTES
   ) {
     budget.skipped += 1
     budget.truncated = true
@@ -178,14 +180,14 @@ const addKnowledgeFile = async (budget: CollectBudget, path: string, name: strin
   budget.items.push({ kind: 'binary', path, name, size: file.size, file, isImage: image })
 }
 
-const walkKnowledgeDirectory = async (
+const walkWorkspaceDirectory = async (
   directory: DirectoryHandle,
   basePath: string,
   depth: number,
   budget: CollectBudget,
   signal: AbortSignal
 ) => {
-  if (depth > MAX_KB_DEPTH) {
+  if (depth > MAX_WORKSPACE_DEPTH) {
     budget.truncated = true
     return
   }
@@ -196,25 +198,25 @@ const walkKnowledgeDirectory = async (
   entries.sort(compareEntries)
   for (const entry of entries) {
     throwIfAborted(signal)
-    if (budget.scanned >= MAX_KB_FILES) {
+    if (budget.scanned >= MAX_WORKSPACE_FILES) {
       budget.truncated = true
       break
     }
     const relative = basePath ? `${basePath}/${entry.name}` : entry.name
     if (entry.kind === 'directory') {
-      await walkKnowledgeDirectory(entry, relative, depth + 1, budget, signal)
+      await walkWorkspaceDirectory(entry, relative, depth + 1, budget, signal)
       continue
     }
     try {
       const file = await entry.getFile()
-      await addKnowledgeFile(budget, relative, entry.name, file)
+      await addWorkspaceFile(budget, relative, entry.name, file)
     } catch {
       budget.skipped += 1
     }
   }
 }
 
-const uploadKnowledgeFile = async (
+const uploadWorkspaceFile = async (
   link: SessionFileLink,
   item: BinaryItem,
   backend: ModelBackend,
@@ -244,25 +246,25 @@ const uploadKnowledgeFile = async (
   }
 }
 
-const buildKnowledgeContext = (
+const buildWorkspaceText = (
   sourceKind: 'folder' | 'file',
   sourceName: string,
   texts: TextItem[],
   attachments: FileAttachment[]
 ): string => {
   const sections = [
-    translate(sourceKind === 'folder' ? 'knowledgeBaseIntroFolder' : 'knowledgeBaseIntroFile', {
+    translate(sourceKind === 'folder' ? 'workspaceIntroFolder' : 'workspaceIntroFile', {
       name: sourceName,
     }),
   ]
   for (const item of texts) {
-    const header = translate('knowledgeBaseFileHeader', { path: item.path })
-    const suffix = item.truncated ? `\n${translate('knowledgeBaseFileTruncated')}` : ''
+    const header = translate('workspaceFileHeader', { path: item.path })
+    const suffix = item.truncated ? `\n${translate('workspaceFileTruncated')}` : ''
     sections.push(`${header}\n${item.content}${suffix}`)
   }
   if (attachments.length > 0) {
     sections.push(
-      translate('knowledgeBaseAttachmentsNote', {
+      translate('workspaceAttachmentsNote', {
         names: attachments.map((file) => file.name).join(', '),
       })
     )
@@ -271,19 +273,19 @@ const buildKnowledgeContext = (
 }
 
 /**
- * 按会话关联位置构建本轮知识库：文本类文件内容拼入 system 上下文，
+ * 按会话关联位置准备本轮要携带的工作区或文件内容：文本类文件内容拼入 system 上下文，
  * 受支持的 PDF/Word/PPT/图片等自动上传后作为文档/图片附件随本轮提问发送。
  * 读取或上传失败只跳过对应文件并记录状态，不打断对话；用户停止时抛出中止错误。
  */
-export const prepareKnowledgeBase = async (
+export const prepareWorkspace = async (
   link: SessionFileLink,
   backend: ModelBackend,
   signal: AbortSignal
-): Promise<PreparedKnowledgeBase> => {
+): Promise<PreparedWorkspace> => {
   const key = fileLinkKey(link)
   const source = await resolveLinkedFileSource(link)
   if (!source) {
-    setKnowledgeStatus(key, {
+    setWorkspaceStatus(key, {
       state: 'unavailable',
       included: 0,
       skipped: 0,
@@ -314,12 +316,12 @@ export const prepareKnowledgeBase = async (
   if (source.kind === 'file') {
     try {
       const file = await source.handle.getFile()
-      await addKnowledgeFile(budget, sourceName, sourceName, file)
+      await addWorkspaceFile(budget, sourceName, sourceName, file)
     } catch {
       budget.skipped += 1
     }
   } else {
-    await walkKnowledgeDirectory(source.handle, '', 0, budget, signal)
+    await walkWorkspaceDirectory(source.handle, '', 0, budget, signal)
   }
   const texts = budget.items.filter((item): item is TextItem => item.kind === 'text')
   const binaries = budget.items.filter((item): item is BinaryItem => item.kind === 'binary')
@@ -328,7 +330,7 @@ export const prepareKnowledgeBase = async (
   const files: FileAttachment[] = []
   if (binaries.length > 0) {
     if (backend.model.protocol === 'openai') {
-      // OpenAI 兼容协议没有可引用的文档块，文档与图片知识库文件本轮跳过
+      // OpenAI 兼容协议没有可引用的文档块，文档与图片本轮跳过
       skipped += binaries.length
     } else {
       const results = new Array<string | null>(binaries.length).fill(null)
@@ -338,11 +340,13 @@ export const prepareKnowledgeBase = async (
           const index = next
           next += 1
           const item = binaries[index]
-          results[index] = await uploadKnowledgeFile(link, item, backend, signal)
+          results[index] = await uploadWorkspaceFile(link, item, backend, signal)
         }
       }
       await Promise.all(
-        Array.from({ length: Math.min(KB_UPLOAD_CONCURRENCY, binaries.length) }, () => worker())
+        Array.from({ length: Math.min(WORKSPACE_UPLOAD_CONCURRENCY, binaries.length) }, () =>
+          worker()
+        )
       )
       binaries.forEach((item, index) => {
         const serverId = results[index]
@@ -351,7 +355,7 @@ export const prepareKnowledgeBase = async (
           return
         }
         files.push({
-          id: `kb:${key}:${item.path}`,
+          id: `workspace:${key}:${item.path}`,
           serverId,
           name: item.name,
           size: item.size,
@@ -363,13 +367,13 @@ export const prepareKnowledgeBase = async (
   }
   const includedCount = texts.length + files.length
   const totalSkipped = skipped + uploadFailures
-  const state: KnowledgeBaseStatus['state'] =
+  const state: WorkspaceStatus['state'] =
     includedCount === 0 && totalSkipped === 0 && !budget.truncated
       ? 'empty'
       : totalSkipped > 0 || budget.truncated
         ? 'partial'
         : 'ready'
-  setKnowledgeStatus(key, {
+  setWorkspaceStatus(key, {
     state,
     included: includedCount,
     skipped: totalSkipped,
@@ -378,7 +382,7 @@ export const prepareKnowledgeBase = async (
   })
   return {
     available: true,
-    text: buildKnowledgeContext(sourceKind, sourceName, texts, files),
+    text: buildWorkspaceText(sourceKind, sourceName, texts, files),
     files,
     includedCount,
     skipped: totalSkipped,

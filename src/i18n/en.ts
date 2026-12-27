@@ -121,25 +121,24 @@ export const en = {
     'No chats linked to this folder yet. New messages are linked here automatically.',
   filesChatEmptyFile:
     'No chats linked to this file yet. New messages are linked to this file automatically.',
-  filesKnowledgeBaseFile: 'Knowledge base: {name}',
-  filesKnowledgeBaseFolder: 'Knowledge base: {name} (with subfolders)',
-  filesKnowledgeBaseReady: '{count} files',
-  filesKnowledgeBasePartial: '{count} used, {skipped} skipped',
-  filesKnowledgeBaseTruncated: '{count} used, truncated due to size',
-  filesKnowledgeBaseEmpty: 'No usable content',
-  filesKnowledgeBaseUnavailable: 'Location not authorized or changed, unavailable',
-  knowledgeBaseUnavailable:
-    'The linked knowledge base location is unavailable (not authorized or the storage location changed). This turn was sent without it.',
-  knowledgeBaseUploadFailed:
-    '{count} knowledge base files failed to upload and were not included in this turn.',
-  knowledgeBaseIntroFolder:
-    'The following is the knowledge base automatically linked to this chat: file contents under "{name}" and its subfolders. Prefer using this content when answering; if it is insufficient, say so clearly.',
-  knowledgeBaseIntroFile:
-    'The following is the knowledge base automatically linked to this chat: the currently opened file "{name}". Prefer using this file content when answering; if it is insufficient, say so clearly.',
-  knowledgeBaseFileHeader: '--- File: {path} ---',
-  knowledgeBaseFileTruncated: '(truncated: only the beginning is kept)',
-  knowledgeBaseAttachmentsNote:
-    'The following knowledge base files are provided in order as document or image attachments: {names}',
+  filesWorkspaceFile: 'File: {name}',
+  filesWorkspaceFolder: 'Workspace: {name} (with subfolders)',
+  filesWorkspaceReady: '{count} files',
+  filesWorkspacePartial: '{count} used, {skipped} skipped',
+  filesWorkspaceTruncated: '{count} used, truncated due to size',
+  filesWorkspaceEmpty: 'No usable content',
+  filesWorkspaceUnavailable: 'Location not authorized or changed, unavailable',
+  workspaceUnavailable:
+    'The linked workspace or file is currently unavailable (not authorized or the storage location changed). This turn was sent without its content.',
+  workspaceUploadFailed: '{count} files failed to upload and were not included in this turn.',
+  workspaceIntroFolder:
+    'The following is the workspace automatically linked to this chat: file contents in folder "{name}" and its subfolders. Prefer using this content when answering; if it is insufficient, say so clearly.',
+  workspaceIntroFile:
+    'The following is the file automatically linked to this chat: the currently opened file "{name}". Prefer using this file content when answering; if it is insufficient, say so clearly.',
+  workspaceFileHeader: '--- File: {path} ---',
+  workspaceFileTruncated: '(truncated: only the beginning is kept)',
+  workspaceAttachmentsNote:
+    'The following files are provided in order as document or image attachments: {names}',
   discoverPlaceholder: 'Discover is coming soon',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:

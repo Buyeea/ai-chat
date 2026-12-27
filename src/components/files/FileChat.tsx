@@ -3,7 +3,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { prefetchSession, removeSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionFileLink, SessionSummary } from '../../services/chat/types.js'
 import { createFileLink, fileLinkKey, matchesFileLink } from '../../services/files/fileLink.js'
-import { useKnowledgeBaseStatus } from '../../services/files/knowledgeBase.js'
+import { useWorkspaceStatus } from '../../services/files/workspace.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -124,39 +124,39 @@ export const FileSessionDeleteButton = ({
   )
 }
 
-/** 输入框上方提示当前对话自动使用的知识库来源与最近一次构建结果 */
-const KnowledgeBaseHint = ({ scope }: { scope: SessionFileLink | null }) => {
+/** 输入框上方提示当前对话关联的工作区或文件及其最近一次构建结果 */
+const WorkspaceHint = ({ scope }: { scope: SessionFileLink | null }) => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
-  const status = useKnowledgeBaseStatus((state) =>
+  const status = useWorkspaceStatus((state) =>
     scope ? state.status[fileLinkKey(scope)] : undefined
   )
   if (!scope) {
     return null
   }
   const name = scope.file ?? scope.path.at(-1) ?? rootName
-  const label = t(scope.file ? 'filesKnowledgeBaseFile' : 'filesKnowledgeBaseFolder', {
+  const label = t(scope.file ? 'filesWorkspaceFile' : 'filesWorkspaceFolder', {
     name: name || t('filesNoLocation'),
   })
   let detail = ''
   if (status) {
     if (status.state === 'unavailable') {
-      detail = t('filesKnowledgeBaseUnavailable')
+      detail = t('filesWorkspaceUnavailable')
     } else if (status.state === 'empty') {
-      detail = t('filesKnowledgeBaseEmpty')
+      detail = t('filesWorkspaceEmpty')
     } else if (status.state === 'partial') {
       detail =
         status.skipped > 0
-          ? t('filesKnowledgeBasePartial', { count: status.included, skipped: status.skipped })
-          : t('filesKnowledgeBaseTruncated', { count: status.included })
+          ? t('filesWorkspacePartial', { count: status.included, skipped: status.skipped })
+          : t('filesWorkspaceTruncated', { count: status.included })
     } else {
-      detail = t('filesKnowledgeBaseReady', { count: status.included })
+      detail = t('filesWorkspaceReady', { count: status.included })
     }
   }
   return (
-    <div className={styles.kbHint} title={detail ? `${label} · ${detail}` : label}>
-      <span className={styles.kbHintLabel}>{label}</span>
-      {detail ? <span className={styles.kbHintDetail}>{detail}</span> : null}
+    <div className={styles.workspaceHint} title={detail ? `${label} · ${detail}` : label}>
+      <span className={styles.workspaceHintLabel}>{label}</span>
+      {detail ? <span className={styles.workspaceHintDetail}>{detail}</span> : null}
     </div>
   )
 }
@@ -212,7 +212,7 @@ export const FileChatBody = ({
           streaming={streaming}
           footer={
             <div className={styles.inputArea}>
-              <KnowledgeBaseHint scope={scope} />
+              <WorkspaceHint scope={scope} />
               <ChatInput sessionId={session.id} autoFocus={false} />
               <div className={styles.caveat}>{t('contentCaveat')}</div>
             </div>
@@ -232,7 +232,7 @@ export const FileChatBody = ({
         ) : null}
       </div>
       <div className={styles.inputArea}>
-        <KnowledgeBaseHint scope={scope} />
+        <WorkspaceHint scope={scope} />
         <ChatInput sessionId={null} fileLink={scope} onCreated={onCreated} autoFocus={false} />
         <div className={styles.caveat}>{t('contentCaveat')}</div>
       </div>
