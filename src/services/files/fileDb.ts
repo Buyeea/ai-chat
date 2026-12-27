@@ -3,17 +3,26 @@ import type { DirectoryHandle } from './types.js'
 
 /** 文件页的本地配置单独存库，避免与对话数据的事务和版本升级耦合 */
 const DB_NAME = 'chat-demo-files'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const ROOT_KEY = 'root'
 
 /** locations 表只记录用户授权的根目录句柄；id 固定为 root，后续扩展位置时可追加记录 */
 type StoredLocation = {
   id: string
   handle: DirectoryHandle
+  /** 位置唯一标识，用于关联目录元信息；旧记录在读取时补齐 */
+  locationId: string
+}
+
+/** dirMeta 表记录每个文件夹的最近修改时间（本产品维护，文件系统 API 不提供） */
+type StoredDirMeta = {
+  key: string
+  modifiedAt: number
 }
 
 interface FilesDB extends DBSchema {
   locations: { key: string; value: StoredLocation }
+  dirMeta: { key: string; value: StoredDirMeta }
 }
 
 let dbPromise: Promise<IDBPDatabase<FilesDB>> | null = null
@@ -24,6 +33,9 @@ const getDB = () =>
       if (!db.objectStoreNames.contains('locations')) {
         db.createObjectStore('locations', { keyPath: 'id' })
       }
+      if (!db.objectStoreNames.contains('dirMeta')) {
+        db.createObjectStore('dirMeta', { keyPath: 'key' })
+      }
     },
   }).catch((error: unknown) => {
     // 打开失败时允许后续重试，避免一直复用已拒绝的 Promise。
@@ -31,18 +43,94 @@ const getDB = () =>
     throw error
   }))
 
-/** 读取上次保存的根目录句柄；读取失败或没有记录时返回 null */
-export const loadRootDirectory = async (): Promise<DirectoryHandle | null> => {
+export const createLocationId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
+/** 目录元信息主键：位置 ID + 相对根目录的路径（文件名不含 /，可直接拼接） */
+export const dirMetaKey = (locationId: string, path: string[]) => `${locationId}|${path.join('/')}`
+
+/** 读取上次保存的根目录及其位置 ID；旧记录缺少位置 ID 时补齐并保存 */
+export const loadRootLocation = async (): Promise<{
+  handle: DirectoryHandle
+  locationId: string
+} | null> => {
   try {
-    const record = await (await getDB()).get('locations', ROOT_KEY)
-    return record?.handle ?? null
+    const db = await getDB()
+    const record = await db.get('locations', ROOT_KEY)
+    if (!record) {
+      return null
+    }
+    if (record.locationId) {
+      return { handle: record.handle, locationId: record.locationId }
+    }
+    const locationId = createLocationId()
+    await db.put('locations', { ...record, locationId })
+    return { handle: record.handle, locationId }
   } catch {
     return null
   }
 }
 
-/** 保存用户选择的根目录句柄，下次打开时据此恢复存储位置 */
-export const saveRootDirectory = async (handle: DirectoryHandle): Promise<void> => {
+/** 保存用户选择的根目录句柄与位置 ID，下次打开时据此恢复存储位置 */
+export const saveRootLocation = async (
+  handle: DirectoryHandle,
+  locationId: string
+): Promise<void> => {
   const db = await getDB()
-  await db.put('locations', { id: ROOT_KEY, handle })
+  await db.put('locations', { id: ROOT_KEY, handle, locationId })
+}
+
+/** 读取某个存储位置的全部目录元信息，返回 dirMetaKey → modifiedAt */
+export const loadDirMeta = async (locationId: string): Promise<Map<string, number>> => {
+  const map = new Map<string, number>()
+  try {
+    const records = await (await getDB()).getAll('dirMeta')
+    const prefix = `${locationId}|`
+    for (const record of records) {
+      if (record.key.startsWith(prefix)) {
+        map.set(record.key, record.modifiedAt)
+      }
+    }
+  } catch {
+    // 读取失败时按无记录处理，不阻塞目录浏览
+  }
+  return map
+}
+
+/** 批量保存目录元信息 */
+export const saveDirMeta = async (
+  records: { key: string; modifiedAt: number }[]
+): Promise<void> => {
+  if (records.length === 0) {
+    return
+  }
+  try {
+    const db = await getDB()
+    const tx = db.transaction('dirMeta', 'readwrite')
+    for (const record of records) {
+      void tx.store.put(record)
+    }
+    await tx.done
+  } catch {
+    // 元信息写入失败只影响下次展示，不影响文件操作本身
+  }
+}
+
+/** 批量删除目录元信息（移动、删除或重命名目录后清理旧路径记录） */
+export const deleteDirMeta = async (keys: string[]): Promise<void> => {
+  if (keys.length === 0) {
+    return
+  }
+  try {
+    const db = await getDB()
+    const tx = db.transaction('dirMeta', 'readwrite')
+    for (const key of keys) {
+      void tx.store.delete(key)
+    }
+    await tx.done
+  } catch {
+    // 清理失败不影响当前操作
+  }
 }

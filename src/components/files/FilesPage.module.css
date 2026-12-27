@@ -208,15 +208,23 @@
   scrollbar-color: var(--scroll-color) transparent;
 }
 
-.entry {
+.entryRow {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  flex: 1;
   gap: 8px;
   box-sizing: border-box;
-  width: 100%;
-  height: 40px;
-  padding: 0 8px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 4px 8px;
   border: none;
   border-radius: 12px;
   background-color: transparent;
@@ -275,12 +283,60 @@
   }
 }
 
-.entryName {
+.entryText {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
+}
+
+.entryName {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.entryMeta {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entryActive .entryMeta {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.entryCheck {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  color: #fff;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.entryCheckActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-brand-primary);
+}
+
+.entryMenu {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .entryArrow {
@@ -531,7 +587,7 @@
 }
 
 .mobileListPage {
-  padding: 0 16px;
+  padding: 0;
 }
 
 .mobileHeader {
@@ -541,7 +597,14 @@
   gap: 8px;
   box-sizing: border-box;
   height: 60px;
-  padding: 12px 0 4px;
+  padding: 12px 16px 4px;
+}
+
+.mobileHeader .pageTitle {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
 }
 
 @media not all and (min-width: 768px) {
@@ -613,4 +676,607 @@
   .codeArea {
     padding: 12px;
   }
+}
+
+/* 移动端文件页：标题右侧存储位置、目录标签、排序栏、白底清单与底部操作栏 */
+.mobileLocation {
+  display: flex;
+  align-items: center;
+  flex-shrink: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mobileLocationName {
+  max-width: 120px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mobileLocationNameEmpty {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.mobileLocationButton {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &:active {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.mobileLocationButtonPrimary {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-brand-primary);
+  color: #fff;
+}
+
+.mobileBrowser {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mobileCapsules {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 6px 16px 10px;
+  overflow-x: auto;
+  background-color: var(--dsw-alias-bg-base);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.mobileCapsule {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-width: 68vw;
+  height: 36px;
+  padding: 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 18px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 34px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.mobileCapsuleActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-brand-primary);
+  color: #fff;
+}
+
+.mobileSortBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 4px 16px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.mobileSortItem {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.mobileSortItemActive {
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 500;
+}
+
+.mobileBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  background-color: var(--dsw-static-neutral-bluish-60);
+  scrollbar-color: var(--scroll-color) transparent;
+
+  [data-ds-dark-theme] & {
+    background-color: var(--dsw-static-neutral-bluish-900);
+  }
+}
+
+.mobileBodyHint {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.mobileListSection {
+  flex-shrink: 0;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.mobileCount {
+  padding: 10px 16px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+.mobileRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.mobileRowSelected {
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+}
+
+.mobileRowMain {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 8px 12px 16px;
+  border: none;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.mobileRowIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: var(--dsw-static-blue-50);
+  color: var(--dsw-alias-brand-primary);
+
+  svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+
+  [data-ds-dark-theme] & {
+    background-color: var(--dsw-static-blue-900);
+    color: var(--dsw-static-blue-400);
+  }
+}
+
+.mobileRowIconFolder {
+  color: var(--dsw-alias-brand-primary);
+}
+
+.mobileRowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mobileRowName {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mobileRowMeta {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mobileRowMenu {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.mobileCheck {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-right: 16px;
+  padding: 0;
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background-color: transparent;
+  color: #fff;
+  cursor: pointer;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.mobileCheckActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-brand-primary);
+}
+
+.mobileHint {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 24px 96px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.mobileHintActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* 文件操作栏：移动端在主导航上方占一行，桌面端在侧边栏底部 */
+.actionBar {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 6px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.actionBarMobile {
+  padding: 6px 4px;
+}
+
+.actionItem {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+
+  @media (hover: hover) {
+    &:not(:disabled):hover .actionIcon {
+      background-color: var(--dsw-static-blue-100);
+    }
+  }
+}
+
+.actionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--dsw-static-blue-50);
+  color: var(--dsw-alias-brand-primary);
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  [data-ds-dark-theme] & {
+    background-color: var(--dsw-static-blue-900);
+    color: var(--dsw-static-blue-400);
+  }
+}
+
+.actionLabel {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actionItemDanger .actionIcon {
+  background-color: rgba(236, 19, 19, 0.08);
+  color: var(--dsw-alias-state-error-primary);
+
+  [data-ds-dark-theme] & {
+    background-color: rgba(242, 90, 90, 0.15);
+  }
+}
+
+@media (min-width: 768px) {
+  .actionBar {
+    gap: 0;
+    padding: 6px 0 12px;
+    border-top: none;
+  }
+
+  .actionIcon {
+    width: 34px;
+    height: 34px;
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .actionLabel {
+    font-size: 11px;
+    line-height: 15px;
+  }
+}
+
+/* 文件操作弹窗：名称输入、删除确认、移动/复制目录选择与详情 */
+.dialogInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.dialogError {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.dialogText {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dialogPath {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin: 0 -4px 4px;
+  padding: 0 4px;
+}
+
+.dialogPathText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dialogFolderList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 72px;
+  max-height: 260px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow-y: auto;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.dialogHint {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.dialogFolder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 10px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.dialogFolderIcon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-brand-primary);
+}
+
+.dialogFolderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dialogFolderArrow {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-caption);
+}
+
+.detailsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detailsRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.detailsLabel {
+  flex-shrink: 0;
+  width: 64px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.detailsValue {
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

@@ -660,3 +660,109 @@ export const IconToastError16 = () => (
     />
   </svg>
 )
+
+/** 文件列表：实心文件夹 */
+export const IconFolderFill20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M2.8 5.8c0-.8.65-1.45 1.45-1.45h3.2l1.75 2h6.35c.8 0 1.45.65 1.45 1.45v6.25c0 .8-.65 1.45-1.45 1.45H4.25c-.8 0-1.45-.65-1.45-1.45V5.8Z"
+      fill="currentColor"
+    />
+  </svg>
+)
+
+/** 文件操作：上传（云朵 + 向上箭头） */
+export const IconUploadCloudOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M6.2 15.5h7.6a3.2 3.2 0 0 0 .55-6.35 4.6 4.6 0 0 0-8.8-1.25A3.85 3.85 0 0 0 6.2 15.5Z"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10 13V8.2M7.9 10.1 10 8l2.1 2.1"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 文件操作：新建文件（文档 + 加号） */
+export const IconFilePlusOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M5.4 2.7h5.2l3.9 3.9v8.7c0 .83-.67 1.5-1.5 1.5H5.4c-.83 0-1.5-.67-1.5-1.5V4.2c0-.83.67-1.5 1.5-1.5Z"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10.5 2.9v4h4"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10 9.4v4.4M7.8 11.6h4.4"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 文件操作：新建文件夹（文件夹 + 加号） */
+export const IconFolderPlusOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M2.9 6.3c0-.8.65-1.45 1.45-1.45h3.05l1.75 2h6.5c.8 0 1.45.65 1.45 1.45v6.05c0 .8-.65 1.45-1.45 1.45H4.35c-.8 0-1.45-.65-1.45-1.45V6.3Z"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10 8.6v4.2M7.9 10.7h4.2"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 文件操作：多选（双勾） */
+export const IconMultiSelectOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M2.8 10.4 6 13.5l5.3-6"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="m9.7 12.6 1.2 1.2 5-5.6"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 文件操作：移动（双向对角箭头） */
+export const IconMoveOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M9.8 3.2h3v3M12.8 3.2 8.2 7.8M6.2 12.8h-3v-3M3.2 12.8l4.6-4.6"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)

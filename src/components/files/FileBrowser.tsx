@@ -3,27 +3,47 @@ import type { ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { getExtension } from '../../services/attachments.js'
 import {
+  entryKey,
   goUpFileDirectory,
   openFileDirectory,
   refreshFileDirectory,
   selectLocalFile,
+  toggleFileSelection,
   useLocalFiles,
 } from '../../services/files/localFiles.js'
 import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import {
+  IconCheckOutline16,
   IconChevronLeftOutline20,
   IconChevronRightOutline14,
   IconFolderOutline20,
   IconRefreshOutline16,
 } from '../base/icons.js'
+import { FileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
+import { getEntryMetaText } from './entryMetaText.js'
 import styles from './FilesPage.module.css'
 
-/** 侧边栏 / 移动端清单里的目录项：文件夹点击进入，文件点击在右侧或预览页打开 */
-const EntryRow = ({ entry, active }: { entry: FileEntry; active: boolean }) => {
+/** 桌面侧边栏里的目录项：文件夹点击进入，文件点击在右侧预览；多选模式下点击切换选中 */
+const EntryRow = ({
+  entry,
+  active,
+  selected,
+  selectionMode,
+}: {
+  entry: FileEntry
+  active: boolean
+  selected: boolean
+  selectionMode: boolean
+}) => {
+  const t = useTranslate()
   const open = () => {
+    if (selectionMode) {
+      toggleFileSelection(entry)
+      return
+    }
     if (entry.kind === 'directory') {
       openFileDirectory(entry)
     } else {
@@ -31,31 +51,47 @@ const EntryRow = ({ entry, active }: { entry: FileEntry; active: boolean }) => {
     }
   }
   return (
-    <button
-      type="button"
-      className={clsx(styles.entry, active && styles.entryActive)}
-      title={entry.name}
-      aria-current={active ? 'true' : undefined}
-      onClick={open}
-    >
-      <span className={clsx(styles.entryIcon, entry.kind === 'directory' && styles.folderIcon)}>
-        {entry.kind === 'directory' ? (
-          <IconFolderOutline20 />
+    <div className={styles.entryRow}>
+      <button
+        type="button"
+        className={clsx(styles.entry, active && styles.entryActive)}
+        title={entry.name}
+        aria-current={active ? 'true' : undefined}
+        onClick={open}
+      >
+        {selectionMode ? (
+          <span className={clsx(styles.entryCheck, selected && styles.entryCheckActive)}>
+            {selected ? <IconCheckOutline16 /> : null}
+          </span>
         ) : (
-          <FileIcon ext={getExtension(entry.name)} />
+          <span className={clsx(styles.entryIcon, entry.kind === 'directory' && styles.folderIcon)}>
+            {entry.kind === 'directory' ? (
+              <IconFolderOutline20 />
+            ) : (
+              <FileIcon ext={getExtension(entry.name)} />
+            )}
+          </span>
         )}
-      </span>
-      <span className={styles.entryName}>{entry.name}</span>
-      {entry.kind === 'directory' ? (
-        <span className={styles.entryArrow}>
-          <IconChevronRightOutline14 />
+        <span className={styles.entryText}>
+          <span className={styles.entryName}>{entry.name}</span>
+          <span className={styles.entryMeta}>{getEntryMetaText(entry, t)}</span>
         </span>
-      ) : null}
-    </button>
+        {!selectionMode && entry.kind === 'directory' ? (
+          <span className={styles.entryArrow}>
+            <IconChevronRightOutline14 />
+          </span>
+        ) : null}
+      </button>
+      {selectionMode ? null : (
+        <span className={styles.entryMenu}>
+          <FileEntryMenu entry={entry} />
+        </span>
+      )}
+    </div>
   )
 }
 
-/** 文件浏览器：当前目录路径、返回上一级与文件列表，桌面侧边栏与移动端清单共用 */
+/** 文件浏览器：当前目录路径、返回上一级与文件列表，桌面侧边栏使用 */
 export const FileBrowser = () => {
   const t = useTranslate()
   const initialized = useLocalFiles((state) => state.initialized)
@@ -66,6 +102,8 @@ export const FileBrowser = () => {
   const loading = useLocalFiles((state) => state.loading)
   const error = useLocalFiles((state) => state.error)
   const selected = useLocalFiles((state) => state.selected)
+  const selectionMode = useLocalFiles((state) => state.selectionMode)
+  const selectedKeys = useLocalFiles((state) => state.selectedKeys)
   const canBrowse = rootName !== '' && permission === 'granted'
 
   let body: ReactNode
@@ -89,13 +127,16 @@ export const FileBrowser = () => {
   } else if (entries.length === 0) {
     body = <div className={styles.browserHint}>{t('filesEmptyFolder')}</div>
   } else {
+    const selectedSet = new Set(selectedKeys)
     body = (
       <div className={styles.entries}>
         {entries.map((entry) => (
           <EntryRow
-            key={`${entry.kind}:${entry.name}`}
+            key={entryKey(entry)}
             entry={entry}
             active={entry.kind === 'file' && selected?.name === entry.name}
+            selected={selectedSet.has(entryKey(entry))}
+            selectionMode={selectionMode}
           />
         ))}
       </div>

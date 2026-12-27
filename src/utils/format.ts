@@ -20,3 +20,12 @@ export const monthKey = (value: string | number | Date): string | null => {
   const date = toDate(value)
   return date ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}` : null
 }
+
+/** 完整时间：YYYY-MM-DD HH:mm（本地时区） */
+export const formatDateTime = (value: string | number | Date): string | null => {
+  const date = toDate(value)
+  if (!date) {
+    return null
+  }
+  return `${formatDate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}

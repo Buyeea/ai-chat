@@ -2,10 +2,19 @@
  * File System Access API 的最小结构类型：不同 TypeScript DOM 库对该草案接口的支持不一致，
  * 这里只声明本功能实际使用的成员，浏览器返回的目录/文件句柄可直接按它使用。
  */
+export type FilePermissionMode = 'read' | 'readwrite'
+
+/** 可写文件流：写入完成后必须 close 才会落盘 */
+export type FileWritable = {
+  write(data: Blob | BufferSource | string): Promise<void>
+  close(): Promise<void>
+}
+
 export type FileHandle = {
   kind: 'file'
   name: string
   getFile(): Promise<File>
+  createWritable(): Promise<FileWritable>
 }
 
 export type DirectoryHandle = {
@@ -13,22 +22,34 @@ export type DirectoryHandle = {
   name: string
   /** 异步迭代当前目录的直接子项 */
   values(): AsyncIterableIterator<EntryHandle>
-  queryPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>
-  requestPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<FileHandle>
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirectoryHandle>
+  removeEntry(name: string, options?: { recursive?: boolean }): Promise<void>
+  queryPermission?(descriptor: { mode: FilePermissionMode }): Promise<PermissionState>
+  requestPermission?(descriptor: { mode: FilePermissionMode }): Promise<PermissionState>
 }
 
 export type EntryHandle = FileHandle | DirectoryHandle
 
+/** 列表项附加信息：文件为真实大小/修改时间，文件夹为子项数量与本产品记录的修改时间 */
+export type EntryMeta = {
+  size?: number
+  modifiedAt?: number
+  childCount?: number
+}
+
 /** 目录列表中的一项：文件夹或文件 */
-export type FileEntry =
+export type FileEntry = (
   | { name: string; kind: 'directory'; handle: DirectoryHandle }
   | { name: string; kind: 'file'; handle: FileHandle }
+) &
+  EntryMeta
 
 /** 浏览器是否支持目录选择与读取 */
 type DirectoryPickerWindow = {
   showDirectoryPicker?: (options?: {
     id?: string
-    mode?: 'read' | 'readwrite'
+    mode?: FilePermissionMode
   }) => Promise<DirectoryHandle>
 }
 

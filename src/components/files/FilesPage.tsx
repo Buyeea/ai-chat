@@ -1,19 +1,40 @@
-import { useEffect } from 'react'
+import clsx from 'clsx'
+import { useEffect, type ReactNode } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
+import { getExtension } from '../../services/attachments.js'
 import {
+  authorizeFileLocation,
+  chooseFileLocation,
+  entryKey,
+  goToFileDirectoryLevel,
   initLocalFiles,
+  openFileDirectory,
+  refreshFileDirectory,
+  selectLocalFile,
+  setFileSort,
   showMobileFileList,
+  toggleFileSelection,
   useLocalFiles,
+  type FileSortKey,
 } from '../../services/files/localFiles.js'
+import type { FileEntry } from '../../services/files/types.js'
+import { Button } from '../base/Button.js'
+import { IconCheckOutline16, IconFolderFill20 } from '../base/icons.js'
+import { FileActionBar } from './FileActionBar.js'
 import { FileBrowser } from './FileBrowser.js'
+import { FileDialogs } from './FileDialogs.js'
+import { FileEntryMenu } from './FileEntryMenu.js'
+import { FileIcon } from './FileIcon.js'
 import { FilePreview } from './FilePreview.js'
 import { FilesLocation } from './FilesLocation.js'
+import { getEntryMetaText } from './entryMetaText.js'
 import styles from './FilesPage.module.css'
 
 /**
- * 文件页：桌面端与话题页一致，左侧侧边栏（存储位置 + 文件列表）与右侧预览；
- * 移动端首屏是文件清单，点文件进入全屏预览页，返回回到清单。
+ * 文件页：桌面端与话题页一致，左侧侧边栏（存储位置 + 文件列表 + 操作栏）与右侧预览；
+ * 移动端首屏按参考图显示目录标签、排序栏与文件清单，底部操作栏在主导航上方，
+ * 点文件进入全屏预览页，返回回到清单。
  */
 export const FilesPage = () => {
   useEffect(() => {
@@ -24,7 +45,12 @@ export const FilesPage = () => {
   if (!supported) {
     return <UnsupportedFiles />
   }
-  return isMobile ? <MobileFiles /> : <DesktopFiles />
+  return (
+    <>
+      {isMobile ? <MobileFiles /> : <DesktopFiles />}
+      <FileDialogs />
+    </>
+  )
 }
 
 const UnsupportedFiles = () => {
@@ -47,6 +73,7 @@ const DesktopFiles = () => {
         </div>
         <FilesLocation />
         <FileBrowser />
+        <FileActionBar variant="desktop" />
       </aside>
       <section className={styles.previewPane}>
         <FilePreview />
@@ -70,9 +97,244 @@ const MobileFiles = () => {
     <div className={styles.mobileListPage}>
       <div className={styles.mobileHeader}>
         <div className={styles.pageTitle}>{t('tabFiles')}</div>
+        <MobileLocationControl />
       </div>
-      <FilesLocation />
-      <FileBrowser />
+      <MobileFilesBody />
+    </div>
+  )
+}
+
+/** 标题右侧的紧凑存储位置：显示位置名与切换位置按钮，未授权时提供授权入口 */
+const MobileLocationControl = () => {
+  const t = useTranslate()
+  const rootName = useLocalFiles((state) => state.rootName)
+  const permission = useLocalFiles((state) => state.permission)
+  return (
+    <div className={styles.mobileLocation}>
+      <span
+        className={clsx(styles.mobileLocationName, !rootName && styles.mobileLocationNameEmpty)}
+        title={rootName || undefined}
+      >
+        {rootName || t('filesNoLocation')}
+      </span>
+      {rootName && permission !== 'granted' ? (
+        <button
+          type="button"
+          className={styles.mobileLocationButton}
+          onClick={() => void authorizeFileLocation()}
+        >
+          {t('filesAuthorizeLocation')}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className={clsx(
+          styles.mobileLocationButton,
+          !rootName && styles.mobileLocationButtonPrimary
+        )}
+        onClick={() => void chooseFileLocation()}
+      >
+        {rootName ? t('filesChangeLocation') : t('filesChooseLocation')}
+      </button>
+    </div>
+  )
+}
+
+/** 移动端初始化 / 未选位置 / 未授权时的提示与入口 */
+const MobileFilesBody = () => {
+  const t = useTranslate()
+  const initialized = useLocalFiles((state) => state.initialized)
+  const rootName = useLocalFiles((state) => state.rootName)
+  const permission = useLocalFiles((state) => state.permission)
+  const error = useLocalFiles((state) => state.error)
+  if (!initialized) {
+    return <div className={styles.mobileHint}>{t('filesLoading')}</div>
+  }
+  if (!rootName) {
+    return (
+      <div className={styles.mobileHint}>
+        <span>{error ? t(error.key, error.params) : t('filesChooseHint')}</span>
+        <Button variant="primary" size="m" onClick={() => void chooseFileLocation()}>
+          {t('filesChooseLocation')}
+        </Button>
+      </div>
+    )
+  }
+  if (permission !== 'granted') {
+    return (
+      <div className={styles.mobileHint}>
+        <span>{error ? t(error.key, error.params) : t('filesAuthorizeHint')}</span>
+        <div className={styles.mobileHintActions}>
+          <Button variant="primary" size="m" onClick={() => void authorizeFileLocation()}>
+            {t('filesAuthorizeLocation')}
+          </Button>
+          <Button variant="outlined" size="m" onClick={() => void chooseFileLocation()}>
+            {t('filesChangeLocation')}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+  return <MobileBrowser />
+}
+
+const MobileBrowser = () => {
+  const t = useTranslate()
+  const rootName = useLocalFiles((state) => state.rootName)
+  const path = useLocalFiles((state) => state.path)
+  const entries = useLocalFiles((state) => state.entries)
+  const loading = useLocalFiles((state) => state.loading)
+  const error = useLocalFiles((state) => state.error)
+  const sortKey = useLocalFiles((state) => state.sortKey)
+  const selectionMode = useLocalFiles((state) => state.selectionMode)
+  const selectedKeys = useLocalFiles((state) => state.selectedKeys)
+  const levels = [rootName, ...path]
+  const currentLevel = path.length
+  const sortOptions: { key: FileSortKey; label: string }[] = [
+    { key: 'time', label: t('filesSortTime') },
+    { key: 'name', label: t('filesSortName') },
+    { key: 'size', label: t('filesSortSize') },
+    { key: 'type', label: t('filesSortType') },
+  ]
+
+  let body: ReactNode
+  if (loading) {
+    body = <div className={styles.mobileBodyHint}>{t('filesLoading')}</div>
+  } else if (error) {
+    body = (
+      <div className={styles.mobileBodyHint}>
+        <span>{t(error.key, error.params)}</span>
+        <Button variant="outlined" size="s" onClick={refreshFileDirectory}>
+          {t('retry')}
+        </Button>
+      </div>
+    )
+  } else if (entries.length === 0) {
+    body = <div className={styles.mobileBodyHint}>{t('filesEmptyFolder')}</div>
+  } else {
+    const selectedSet = new Set(selectedKeys)
+    body = (
+      <div className={styles.mobileListSection}>
+        <div className={styles.mobileCount}>{t('filesItemCount', { count: entries.length })}</div>
+        {entries.map((entry) => {
+          const key = entryKey(entry)
+          return (
+            <MobileEntryRow
+              key={key}
+              entry={entry}
+              selected={selectedSet.has(key)}
+              selectionMode={selectionMode}
+            />
+          )
+        })}
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.mobileBrowser}>
+      <div className={styles.mobileCapsules}>
+        <button
+          type="button"
+          className={styles.mobileCapsule}
+          onClick={() => goToFileDirectoryLevel(0)}
+        >
+          {t('filesAll')}
+        </button>
+        {levels.map((name, index) => (
+          <button
+            key={`${index}:${name}`}
+            type="button"
+            className={clsx(
+              styles.mobileCapsule,
+              index === currentLevel && styles.mobileCapsuleActive
+            )}
+            title={name}
+            aria-current={index === currentLevel ? 'true' : undefined}
+            onClick={() => goToFileDirectoryLevel(index)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className={styles.mobileSortBar}>
+        {sortOptions.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            className={clsx(
+              styles.mobileSortItem,
+              sortKey === option.key && styles.mobileSortItemActive
+            )}
+            aria-pressed={sortKey === option.key}
+            onClick={() => setFileSort(option.key)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <div className={styles.mobileBody}>{body}</div>
+      <FileActionBar variant="mobile" />
+    </div>
+  )
+}
+
+const MobileEntryRow = ({
+  entry,
+  selected,
+  selectionMode,
+}: {
+  entry: FileEntry
+  selected: boolean
+  selectionMode: boolean
+}) => {
+  const t = useTranslate()
+  const open = () => {
+    if (selectionMode) {
+      toggleFileSelection(entry)
+      return
+    }
+    if (entry.kind === 'directory') {
+      openFileDirectory(entry)
+    } else {
+      selectLocalFile(entry)
+    }
+  }
+  return (
+    <div className={clsx(styles.mobileRow, selected && styles.mobileRowSelected)}>
+      <button type="button" className={styles.mobileRowMain} onClick={open}>
+        <span
+          className={clsx(
+            styles.mobileRowIcon,
+            entry.kind === 'directory' && styles.mobileRowIconFolder
+          )}
+        >
+          {entry.kind === 'directory' ? (
+            <IconFolderFill20 />
+          ) : (
+            <FileIcon ext={getExtension(entry.name)} />
+          )}
+        </span>
+        <span className={styles.mobileRowText}>
+          <span className={styles.mobileRowName}>{entry.name}</span>
+          <span className={styles.mobileRowMeta}>{getEntryMetaText(entry, t)}</span>
+        </span>
+      </button>
+      {selectionMode ? (
+        <button
+          type="button"
+          className={clsx(styles.mobileCheck, selected && styles.mobileCheckActive)}
+          aria-label={entry.name}
+          aria-pressed={selected}
+          onClick={() => toggleFileSelection(entry)}
+        >
+          {selected ? <IconCheckOutline16 /> : null}
+        </button>
+      ) : (
+        <span className={styles.mobileRowMenu}>
+          <FileEntryMenu entry={entry} />
+        </span>
+      )}
     </div>
   )
 }
