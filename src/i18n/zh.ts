@@ -152,6 +152,7 @@ export const zh = {
   messageSearchSummaries: '{count} 个网页',
   messageTocTitle: '对话目录',
   messageTocEmpty: '(无文字提问)',
+  scrollToBottom: '滚动到底部',
   messageVersions: '消息版本',
   previousVersion: '上一个版本',
   nextVersion: '下一个版本',

@@ -18,6 +18,19 @@ export const IconChevronDownOutline14 = () => (
   </svg>
 )
 
+/** 回到底部：圆角折线向下箭头 */
+export const IconChevronDownOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M3.5 6 8 10.5 12.5 6"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
 export const IconChevronRightOutline14 = () => (
   <svg width={14} height={14} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path

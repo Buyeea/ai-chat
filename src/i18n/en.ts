@@ -166,6 +166,7 @@ export const en = {
   messageSearchSummaries: '{count} web pages',
   messageTocTitle: 'Conversation outline',
   messageTocEmpty: '(No text)',
+  scrollToBottom: 'Scroll to bottom',
   messageVersions: 'Message versions',
   previousVersion: 'Previous version',
   nextVersion: 'Next version',

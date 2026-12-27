@@ -43,3 +43,46 @@
   margin: 0 auto;
   padding-bottom: 24px;
 }
+
+/* 回到底部悬浮按钮：位于输入区上方居中 */
+.scrollDown {
+  position: absolute;
+  left: 50%;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background-color: var(--dsw-alias-bg-base);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  outline: none;
+  transform: translateX(-50%);
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    display: block;
+  }
+
+  &:hover {
+    background-color: var(--dsw-alias-bg-layer-3);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .scrollDown {
+    width: 34px;
+    height: 34px;
+  }
+}

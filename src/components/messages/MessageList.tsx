@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
+import { useTranslate } from '../../i18n/index.js'
 import {
   buildMessageVersions,
   getVisibleMessages,
@@ -8,6 +9,7 @@ import {
 import { selectMessageVersion } from '../../services/chat/store.js'
 import { getMessageTocItems } from '../../services/chat/toc.js'
 import type { Session } from '../../services/chat/types.js'
+import { IconChevronDownOutline16 } from '../base/icons.js'
 import { closeSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { MessageToc } from './MessageToc.js'
@@ -45,11 +47,15 @@ export const MessageList = ({
   footer: React.ReactNode
 }) => {
   const isMobile = useIsMobile()
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const t = useTranslate()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef(true)
   const scrollTopRef = useRef(0)
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
+  const [atBottom, setAtBottom] = useState(true)
+  const [footerHeight, setFooterHeight] = useState(0)
   const messages = getVisibleMessages(session)
   const [previousVersions, setPreviousVersions] = useState(() =>
     buildMessageVersions(session, new Map())
@@ -84,6 +90,26 @@ export const MessageList = ({
     const offset = target.getBoundingClientRect().top - scroll.getBoundingClientRect().top
     scroll.scrollTo({ top: Math.max(0, scroll.scrollTop + offset - 16), behavior: 'smooth' })
   }, [])
+
+  // 平滑滚动到底部并恢复跟随底部。
+  const handleScrollToBottom = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) {
+      return
+    }
+    stickyRef.current = true
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [])
+
+  const setContainerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      containerRef.current = node
+      if (!isMobile) {
+        scrollRef.current = node
+      }
+    },
+    [isMobile]
+  )
 
   // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
   useLayoutEffect(() => {
@@ -142,8 +168,12 @@ export const MessageList = ({
     } else {
       el.scrollTop = scrollTopRef.current
     }
+    const syncAtBottom = () =>
+      setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD)
+    syncAtBottom()
     const onScroll = () => {
       const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD
+      setAtBottom(nearBottom)
       // 仅在用户向上滚动时停止跟随底部，布局或内容增高时保持跟随状态。
       if (nearBottom) {
         stickyRef.current = true
@@ -156,12 +186,25 @@ export const MessageList = ({
     return () => el.removeEventListener('scroll', onScroll)
   }, [isMobile, scrollToBottom])
 
+  // 测量输入区高度，让回到底部按钮始终悬浮在其上方。
+  useLayoutEffect(() => {
+    const footer = containerRef.current?.lastElementChild
+    if (!(footer instanceof HTMLElement)) {
+      return
+    }
+    const update = () => setFooterHeight(footer.offsetHeight)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [isMobile])
+
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <div className={styles.wrapper}>
-        <div ref={isMobile ? undefined : scrollRef} className={styles.container}>
+        <div ref={setContainerRef} className={styles.container}>
           <div ref={isMobile ? scrollRef : undefined} className={styles.scroll}>
             <div ref={contentRef} className={styles.column}>
               {messages.map((message, index) =>
@@ -194,6 +237,18 @@ export const MessageList = ({
           </div>
           {footer}
         </div>
+        {!atBottom ? (
+          <button
+            type="button"
+            className={styles.scrollDown}
+            style={{ bottom: `${footerHeight + 16}px` }}
+            aria-label={t('scrollToBottom')}
+            title={t('scrollToBottom')}
+            onClick={handleScrollToBottom}
+          >
+            <IconChevronDownOutline16 />
+          </button>
+        ) : null}
         <MessageToc
           sessionId={session.id}
           items={tocItems}
