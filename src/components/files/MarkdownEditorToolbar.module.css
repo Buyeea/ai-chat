@@ -1,11 +1,16 @@
 /* Markdown 编辑态格式工具栏 */
+.wrapper {
+  position: relative;
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+
 .toolbar {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
-  margin-bottom: 8px;
   padding: 4px 6px;
   overflow-x: auto;
   border: 1px solid var(--dsw-alias-border-l1);
@@ -16,6 +21,18 @@
 
 .toolbar::-webkit-scrollbar {
   display: none;
+}
+
+.measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: none;
+  margin: 0;
+  overflow: visible;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .group {
@@ -38,6 +55,49 @@
   font-weight: 600;
   line-height: 16px;
   letter-spacing: -0.2px;
+}
+
+.groupButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: var(--ds-control-height-xs);
+  padding: 0 6px 0 8px;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+  }
+
+  &:active,
+  &.groupButtonOpen {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+      color: var(--dsw-alias-label-primary);
+    }
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
 }
 
 .linkRow {
@@ -72,4 +132,42 @@
 
 .linkInput:focus {
   border-color: var(--dsw-alias-brand-primary);
+}
+
+@media not all and (min-width: 768px) {
+  .toolbar {
+    gap: 2px;
+    padding: 5px 6px;
+  }
+
+  .toolbar button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .groupButton {
+    height: 34px;
+    padding: 0 6px 0 7px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .groupButton svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .linkRow {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .linkInput {
+    height: 34px;
+    font-size: 16px;
+  }
+
+  .linkRow button {
+    min-height: 34px;
+  }
 }
