@@ -1,9 +1,10 @@
 import clsx from 'clsx'
-import type { ReactNode } from 'react'
+import { Fragment, useEffect, useRef, type ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { getExtension } from '../../services/attachments.js'
 import {
   entryKey,
+  goToFileDirectoryLevel,
   goUpFileDirectory,
   openFileDirectory,
   refreshFileDirectory,
@@ -114,6 +115,17 @@ export const FileBrowser = () => {
   const selectionMode = useLocalFiles((state) => state.selectionMode)
   const selectedKeys = useLocalFiles((state) => state.selectedKeys)
   const canBrowse = rootName !== '' && permission === 'granted'
+  const pathRef = useRef<HTMLDivElement>(null)
+  // 从存储位置根目录到当前目录的各级目录，点击某一级进入对应目录
+  const crumbs = [rootName, ...path]
+  const pathKey = path.join('/')
+
+  useEffect(() => {
+    const element = pathRef.current
+    if (element) {
+      element.scrollLeft = element.scrollWidth
+    }
+  }, [pathKey, rootName])
 
   let body: ReactNode
   if (!initialized || loading) {
@@ -165,8 +177,34 @@ export const FileBrowser = () => {
               onClick={goUpFileDirectory}
             />
           ) : null}
-          <div className={styles.browserPath} title={[rootName, ...path].join(' / ')}>
-            {path.length > 0 ? path.join(' / ') : rootName}
+          <div
+            ref={pathRef}
+            className={styles.browserPath}
+            title={crumbs.filter(Boolean).join(' / ')}
+          >
+            {crumbs.map((segment, index) => (
+              <Fragment key={`${index}:${segment}`}>
+                {index > 0 ? (
+                  <span className={styles.browserPathSeparator} aria-hidden="true">
+                    /
+                  </span>
+                ) : null}
+                {index === crumbs.length - 1 ? (
+                  <span className={styles.browserPathCurrent} aria-current="page">
+                    {segment}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.browserPathButton}
+                    title={segment}
+                    onClick={() => goToFileDirectoryLevel(index)}
+                  >
+                    {segment}
+                  </button>
+                )}
+              </Fragment>
+            ))}
           </div>
           <IconButton
             size="xs"
