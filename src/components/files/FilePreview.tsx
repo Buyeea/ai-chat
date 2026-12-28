@@ -11,6 +11,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
+import { isMobileViewport } from '../../app/viewport.js'
 import { useTranslate, type TranslationMessage } from '../../i18n/index.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import {
@@ -37,6 +38,15 @@ import {
 import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
 import { FileIcon } from './FileIcon.js'
+import {
+  AUTO_SAVE_DELAY_MS,
+  abortSaveQueue,
+  createSaveQueue,
+  editSaveStatus,
+  enqueueSave,
+  finishSave,
+  type SaveQueue,
+} from './editorAutoSave.js'
 import {
   canRedoHistory,
   canUndoHistory,
@@ -133,6 +143,8 @@ type PreviewState = {
 type EditState = {
   /** 正在编辑的文件键，切换文件后不匹配的编辑状态不展示 */
   key: string
+  /** 正在编辑的文件句柄，供切走或退出后的保存队列继续写回 */
+  file: SelectedLocalFile
   /** 进入编辑时用于渲染的初始内容；编辑过程中保持不变，避免重建预览破坏光标 */
   initial: string
   /** 当前草稿 */
@@ -143,6 +155,15 @@ type EditState = {
   saving: boolean
   error: TranslationMessage | null
 }
+
+type SaveJob = {
+  key: string
+  file: SelectedLocalFile
+  content: string
+}
+
+const isSameSaveTarget = (left: SaveJob, right: SaveJob) =>
+  left.key === right.key && left.file === right.file
 
 const openInNewTab = (url: string) => {
   const link = document.createElement('a')
@@ -545,10 +566,19 @@ export const FilePreview = ({
   const writable = useLocalFiles((state) => state.writable)
   const [preview, setPreview] = useState<PreviewState | null>(null)
   const [editing, setEditing] = useState<EditState | null>(null)
+  const editingRef = useRef<EditState | null>(null)
   const [renderRevision, setRenderRevision] = useState(0)
   const bodyRef = useRef<HTMLDivElement>(null)
   const urlRef = useRef<string | null>(null)
-  const saveRef = useRef<() => void>(() => {})
+  const mountedRef = useRef(true)
+  const saveQueueRef = useRef<SaveQueue<SaveJob>>(createSaveQueue<SaveJob>())
+  const saveWaitersRef = useRef<Array<(ok: boolean) => void>>([])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   // 文件预览页内 Markdown 的本地相对路径解析器：预览态可点击文件标签打开，编辑态只负责显示
   const localResolver = useMemo(
     () => createLocalMarkdownResolver(path, locationId),
@@ -556,30 +586,153 @@ export const FilePreview = ({
   )
   const editorResolver = useMemo(() => ({ resolve: localResolver.resolve }), [localResolver])
 
-  const updateDraft = useCallback((value: string) => {
-    setEditing((prev) => {
-      if (!prev) {
-        return prev
-      }
-      if (value === prev.base) {
-        fileDrafts.delete(prev.key)
-      } else {
-        fileDrafts.set(prev.key, value)
-      }
-      if (prev.draft === value && prev.error === null) {
-        return prev
-      }
-      return { ...prev, draft: value, error: null }
-    })
+  /** 同步更新编辑状态与最新引用，供异步保存与事件回调始终读到最新草稿 */
+  const applyEditing = useCallback((updater: (prev: EditState | null) => EditState | null) => {
+    const next = updater(editingRef.current)
+    if (next === editingRef.current) {
+      return
+    }
+    editingRef.current = next
+    setEditing(next)
   }, [])
 
-  const requestSave = useCallback(() => {
-    saveRef.current()
+  const updateDraft = useCallback(
+    (value: string) => {
+      applyEditing((prev) => {
+        if (!prev) {
+          return prev
+        }
+        if (value === prev.base) {
+          fileDrafts.delete(prev.key)
+        } else {
+          fileDrafts.set(prev.key, value)
+        }
+        if (prev.draft === value && prev.error === null) {
+          return prev
+        }
+        return { ...prev, draft: value, error: null }
+      })
+    },
+    [applyEditing]
+  )
+
+  const settleSaveWaiters = useCallback((ok: boolean) => {
+    const waiters = saveWaitersRef.current
+    saveWaitersRef.current = []
+    for (const resolve of waiters) {
+      resolve(ok)
+    }
   }, [])
+
+  /** 顺序执行保存队列：在途期间的新改动合并为最新一份，当前保存结束后继续写回 */
+  const runSaveQueue = useCallback(
+    async (queue: SaveQueue<SaveJob>, firstJob: SaveJob) => {
+      let job: SaveJob | null = firstJob
+      while (job) {
+        const jobKey = job.key
+        const jobFile = job.file
+        const active = editingRef.current
+        const activeMatches = active !== null && active.key === jobKey && active.file === jobFile
+        // 编辑中且草稿已回到已保存内容时跳过；否则总是写回最新草稿，避免旧任务覆盖新输入
+        const skip = activeMatches && active.draft === active.base
+        const content = activeMatches ? active.draft : job.content
+        if (!skip) {
+          applyEditing((prev) =>
+            prev &&
+            prev.key === jobKey &&
+            prev.file === jobFile &&
+            (!prev.saving || prev.error !== null)
+              ? { ...prev, saving: true, error: null }
+              : prev
+          )
+          const result = await saveLocalFile(jobFile, content)
+          if (result) {
+            abortSaveQueue(queue)
+            applyEditing((prev) => {
+              if (!prev) {
+                return prev
+              }
+              const matched = prev.key === jobKey && prev.file === jobFile
+              const nextError = matched ? result : prev.error
+              if (!prev.saving && prev.error === nextError) {
+                return prev
+              }
+              return { ...prev, saving: false, error: nextError }
+            })
+            settleSaveWaiters(false)
+            return
+          }
+          if (fileDrafts.get(jobKey) === content) {
+            fileDrafts.delete(jobKey)
+          }
+          if (mountedRef.current && useLocalFiles.getState().selected === jobFile) {
+            const blob = new Blob([content], { type: getPreviewMime(jobFile.name) })
+            const url = URL.createObjectURL(blob)
+            if (urlRef.current) {
+              URL.revokeObjectURL(urlRef.current)
+            }
+            urlRef.current = url
+            setPreview((prev) =>
+              prev && prev.file === jobFile
+                ? { ...prev, text: content, size: blob.size, url }
+                : prev
+            )
+          }
+          applyEditing((prev) =>
+            prev && prev.key === jobKey && prev.file === jobFile
+              ? { ...prev, base: content, error: null }
+              : prev
+          )
+        }
+        job = finishSave(queue)
+      }
+      applyEditing((prev) => (prev && prev.saving ? { ...prev, saving: false } : prev))
+      settleSaveWaiters(true)
+    },
+    [applyEditing, settleSaveWaiters]
+  )
+
+  /**
+   * 立即触发保存并等待队列清空：
+   * job 为 null 时只等待进行中的保存结束；返回 false 表示有保存失败。
+   */
+  const flushSave = useCallback(
+    (job: SaveJob | null): Promise<boolean> => {
+      const queue = saveQueueRef.current
+      if (!job && !queue.running) {
+        return Promise.resolve(true)
+      }
+      const promise = new Promise<boolean>((resolve) => {
+        saveWaitersRef.current.push(resolve)
+      })
+      if (job) {
+        applyEditing((prev) =>
+          prev && prev.key === job.key && prev.file === job.file && !prev.saving
+            ? { ...prev, saving: true, error: null }
+            : prev
+        )
+        const first = enqueueSave(queue, job, isSameSaveTarget)
+        if (first) {
+          void runSaveQueue(queue, first)
+        }
+      }
+      return promise
+    },
+    [applyEditing, runSaveQueue]
+  )
+
+  /** 手动保存（Ctrl / Cmd + S）：立即写回当前草稿 */
+  const requestSave = useCallback(() => {
+    const current = editingRef.current
+    if (!current || current.draft === current.base) {
+      return
+    }
+    void flushSave({ key: current.key, file: current.file, content: current.draft })
+  }, [flushSave])
 
   useEffect(() => {
-    setEditing(null)
     if (!selected) {
+      applyEditing(() => null)
       setPreview(null)
       return
     }
@@ -625,22 +778,39 @@ export const FilePreview = ({
           text,
           size: file.size,
         })
+        if (text === undefined) {
+          return
+        }
+        const editKind = kind === 'markdown' ? 'markdown' : 'text'
         // 该文件有未保存的草稿时直接回到编辑状态，继续保存或放弃
-        if (text !== undefined) {
-          const draft = fileDrafts.get(key)
-          if (draft === text) {
-            fileDrafts.delete(key)
-          } else if (draft !== undefined) {
-            setEditing({
-              key,
-              initial: draft,
-              draft,
-              base: text,
-              kind: kind === 'markdown' ? 'markdown' : 'text',
-              saving: false,
-              error: null,
-            })
-          }
+        const draft = fileDrafts.get(key)
+        if (draft === text) {
+          fileDrafts.delete(key)
+        } else if (draft !== undefined) {
+          applyEditing(() => ({
+            key,
+            file: selected,
+            initial: draft,
+            draft,
+            base: text,
+            kind: editKind,
+            saving: false,
+            error: null,
+          }))
+          return
+        }
+        // 桌面端打开或切换文件时直接进入编辑；移动端仍需点击编辑按钮
+        if (!isMobileViewport() && state.writable) {
+          applyEditing(() => ({
+            key,
+            file: selected,
+            initial: text,
+            draft: text,
+            base: text,
+            kind: editKind,
+            saving: false,
+            error: null,
+          }))
         }
       } catch {
         if (active) {
@@ -651,12 +821,52 @@ export const FilePreview = ({
     void run()
     return () => {
       active = false
+      // 切换文件或离开页面时，立即触发仍未保存的改动
+      const currentEdit = editingRef.current
+      if (currentEdit) {
+        if (currentEdit.draft !== currentEdit.base) {
+          void flushSave({
+            key: currentEdit.key,
+            file: currentEdit.file,
+            content: currentEdit.draft,
+          })
+        }
+        applyEditing(() => null)
+      }
       if (urlRef.current) {
         URL.revokeObjectURL(urlRef.current)
         urlRef.current = null
       }
     }
-  }, [selected])
+  }, [selected, applyEditing, flushSave])
+
+  // 停止输入一段时间后自动保存当前草稿
+  const autoSaveDraft =
+    editing && editing.key === draftKey(locationId, path, selected?.name ?? '')
+      ? editing.draft
+      : undefined
+  const autoSaveFile = editing?.file
+  useEffect(() => {
+    if (autoSaveDraft === undefined || !autoSaveFile) {
+      return
+    }
+    const current = editingRef.current
+    if (!current || current.draft === current.base) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      const latest = editingRef.current
+      if (!latest || latest.draft === latest.base) {
+        return
+      }
+      void flushSave({
+        key: latest.key,
+        file: latest.file,
+        content: latest.draft,
+      })
+    }, AUTO_SAVE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [autoSaveDraft, autoSaveFile, flushSave])
 
   if (!selected) {
     return (
@@ -674,7 +884,9 @@ export const FilePreview = ({
   const current = preview?.file === selected ? preview : null
   const editKey = draftKey(locationId, path, selected.name)
   const activeEdit = editing && editing.key === editKey ? editing : null
-  const dirty = activeEdit !== null && activeEdit.draft !== activeEdit.base
+  const saveStatus = activeEdit
+    ? editSaveStatus(activeEdit.draft, activeEdit.base, activeEdit.saving)
+    : null
   const editable =
     activeEdit === null &&
     writable &&
@@ -685,7 +897,20 @@ export const FilePreview = ({
   const baseMeta = [ext, current?.size === undefined ? '' : formatSize(current.size)]
     .filter(Boolean)
     .join(' ')
-  const meta = dirty ? `${baseMeta}${baseMeta ? ' · ' : ''}${t('filesUnsaved')}` : baseMeta
+  const meta = saveStatus
+    ? [
+        baseMeta,
+        t(
+          saveStatus === 'saving'
+            ? 'filesSaving'
+            : saveStatus === 'unsaved'
+              ? 'filesUnsaved'
+              : 'filesSaved'
+        ),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : baseMeta
   const fallback =
     current?.status === 'ready' && (current.tooLarge || current.kind === 'unsupported')
   const actionUrl = current?.status === 'ready' && current.url && !fallback ? current.url : null
@@ -696,61 +921,52 @@ export const FilePreview = ({
     if (!current || current.text === undefined) {
       return
     }
-    setEditing({
+    const text = current.text
+    applyEditing(() => ({
       key: editKey,
-      initial: current.text,
-      draft: current.text,
-      base: current.text,
+      file: current.file,
+      initial: text,
+      draft: text,
+      base: text,
       kind: current.kind === 'markdown' ? 'markdown' : 'text',
       saving: false,
       error: null,
-    })
+    }))
   }
 
-  const cancelEdit = () => {
-    if (!activeEdit || activeEdit.saving) {
+  /** 完成编辑：有未保存改动时先保存，失败则保留编辑态与错误提示 */
+  const finishEdit = async () => {
+    const active = editingRef.current
+    if (!active) {
       return
     }
-    fileDrafts.delete(activeEdit.key)
-    setEditing(null)
+    if (active.draft === active.base && !saveQueueRef.current.running) {
+      fileDrafts.delete(active.key)
+    } else {
+      let ok =
+        active.draft === active.base
+          ? await flushSave(null)
+          : await flushSave({ key: active.key, file: active.file, content: active.draft })
+      if (!ok) {
+        return
+      }
+      // 等待保存期间若又有改动，继续保存最新草稿
+      let latest = editingRef.current
+      while (latest && latest.key === active.key && latest.draft !== latest.base) {
+        ok = await flushSave({ key: latest.key, file: latest.file, content: latest.draft })
+        if (!ok) {
+          return
+        }
+        latest = editingRef.current
+      }
+    }
+    const latest = editingRef.current
+    if (!latest || latest.key !== active.key) {
+      return
+    }
+    applyEditing(() => null)
     // 直接编辑时已改动过预览 DOM，重新挂载以恢复为文件内容
     setRenderRevision((revision) => revision + 1)
-  }
-
-  const saveEdit = async () => {
-    if (!activeEdit || !current || !dirty || activeEdit.saving) {
-      return
-    }
-    const { key } = activeEdit
-    const content = activeEdit.draft
-    const target: SelectedLocalFile = current.file
-    setEditing((prev) => (prev && prev.key === key ? { ...prev, saving: true, error: null } : prev))
-    const result = await saveLocalFile(target, content)
-    if (result) {
-      setEditing((prev) =>
-        prev && prev.key === key ? { ...prev, saving: false, error: result } : prev
-      )
-      return
-    }
-    fileDrafts.delete(key)
-    setEditing((prev) => (prev && prev.key === key ? null : prev))
-    setRenderRevision((revision) => revision + 1)
-    showToast({ key: 'filesSaved' })
-    // 仍停留在该文件时同步刷新预览文本、大小与 blob 地址，供继续查看、打开或下载
-    if (useLocalFiles.getState().selected === target) {
-      const blob = new Blob([content], { type: getPreviewMime(target.name) })
-      const url = URL.createObjectURL(blob)
-      if (urlRef.current) {
-        URL.revokeObjectURL(urlRef.current)
-      }
-      urlRef.current = url
-      setPreview((prev) =>
-        prev && prev.file === target ? { ...prev, text: content, size: blob.size, url } : prev
-      )
-    }
-  }
-  saveRef.current = () => {
-    void saveEdit()
   }
 
   const renderBody = () => {
@@ -903,24 +1119,9 @@ export const FilePreview = ({
         {activeEdit || actionUrl || topicEntry || onClose ? (
           <div className={clsx(styles.previewActions, activeEdit && styles.previewActionsEditing)}>
             {activeEdit ? (
-              <>
-                <Button
-                  variant="outlined"
-                  size="s"
-                  disabled={activeEdit.saving}
-                  onClick={cancelEdit}
-                >
-                  {t('cancel')}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="s"
-                  disabled={!dirty || activeEdit.saving}
-                  onClick={() => void saveEdit()}
-                >
-                  {activeEdit.saving ? t('filesSaving') : t('filesSaveAction')}
-                </Button>
-              </>
+              <Button variant="primary" size="s" onClick={() => void finishEdit()}>
+                {t('filesEditDone')}
+              </Button>
             ) : (
               <>
                 {topicEntry}

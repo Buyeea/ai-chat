@@ -120,6 +120,7 @@ export const en = {
   filesNamePlaceholder: 'Enter a name',
   filesCreateAction: 'Create',
   filesSaveAction: 'Save',
+  filesEditDone: 'Done',
   filesMoveAction: 'Move here',
   filesCopyAction: 'Copy here',
   filesInvalidName: 'Name cannot be empty and cannot contain \\ / : * ? " < > |',

@@ -114,6 +114,7 @@ export const zh = {
   filesNamePlaceholder: '请输入名称',
   filesCreateAction: '创建',
   filesSaveAction: '保存',
+  filesEditDone: '完成',
   filesMoveAction: '移动到此处',
   filesCopyAction: '复制到此处',
   filesInvalidName: '名称不能为空，且不能包含 \\ / : * ? " < > | 等字符',
