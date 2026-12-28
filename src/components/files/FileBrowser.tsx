@@ -114,8 +114,8 @@ export const FileBrowser = () => {
   const selectedKeys = useLocalFiles((state) => state.selectedKeys)
   const canBrowse = rootName !== '' && permission === 'granted'
   const pathRef = useRef<HTMLDivElement>(null)
-  // 从存储位置根目录到当前目录的各级目录，点击某一级进入对应目录
-  const crumbs = [rootName, ...path]
+  // 根目录与移动端一致显示为「全部」，后续依次为各级子目录，点击某一级进入对应目录
+  const crumbs = [t('filesAll'), ...path]
   const pathKey = path.join('/')
 
   useEffect(() => {
@@ -169,7 +169,7 @@ export const FileBrowser = () => {
           <div
             ref={pathRef}
             className={styles.browserPath}
-            title={crumbs.filter(Boolean).join(' / ')}
+            title={[rootName, ...path].filter(Boolean).join(' / ')}
           >
             {crumbs.map((segment, index) => (
               <Fragment key={`${index}:${segment}`}>
