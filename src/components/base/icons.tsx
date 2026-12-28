@@ -295,6 +295,15 @@ export const IconMenuOutline20 = () => (
   </svg>
 )
 
+export const IconTocOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M3 4.5h2v2H3zM7.5 5H17v1.5H7.5zM3 9.25h2v2H3zM7.5 9.75H17v1.5H7.5zM3 14h2v2H3zM7.5 14.5H17V16H7.5z"
+      fill="currentColor"
+    />
+  </svg>
+)
+
 export const IconNewTopicOutline20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
