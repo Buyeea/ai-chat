@@ -74,6 +74,18 @@ const findFocusBlock = (root: HTMLElement, node: Node): HTMLElement | null => {
   return null
 }
 
+/** 取编辑器中渲染 Markdown 的内容容器；空文档时手动创建一个，保证副本样式生效 */
+const resolveContentRoot = (root: HTMLElement): HTMLElement => {
+  const existing = root.querySelector(':scope > .ds-markdown')
+  if (existing instanceof HTMLElement) {
+    return existing
+  }
+  const created = document.createElement('div')
+  created.className = 'ds-markdown'
+  root.appendChild(created)
+  return created
+}
+
 /** 选区的顶层块直接子节点（用于在块后插入表格、分隔线） */
 const findTopLevelChild = (root: HTMLElement, node: Node): Element | null => {
   if (node === root || !root.contains(node)) {
@@ -300,10 +312,10 @@ const toggleInlineCode = (root: HTMLElement, range: Range): boolean => {
 }
 
 const insertBlocksAfterSelection = (root: HTMLElement, range: Range, blocks: HTMLElement[]) => {
-  const anchor = findTopLevelChild(root, range.startContainer)
-  const parent = anchor?.parentNode ?? root
+  const contentRoot = resolveContentRoot(root)
+  const anchor = findTopLevelChild(contentRoot, range.startContainer)
   const reference = anchor ? anchor.nextSibling : null
-  blocks.forEach((block) => parent.insertBefore(block, reference))
+  blocks.forEach((block) => contentRoot.insertBefore(block, reference))
 }
 
 const createTableBlock = (columnLabel: string): HTMLElement => {
