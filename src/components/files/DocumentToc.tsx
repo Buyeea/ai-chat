@@ -113,7 +113,7 @@ export const DocumentTocPanel = ({
   )
 }
 
-/** 移动端底部抽屉目录：顶部拖拽条与居中标题，点击条目跳转并收起 */
+/** 移动端底部抽屉目录：顶部拖拽条与居中标题，点击条目跳转后保持抽屉打开 */
 export const DocumentTocDrawer = ({
   headings,
   activeIndex,
@@ -156,10 +156,7 @@ export const DocumentTocDrawer = ({
                 type="button"
                 className={clsx(styles.drawerItem, active && styles.drawerItemActive)}
                 aria-current={active ? 'true' : undefined}
-                onClick={() => {
-                  onSelect(heading.index)
-                  onClose()
-                }}
+                onClick={() => onSelect(heading.index)}
               >
                 {heading.text}
               </button>
