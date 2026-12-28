@@ -35,14 +35,16 @@ export const DocumentTocTrigger = ({
   )
 }
 
-/** 桌面端展开后的目录侧边栏：层级列表、父级可折叠，点击条目跳转到对应标题 */
+/** 桌面端目录侧边栏：层级列表、父级可折叠，点击条目跳转到对应标题；收起时仅做展开/收起过渡 */
 export const DocumentTocPanel = ({
+  open,
   rows,
   activeIndex,
   onToggle,
   onSelect,
   onClose,
 }: {
+  open: boolean
   rows: TocRow[]
   activeIndex: number | null
   onToggle: (index: number) => void
@@ -51,56 +53,62 @@ export const DocumentTocPanel = ({
 }) => {
   const t = useTranslate()
   return (
-    <aside className={styles.panel} aria-label={t('filesToc')}>
-      <div className={styles.panelHeader}>
-        <div className={styles.panelTitle}>{t('filesToc')}</div>
-        <IconButton
-          icon={<IconCloseOutline16 />}
-          tooltip={t('filesTocClose')}
-          tooltipPlacement="bottom"
-          onClick={onClose}
-        />
-      </div>
-      <nav className={styles.panelList}>
-        {rows.map((row) => {
-          const { node } = row
-          const active = node.index === activeIndex
-          const collapseLabel = row.collapsed
-            ? t('filesTocExpandSection')
-            : t('filesTocCollapseSection')
-          return (
-            <div
-              key={node.index}
-              className={styles.panelRow}
-              style={{ paddingLeft: `${8 + Math.min(row.level, 5) * 14}px` }}
-            >
-              {row.hasChildren ? (
+    <aside
+      className={clsx(styles.panel, open && styles.panelOpen)}
+      aria-label={t('filesToc')}
+      aria-hidden={!open}
+    >
+      <div className={styles.panelInner}>
+        <div className={styles.panelHeader}>
+          <div className={styles.panelTitle}>{t('filesToc')}</div>
+          <IconButton
+            icon={<IconCloseOutline16 />}
+            tooltip={t('filesTocClose')}
+            tooltipPlacement="bottom"
+            onClick={onClose}
+          />
+        </div>
+        <nav className={styles.panelList}>
+          {rows.map((row) => {
+            const { node } = row
+            const active = node.index === activeIndex
+            const collapseLabel = row.collapsed
+              ? t('filesTocExpandSection')
+              : t('filesTocCollapseSection')
+            return (
+              <div
+                key={node.index}
+                className={styles.panelRow}
+                style={{ paddingLeft: `${8 + Math.min(row.level, 5) * 14}px` }}
+              >
+                {row.hasChildren ? (
+                  <button
+                    type="button"
+                    className={styles.collapseButton}
+                    aria-label={collapseLabel}
+                    aria-expanded={!row.collapsed}
+                    title={collapseLabel}
+                    onClick={() => onToggle(node.index)}
+                  >
+                    {row.collapsed ? <IconChevronRightOutline14 /> : <IconChevronDownOutline14 />}
+                  </button>
+                ) : (
+                  <span className={styles.collapsePlaceholder} aria-hidden="true" />
+                )}
                 <button
                   type="button"
-                  className={styles.collapseButton}
-                  aria-label={collapseLabel}
-                  aria-expanded={!row.collapsed}
-                  title={collapseLabel}
-                  onClick={() => onToggle(node.index)}
+                  className={clsx(styles.panelItem, active && styles.panelItemActive)}
+                  title={node.text}
+                  aria-current={active ? 'true' : undefined}
+                  onClick={() => onSelect(node.index)}
                 >
-                  {row.collapsed ? <IconChevronRightOutline14 /> : <IconChevronDownOutline14 />}
+                  {node.text}
                 </button>
-              ) : (
-                <span className={styles.collapsePlaceholder} aria-hidden="true" />
-              )}
-              <button
-                type="button"
-                className={clsx(styles.panelItem, active && styles.panelItemActive)}
-                title={node.text}
-                aria-current={active ? 'true' : undefined}
-                onClick={() => onSelect(node.index)}
-              >
-                {node.text}
-              </button>
-            </div>
-          )
-        })}
-      </nav>
+              </div>
+            )
+          })}
+        </nav>
+      </div>
     </aside>
   )
 }
