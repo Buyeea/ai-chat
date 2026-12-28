@@ -7,6 +7,8 @@ import {
   IconCodeBlockOutline16,
   IconCodeOutline16,
   IconDividerOutline16,
+  IconFileOutline16,
+  IconImageOutline16,
   IconItalicOutline16,
   IconLinkOutline16,
   IconListBulletOutline16,
@@ -44,9 +46,13 @@ const ToolButton = ({
 export const MarkdownEditorToolbar = memo(function MarkdownEditorToolbar({
   onCommand,
   onLink,
+  onInsertImage,
+  onInsertFile,
 }: {
   onCommand: (command: MarkdownFormatCommand) => void
   onLink: (url: string) => void
+  onInsertImage: () => void
+  onInsertFile: () => void
 }) {
   const t = useTranslate()
   const [linkOpen, setLinkOpen] = useState(false)
@@ -140,6 +146,19 @@ export const MarkdownEditorToolbar = memo(function MarkdownEditorToolbar({
             icon={<IconDividerOutline16 />}
             label={t('filesFormatDivider')}
             onClick={() => onCommand('divider')}
+          />
+        </div>
+        <span className={styles.divider} aria-hidden="true" />
+        <div className={styles.group}>
+          <ToolButton
+            icon={<IconImageOutline16 />}
+            label={t('filesFormatInsertImage')}
+            onClick={onInsertImage}
+          />
+          <ToolButton
+            icon={<IconFileOutline16 />}
+            label={t('filesFormatInsertFile')}
+            onClick={onInsertFile}
           />
         </div>
       </div>

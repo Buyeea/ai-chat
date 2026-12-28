@@ -4,6 +4,10 @@
  * 命令直接修改 DOM，之后由 domToMarkdown 还原成 Markdown 草稿。
  */
 
+import { getExtension } from '../../services/attachments.js'
+import { markdownAssetSyntax } from '../../services/files/relativePath.js'
+import { fileIconMarkup } from './FileIcon.js'
+
 export type MarkdownFormatCommand =
   | 'heading1'
   | 'heading2'
@@ -459,4 +463,133 @@ export const insertMarkdownLink = (
     selection.addRange(after)
   }
   return true
+}
+
+/** 可直接行内插入资源岛的块级容器 */
+const INLINE_BLOCK_TAGS = new Set([
+  'P',
+  'LI',
+  'TD',
+  'TH',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'BLOCKQUOTE',
+])
+
+/** 找到选区所在的可直接插入行内节点的容器；代码块内或岛内返回 null */
+const findInlineContainer = (contentRoot: HTMLElement, node: Node): Element | null => {
+  let current = getElement(node)
+  while (current && current !== contentRoot) {
+    if (current.hasAttribute('data-md-island') || current.tagName === 'PRE') {
+      return null
+    }
+    if (INLINE_BLOCK_TAGS.has(current.tagName)) {
+      return current
+    }
+    if (current.tagName === 'DIV' && current.classList.contains('ds-markdown-paragraph')) {
+      return current
+    }
+    current = current.parentElement
+  }
+  return null
+}
+
+const placeCaretAfter = (node: Node, root: HTMLElement) => {
+  root.focus({ preventScroll: true })
+  const selection = window.getSelection()
+  if (!selection) {
+    return
+  }
+  const range = document.createRange()
+  range.setStartAfter(node)
+  range.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+/** 在当前选区处插入不可拆分的行内岛节点，并把光标放到节点之后 */
+const insertInlineIsland = (
+  root: HTMLElement,
+  island: HTMLElement,
+  savedRange?: Range | null
+): boolean => {
+  const range = resolveRange(root, savedRange)
+  if (!range) {
+    return false
+  }
+  if (getElement(range.startContainer)?.closest('[data-md-island]')) {
+    return false
+  }
+  const contentRoot = resolveContentRoot(root)
+  if (!contentRoot.contains(range.startContainer)) {
+    range.selectNodeContents(contentRoot)
+    range.collapse(false)
+  }
+  const container = findInlineContainer(contentRoot, range.startContainer)
+  if (container) {
+    range.deleteContents()
+    range.insertNode(island)
+    placeCaretAfter(island, root)
+    return true
+  }
+  // 不在可内联插入的块内（空文档、代码块后等）：另起一个段落承载岛节点
+  const paragraph = document.createElement('p')
+  paragraph.className = 'ds-markdown-paragraph'
+  paragraph.appendChild(island)
+  const anchor = findTopLevelChild(contentRoot, range.startContainer)
+  if (anchor && anchor.parentNode === contentRoot) {
+    contentRoot.insertBefore(paragraph, anchor.nextSibling)
+  } else {
+    contentRoot.appendChild(paragraph)
+  }
+  placeCaretAfter(island, root)
+  return true
+}
+
+/** 在选区处插入本地图片岛节点：立即显示图片，Markdown 源码由 data-md-src 保留 */
+export const insertMarkdownImage = (
+  root: HTMLElement,
+  name: string,
+  relative: string,
+  src: string,
+  savedRange?: Range | null
+): boolean => {
+  const island = document.createElement('span')
+  island.className = 'ds-markdown-island ds-markdown-image-island'
+  island.setAttribute('data-md-island', 'true')
+  island.setAttribute('data-md-src', markdownAssetSyntax('image', name, relative))
+  island.setAttribute('contenteditable', 'false')
+  const image = document.createElement('img')
+  image.className = 'ds-markdown-local-image'
+  image.src = src
+  image.alt = name
+  image.draggable = false
+  island.appendChild(image)
+  return insertInlineIsland(root, island, savedRange)
+}
+
+/** 在选区处插入本地文件对象标签岛节点：显示文件图标与文件名，点击定位留给预览态处理 */
+export const insertMarkdownFile = (
+  root: HTMLElement,
+  name: string,
+  relative: string,
+  savedRange?: Range | null
+): boolean => {
+  const island = document.createElement('span')
+  island.className = 'ds-markdown-island ds-markdown-file-tag'
+  island.setAttribute('data-md-island', 'true')
+  island.setAttribute('data-md-src', markdownAssetSyntax('file', name, relative))
+  island.setAttribute('contenteditable', 'false')
+  const icon = document.createElement('span')
+  icon.className = 'ds-markdown-file-tag-icon'
+  icon.innerHTML = fileIconMarkup(getExtension(name))
+  const label = document.createElement('span')
+  label.className = 'ds-markdown-file-tag-name'
+  label.textContent = name
+  island.append(icon, label)
+  return insertInlineIsland(root, island, savedRange)
 }

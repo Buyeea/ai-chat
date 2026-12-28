@@ -19,7 +19,7 @@ import type {
 } from 'mdast'
 import { CitationLink } from '../search/CitationLink.js'
 import { CodeBlock } from './CodeBlock.js'
-import { ImageAsLink, Link } from './Link.js'
+import { LocalMarkdownImage, LocalMarkdownLink } from './localAssets.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
 
 /** 可编辑预览传入的原始 Markdown 源文；未传入时渲染结果与普通预览一致 */
@@ -197,7 +197,7 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'image':
       return (
         <Island node={node}>
-          <ImageAsLink node={node} />
+          <LocalMarkdownImage node={node} />
         </Island>
       )
     case 'html':
@@ -211,9 +211,9 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'link':
       return (
         <Island node={node}>
-          <Link node={node}>
+          <LocalMarkdownLink node={node}>
             <MarkdownPhrasingContent nodes={node.children} />
-          </Link>
+          </LocalMarkdownLink>
         </Island>
       )
     case 'strong':

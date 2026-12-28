@@ -1207,6 +1207,76 @@ export const listFileSubdirectories = async (path: string[]): Promise<string[]> 
   }
 }
 
+/** 列出当前存储位置根目录下指定路径的直接子项，供插入图片/文件选择器浏览；失败返回 null */
+export const listLocalDirectory = async (path: string[]): Promise<FileEntry[] | null> => {
+  if (!get().initialized) {
+    await initLocalFiles()
+  }
+  const root = rootHandle
+  if (!root || get().permission !== 'granted') {
+    return null
+  }
+  try {
+    const directory = await getDirectoryByPath(root, path)
+    const entries = await listDirectory(directory)
+    const directories: FileEntry[] = []
+    const files: FileEntry[] = []
+    entries.forEach((entry) => {
+      if (entry.kind === 'directory') {
+        directories.push(entry)
+      } else {
+        files.push(entry)
+      }
+    })
+    directories.sort((a, b) => compareByName(a.name, b.name))
+    files.sort((a, b) => compareByName(a.name, b.name))
+    return [...directories, ...files]
+  } catch {
+    return null
+  }
+}
+
+/** 按当前存储位置根目录下的相对路径读取文件信息；不存在、越界或未授权返回 null */
+export const readLocalFileAtPath = async (
+  path: string[]
+): Promise<{ name: string; handle: FileHandle } | null> => {
+  if (path.length === 0) {
+    return null
+  }
+  if (!get().initialized) {
+    await initLocalFiles()
+  }
+  const root = rootHandle
+  if (!root || get().permission !== 'granted') {
+    return null
+  }
+  try {
+    const directory = await getDirectoryByPath(root, path.slice(0, -1))
+    const name = path[path.length - 1]
+    return { name, handle: await directory.getFileHandle(name) }
+  } catch {
+    return null
+  }
+}
+
+/** 在文件页定位到指定路径所在目录并打开该文件的预览；失败返回 false */
+export const openLocalFileAtPath = async (path: string[]): Promise<boolean> => {
+  if (path.length === 0) {
+    return false
+  }
+  const opened = await openFileDirectoryPath(path.slice(0, -1))
+  if (!opened) {
+    return false
+  }
+  const name = path[path.length - 1]
+  const entry = get().entries.find((item) => item.kind === 'file' && item.name === name)
+  if (!entry) {
+    return false
+  }
+  selectLocalFile(entry)
+  return true
+}
+
 /**
  * 解析话题关联位置对应的目录或文件句柄，供话题时自动携带工作区或文件内容。
  * 当前存储位置与关联不一致、或未授权访问时返回 null。

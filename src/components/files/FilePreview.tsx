@@ -3,6 +3,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
@@ -17,6 +18,7 @@ import {
   type SelectedLocalFile,
 } from '../../services/files/localFiles.js'
 import { getPreviewKind, getPreviewMime, type PreviewKind } from '../../services/files/preview.js'
+import { relativePath } from '../../services/files/relativePath.js'
 import { domToMarkdown } from '../../services/markdown/fromDom.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -32,10 +34,18 @@ import {
   IconRightUpOutline14,
 } from '../base/icons.js'
 import { Markdown } from '../markdown/Markdown.js'
+import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
 import { FileIcon } from './FileIcon.js'
+import {
+  InsertFileDialog,
+  type InsertFileMode,
+  type InsertFileSelection,
+} from './InsertFileDialog.js'
 import { MarkdownEditorToolbar } from './MarkdownEditorToolbar.js'
 import {
   applyMarkdownFormat,
+  insertMarkdownFile,
+  insertMarkdownImage,
   insertMarkdownLink,
   type MarkdownFormatCommand,
 } from './formatMarkdownDom.js'
@@ -120,20 +130,33 @@ const insertPlainText = (text: string) => {
 const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   initial,
   label,
+  baseDir,
   onChange,
   onSave,
 }: {
   initial: string
   label: string
+  /** 当前文档所在目录（相对存储位置根目录），用于计算插入资源的相对路径 */
+  baseDir: string[]
   onChange: (value: string) => void
   onSave: () => void
 }) {
   const t = useTranslate()
   const ref = useRef<HTMLDivElement>(null)
   const savedRangeRef = useRef<Range | null>(null)
+  const insertedUrlsRef = useRef<string[]>([])
+  const [insertMode, setInsertMode] = useState<InsertFileMode | null>(null)
   useEffect(() => {
     ref.current?.focus()
   }, [])
+  useEffect(
+    () => () => {
+      // 编辑器关闭时释放插入图片使用的临时地址
+      insertedUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      insertedUrlsRef.current = []
+    },
+    []
+  )
   useEffect(() => {
     // 切换选区时记住编辑器内的选区，供工具栏在焦点离开编辑器后恢复
     const handleSelectionChange = () => {
@@ -181,6 +204,42 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
       }
     },
     [onChange]
+  )
+  const openImagePicker = useCallback(() => setInsertMode('image'), [])
+  const openFilePicker = useCallback(() => setInsertMode('file'), [])
+  const handlePick = useCallback(
+    (mode: InsertFileMode, selection: InsertFileSelection) => {
+      const el = ref.current
+      if (!el) {
+        return
+      }
+      const relative = relativePath(baseDir, selection.path)
+      if (mode === 'file') {
+        if (insertMarkdownFile(el, selection.name, relative, savedRangeRef.current)) {
+          onChange(domToMarkdown(el))
+        }
+        return
+      }
+      void (async () => {
+        try {
+          const file = await selection.handle.getFile()
+          if (ref.current !== el) {
+            return
+          }
+          const blob = new Blob([file], { type: getPreviewMime(selection.name, file.type) })
+          const src = URL.createObjectURL(blob)
+          if (!insertMarkdownImage(el, selection.name, relative, src, savedRangeRef.current)) {
+            URL.revokeObjectURL(src)
+            return
+          }
+          insertedUrlsRef.current.push(src)
+          onChange(domToMarkdown(el))
+        } catch {
+          showToast({ key: 'filesOperationFailed', type: 'error' })
+        }
+      })()
+    },
+    [baseDir, onChange]
   )
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLDivElement>) => {
@@ -236,7 +295,12 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   )
   return (
     <>
-      <MarkdownEditorToolbar onCommand={handleCommand} onLink={handleLink} />
+      <MarkdownEditorToolbar
+        onCommand={handleCommand}
+        onLink={handleLink}
+        onInsertImage={openImagePicker}
+        onInsertFile={openFilePicker}
+      />
       <div
         ref={ref}
         className={clsx(styles.markdownArea, styles.markdownAreaEditing)}
@@ -259,6 +323,17 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
           disableLink={false}
         />
       </div>
+      {insertMode ? (
+        <InsertFileDialog
+          mode={insertMode}
+          onClose={() => setInsertMode(null)}
+          onSelect={(selection) => {
+            const mode = insertMode
+            setInsertMode(null)
+            handlePick(mode, selection)
+          }}
+        />
+      ) : null}
     </>
   )
 })
@@ -327,6 +402,12 @@ export const FilePreview = ({
   const bodyRef = useRef<HTMLDivElement>(null)
   const urlRef = useRef<string | null>(null)
   const saveRef = useRef<() => void>(() => {})
+  // 文件预览页内 Markdown 的本地相对路径解析器：预览态可点击文件标签打开，编辑态只负责显示
+  const localResolver = useMemo(
+    () => createLocalMarkdownResolver(path, locationId),
+    [locationId, path]
+  )
+  const editorResolver = useMemo(() => ({ resolve: localResolver.resolve }), [localResolver])
 
   const updateDraft = useCallback((value: string) => {
     setEditing((prev) => {
@@ -534,6 +615,7 @@ export const FilePreview = ({
               key={`edit-${activeEdit.key}`}
               initial={activeEdit.initial}
               label={t('filesEditorLabel')}
+              baseDir={path}
               onChange={updateDraft}
               onSave={requestSave}
             />
@@ -732,9 +814,11 @@ export const FilePreview = ({
           </div>
         ) : null}
       </div>
-      <div ref={bodyRef} className={styles.previewBody} data-preview-body="true">
-        {renderBody()}
-      </div>
+      <LocalMarkdownContext.Provider value={activeEdit ? editorResolver : localResolver}>
+        <div ref={bodyRef} className={styles.previewBody} data-preview-body="true">
+          {renderBody()}
+        </div>
+      </LocalMarkdownContext.Provider>
     </div>
   )
 }

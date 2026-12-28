@@ -934,3 +934,31 @@ export const IconDividerOutline16 = () => (
     />
   </svg>
 )
+
+/** 格式工具：插入图片 */
+export const IconImageOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" strokeWidth={1.4} />
+    <circle cx="5.7" cy="6" r="1.1" fill="currentColor" />
+    <path
+      d="M2.6 11.6 6 8.3l2.4 2.3 1.8-1.7 3.2 3"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 格式工具：插入文件 */
+export const IconFileOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M4 2.2h5l3 3v8.6H4V2.2Z"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinejoin="round"
+    />
+    <path d="M9 2.4v3h3" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+  </svg>
+)
