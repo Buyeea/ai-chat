@@ -1027,7 +1027,7 @@ export const FilePreview = ({
             onClose={() => setTocOpen(false)}
           />
         ) : null}
-        <div className={clsx(styles.documentMain, showTrigger && styles.documentMainWithTrigger)}>
+        <div className={styles.documentMain}>
           {showTrigger ? (
             <DocumentTocTrigger editing={editingMode} onOpen={() => setTocOpen(true)} />
           ) : null}

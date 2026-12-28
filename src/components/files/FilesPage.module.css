@@ -494,7 +494,7 @@
   padding: 16px 24px 24px;
 }
 
-/* Markdown 文档正文：取消外层内边距，目录标签贴正文左缘，展开面板可向上覆盖标题栏旁区域 */
+/* Markdown 文档正文：取消外层内边距，目录标签浮在正文左侧不占位，展开面板向左覆盖文件目录侧边栏 */
 .previewBodyDocument {
   padding: 0;
 }
@@ -515,12 +515,7 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
-  padding: 16px 24px 24px;
-}
-
-/* 收起目录时给左侧竖向目录标签留出位置，避免遮挡正文开头 */
-.documentMainWithTrigger {
-  padding-left: 42px;
+  padding: 16px 24px 24px 32px;
 }
 
 .previewHint {
