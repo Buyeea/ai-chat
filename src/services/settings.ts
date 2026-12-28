@@ -63,7 +63,7 @@ export type FilesLastView = {
   mobileView: 'list' | 'preview'
 }
 
-/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型、文件页上次位置 */
+/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型、文件页上次位置与话题侧边栏宽度/收起状态 */
 type Settings = {
   locale: Locale
   themePreference: ThemePreference
@@ -82,6 +82,8 @@ type Settings = {
   siderCollapsed: boolean
   /** 文件页右侧话题侧边栏宽度；0 表示使用默认自适应宽度 */
   filesPanelWidth: number
+  /** 文件页右侧话题侧边栏是否收起 */
+  filesTopicCollapsed: boolean
   providers: Provider[]
   models: ModelConfig[]
   /** 各话题选用的模型卡片 id；键为话题 id，'' 是尚未发送的新话题。未选择时回落到默认模型 */
@@ -103,6 +105,7 @@ const KEYS = {
   search: 'topic-demo:search',
   siderCollapsed: 'topic-demo:sider-collapsed',
   filesPanelWidth: 'topic-demo:files-panel-width',
+  filesTopicCollapsed: 'topic-demo:files-topic-collapsed',
   filesLastView: 'topic-demo:files-last-view',
   providers: 'topic-demo:providers',
   models: 'topic-demo:models',
@@ -447,6 +450,7 @@ export const useSettings = create<Settings>(() => {
     search: read(KEYS.search) === 'true',
     siderCollapsed: read(KEYS.siderCollapsed) === 'true',
     filesPanelWidth: initialFilesPanelWidth(),
+    filesTopicCollapsed: read(KEYS.filesTopicCollapsed) === 'true',
     providers,
     models: stored.models,
     topicModelIds: readTopicModels(),
@@ -519,6 +523,12 @@ export const setFilesPanelWidth = (filesPanelWidth: number) => {
     Number.isFinite(filesPanelWidth) && filesPanelWidth > 0 ? Math.round(filesPanelWidth) : 0
   write(KEYS.filesPanelWidth, width > 0 ? String(width) : null)
   useSettings.setState({ filesPanelWidth: width })
+}
+
+/** 收起或展开文件页右侧话题侧边栏 */
+export const setFilesTopicCollapsed = (filesTopicCollapsed: boolean) => {
+  write(KEYS.filesTopicCollapsed, String(filesTopicCollapsed))
+  useSettings.setState({ filesTopicCollapsed })
 }
 
 /** 记录或清空文件页上次退出时的位置 */

@@ -1,4 +1,4 @@
-import type { DirectoryHandle, EntryHandle, FileEntry } from './types.js'
+import type { DirectoryHandle, EntryHandle, FileEntry, FileHandle } from './types.js'
 
 /** 文件名非法字符：与 Windows 文件系统限制一致 */
 const INVALID_NAME_CHARS = /[\\/:*?"<>|]/
@@ -63,6 +63,19 @@ export const uniqueName = (names: string[], desired: string, kind: FileEntry['ki
   return candidate
 }
 
+/** 通过已有文件句柄覆盖写回内容；写入完成后 close 才会落盘 */
+export const writeFileHandle = async (
+  handle: FileHandle,
+  data: Blob | BufferSource | string
+): Promise<void> => {
+  const writable = await handle.createWritable()
+  try {
+    await writable.write(data)
+  } finally {
+    await writable.close()
+  }
+}
+
 /** 写入文件内容：新建或覆盖指定名称的文件 */
 export const writeFileToDirectory = async (
   directory: DirectoryHandle,
@@ -70,12 +83,7 @@ export const writeFileToDirectory = async (
   data: Blob | BufferSource | string
 ) => {
   const handle = await directory.getFileHandle(name, { create: true })
-  const writable = await handle.createWritable()
-  try {
-    await writable.write(data)
-  } finally {
-    await writable.close()
-  }
+  await writeFileHandle(handle, data)
   return handle
 }
 

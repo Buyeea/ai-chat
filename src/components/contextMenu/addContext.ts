@@ -8,6 +8,7 @@ import { createFileLink, matchesFileLink } from '../../services/files/fileLink.j
 import { useLocalFiles } from '../../services/files/localFiles.js'
 import { showToast } from '../base/toastState.js'
 import { openFileTopicDrawer } from '../../app/fileTopicDrawer.js'
+import { setFilesTopicCollapsed } from '../../services/settings.js'
 import { showMobileTopic } from '../../app/mobileView.js'
 import { getTab, setTab } from '../../app/tabState.js'
 import { isMobileViewport } from '../../app/viewport.js'
@@ -33,7 +34,7 @@ const resolveAddContextTarget = (): { topicId: string | null; reveal: () => void
       .topics.filter((topic) => matchesFileLink(topic.fileLink, scope))
     return {
       topicId: linked[0]?.id ?? null,
-      reveal: mobile ? openFileTopicDrawer : () => {},
+      reveal: mobile ? openFileTopicDrawer : () => setFilesTopicCollapsed(false),
     }
   }
   // 话题输入框不在当前页面（移动端话题清单、发现页等）：切到话题页显示输入框

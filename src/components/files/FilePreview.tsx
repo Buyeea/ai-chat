@@ -1,17 +1,33 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useTranslate } from '../../i18n/index.js'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { useTranslate, type TranslationMessage } from '../../i18n/index.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
-import { useLocalFiles, type SelectedLocalFile } from '../../services/files/localFiles.js'
+import {
+  saveLocalFile,
+  useLocalFiles,
+  type SelectedLocalFile,
+} from '../../services/files/localFiles.js'
 import { getPreviewKind, getPreviewMime, type PreviewKind } from '../../services/files/preview.js'
+import { domToMarkdown } from '../../services/markdown/fromDom.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
+import { showToast } from '../base/toastState.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
 import { fileEntryContext, fileSelectionContext } from '../../services/topic/context.js'
 import {
   IconChevronLeftOutline20,
   IconCloseOutline16,
   IconDownloadOutline16,
+  IconEditOutline16,
   IconFolderOutline20,
   IconRightUpOutline14,
 } from '../base/icons.js'
@@ -19,8 +35,25 @@ import { Markdown } from '../markdown/Markdown.js'
 import { FileIcon } from './FileIcon.js'
 import styles from './FilesPage.module.css'
 
-/** 文本类预览的最大体积，超过后只提供新窗口打开与下载 */
+/** 文本类预览与编辑的最大体积，超过后只提供新窗口打开与下载 */
 const TEXT_PREVIEW_MAX_BYTES = 2 * 1024 * 1024
+
+/** 未保存的编辑草稿：按存储位置、目录与文件名记录，切换文件或页面后回来仍可继续保存或放弃 */
+const fileDrafts = new Map<string, string>()
+
+const draftKey = (locationId: string, path: string[], name: string) =>
+  `${locationId}|${path.join('/')}|${name}`
+
+if (typeof window !== 'undefined') {
+  // 有未保存的草稿时，刷新或关闭页面前由浏览器提示确认
+  window.addEventListener('beforeunload', (event) => {
+    if (fileDrafts.size === 0) {
+      return
+    }
+    event.preventDefault()
+    event.returnValue = ''
+  })
+}
 
 type PreviewState = {
   file: SelectedLocalFile
@@ -30,6 +63,20 @@ type PreviewState = {
   text?: string
   size?: number
   tooLarge?: boolean
+}
+
+type EditState = {
+  /** 正在编辑的文件键，切换文件后不匹配的编辑状态不展示 */
+  key: string
+  /** 进入编辑时用于渲染的初始内容；编辑过程中保持不变，避免重建预览破坏光标 */
+  initial: string
+  /** 当前草稿 */
+  draft: string
+  /** 编辑前文件中已保存的内容，用于判断是否有改动 */
+  base: string
+  kind: 'markdown' | 'text'
+  saving: boolean
+  error: TranslationMessage | null
 }
 
 const openInNewTab = (url: string) => {
@@ -51,9 +98,144 @@ const downloadFile = (url: string, name: string) => {
   link.remove()
 }
 
+/** 以纯文本方式粘贴，避免把外部富文本格式带进预览 DOM */
+const insertPlainText = (text: string) => {
+  try {
+    return document.execCommand('insertText', false, text)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Markdown 可编辑预览：保持渲染后的样式，直接在预览 DOM 上编辑；
+ * 每次输入由 DOM 还原出 Markdown 草稿交给外层保存。
+ */
+const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
+  initial,
+  label,
+  onChange,
+  onSave,
+}: {
+  initial: string
+  label: string
+  onChange: (value: string) => void
+  onSave: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.focus()
+  }, [])
+  const handleInput = useCallback(() => {
+    if (ref.current) {
+      onChange(domToMarkdown(ref.current))
+    }
+  }, [onChange])
+  const handlePaste = useCallback(
+    (event: ClipboardEvent<HTMLDivElement>) => {
+      event.preventDefault()
+      const text = event.clipboardData.getData('text/plain')
+      const el = ref.current
+      if (!text || !el) {
+        return
+      }
+      if (!insertPlainText(text)) {
+        const selection = window.getSelection()
+        if (!selection || selection.rangeCount === 0) {
+          return
+        }
+        const range = selection.getRangeAt(0)
+        if (!el.contains(range.commonAncestorContainer)) {
+          return
+        }
+        range.deleteContents()
+        const node = document.createTextNode(text)
+        range.insertNode(node)
+        range.setStartAfter(node)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+      }
+      onChange(domToMarkdown(el))
+    },
+    [onChange]
+  )
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        onSave()
+      }
+    },
+    [onSave]
+  )
+  return (
+    <div
+      ref={ref}
+      className={clsx(styles.markdownArea, styles.markdownAreaEditing)}
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck={false}
+      role="textbox"
+      aria-multiline="true"
+      aria-label={label}
+      onInput={handleInput}
+      onPaste={handlePaste}
+      onKeyDown={handleKeyDown}
+      onDrop={(event) => event.preventDefault()}
+    >
+      <Markdown
+        content={initial}
+        source={initial}
+        loading={false}
+        cacheKey="file-editor"
+        disableLink={false}
+      />
+    </div>
+  )
+})
+
+/** 纯文本 / 代码文件编辑：与预览一致的等宽区域，用文本域承载以完整保留空白与换行 */
+const TextInplaceEditor = memo(function TextInplaceEditor({
+  value,
+  label,
+  onChange,
+  onSave,
+}: {
+  value: string
+  label: string
+  onChange: (value: string) => void
+  onSave: () => void
+}) {
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        onSave()
+      }
+    },
+    [onSave]
+  )
+  return (
+    <div className={clsx(styles.codeArea, styles.codeAreaEditing)}>
+      <textarea
+        className={styles.codeEditor}
+        value={value}
+        aria-label={label}
+        autoFocus
+        spellCheck={false}
+        wrap="off"
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={handleKeyDown}
+      />
+    </div>
+  )
+})
+
 /**
  * 文件预览：读取选中的本机文件，按类型展示图片、PDF、文本/代码、Markdown、音频与视频；
  * 其余类型或过大的文本显示文件信息并提供新窗口打开、下载。
+ * 可写位置中的文本与 Markdown 支持在预览样式下直接编辑并写回文件，未保存的草稿在切换文件后保留。
  */
 export const FilePreview = ({
   onBack,
@@ -68,17 +250,47 @@ export const FilePreview = ({
 }) => {
   const t = useTranslate()
   const selected = useLocalFiles((state) => state.selected)
+  const locationId = useLocalFiles((state) => state.locationId)
+  const path = useLocalFiles((state) => state.path)
+  const writable = useLocalFiles((state) => state.writable)
   const [preview, setPreview] = useState<PreviewState | null>(null)
+  const [editing, setEditing] = useState<EditState | null>(null)
+  const [renderRevision, setRenderRevision] = useState(0)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const urlRef = useRef<string | null>(null)
+  const saveRef = useRef<() => void>(() => {})
+
+  const updateDraft = useCallback((value: string) => {
+    setEditing((prev) => {
+      if (!prev) {
+        return prev
+      }
+      if (value === prev.base) {
+        fileDrafts.delete(prev.key)
+      } else {
+        fileDrafts.set(prev.key, value)
+      }
+      if (prev.draft === value && prev.error === null) {
+        return prev
+      }
+      return { ...prev, draft: value, error: null }
+    })
+  }, [])
+
+  const requestSave = useCallback(() => {
+    saveRef.current()
+  }, [])
 
   useEffect(() => {
+    setEditing(null)
     if (!selected) {
       setPreview(null)
       return
     }
     let active = true
-    let createdUrl: string | null = null
     const kind = getPreviewKind(selected.name)
+    const state = useLocalFiles.getState()
+    const key = draftKey(state.locationId, state.path, selected.name)
     setPreview({ file: selected, kind, status: 'loading' })
     const run = async () => {
       try {
@@ -89,13 +301,17 @@ export const FilePreview = ({
         const mime = getPreviewMime(selected.name, file.type)
         // 复制成带正确 MIME 的 Blob，部分系统给不出本机文件的类型
         const blob = file.slice(0, file.size, mime)
-        createdUrl = URL.createObjectURL(blob)
+        const url = URL.createObjectURL(blob)
+        if (urlRef.current) {
+          URL.revokeObjectURL(urlRef.current)
+        }
+        urlRef.current = url
         if ((kind === 'text' || kind === 'markdown') && file.size > TEXT_PREVIEW_MAX_BYTES) {
           setPreview({
             file: selected,
             kind,
             status: 'ready',
-            url: createdUrl,
+            url,
             size: file.size,
             tooLarge: true,
           })
@@ -109,10 +325,27 @@ export const FilePreview = ({
           file: selected,
           kind,
           status: 'ready',
-          url: createdUrl,
+          url,
           text,
           size: file.size,
         })
+        // 该文件有未保存的草稿时直接回到编辑状态，继续保存或放弃
+        if (text !== undefined) {
+          const draft = fileDrafts.get(key)
+          if (draft === text) {
+            fileDrafts.delete(key)
+          } else if (draft !== undefined) {
+            setEditing({
+              key,
+              initial: draft,
+              draft,
+              base: text,
+              kind: kind === 'markdown' ? 'markdown' : 'text',
+              saving: false,
+              error: null,
+            })
+          }
+        }
       } catch {
         if (active) {
           setPreview({ file: selected, kind, status: 'error' })
@@ -122,8 +355,9 @@ export const FilePreview = ({
     void run()
     return () => {
       active = false
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl)
+      if (urlRef.current) {
+        URL.revokeObjectURL(urlRef.current)
+        urlRef.current = null
       }
     }
   }, [selected])
@@ -142,17 +376,115 @@ export const FilePreview = ({
   }
 
   const current = preview?.file === selected ? preview : null
+  const editKey = draftKey(locationId, path, selected.name)
+  const activeEdit = editing && editing.key === editKey ? editing : null
+  const dirty = activeEdit !== null && activeEdit.draft !== activeEdit.base
+  const editable =
+    activeEdit === null &&
+    writable &&
+    current?.status === 'ready' &&
+    !current.tooLarge &&
+    (current.kind === 'text' || current.kind === 'markdown')
   const ext = getExtension(selected.name)
-  const meta = [ext, current?.size === undefined ? '' : formatSize(current.size)]
+  const baseMeta = [ext, current?.size === undefined ? '' : formatSize(current.size)]
     .filter(Boolean)
     .join(' ')
+  const meta = dirty ? `${baseMeta}${baseMeta ? ' · ' : ''}${t('filesUnsaved')}` : baseMeta
   const fallback =
     current?.status === 'ready' && (current.tooLarge || current.kind === 'unsupported')
   const actionUrl = current?.status === 'ready' && current.url && !fallback ? current.url : null
   const markFailed = () =>
     setPreview((prev) => (prev && prev.file === selected ? { ...prev, status: 'error' } : prev))
 
+  const startEdit = () => {
+    if (!current || current.text === undefined) {
+      return
+    }
+    setEditing({
+      key: editKey,
+      initial: current.text,
+      draft: current.text,
+      base: current.text,
+      kind: current.kind === 'markdown' ? 'markdown' : 'text',
+      saving: false,
+      error: null,
+    })
+  }
+
+  const cancelEdit = () => {
+    if (!activeEdit || activeEdit.saving) {
+      return
+    }
+    fileDrafts.delete(activeEdit.key)
+    setEditing(null)
+    // 直接编辑时已改动过预览 DOM，重新挂载以恢复为文件内容
+    setRenderRevision((revision) => revision + 1)
+  }
+
+  const saveEdit = async () => {
+    if (!activeEdit || !current || !dirty || activeEdit.saving) {
+      return
+    }
+    const { key } = activeEdit
+    const content = activeEdit.draft
+    const target: SelectedLocalFile = current.file
+    setEditing((prev) => (prev && prev.key === key ? { ...prev, saving: true, error: null } : prev))
+    const result = await saveLocalFile(target, content)
+    if (result) {
+      setEditing((prev) =>
+        prev && prev.key === key ? { ...prev, saving: false, error: result } : prev
+      )
+      return
+    }
+    fileDrafts.delete(key)
+    setEditing((prev) => (prev && prev.key === key ? null : prev))
+    setRenderRevision((revision) => revision + 1)
+    showToast({ key: 'filesSaved' })
+    // 仍停留在该文件时同步刷新预览文本、大小与 blob 地址，供继续查看、打开或下载
+    if (useLocalFiles.getState().selected === target) {
+      const blob = new Blob([content], { type: getPreviewMime(target.name) })
+      const url = URL.createObjectURL(blob)
+      if (urlRef.current) {
+        URL.revokeObjectURL(urlRef.current)
+      }
+      urlRef.current = url
+      setPreview((prev) =>
+        prev && prev.file === target ? { ...prev, text: content, size: blob.size, url } : prev
+      )
+    }
+  }
+  saveRef.current = () => {
+    void saveEdit()
+  }
+
   const renderBody = () => {
+    if (activeEdit) {
+      return (
+        <>
+          {activeEdit.kind === 'markdown' ? (
+            <MarkdownInplaceEditor
+              key={`edit-${activeEdit.key}`}
+              initial={activeEdit.initial}
+              label={t('filesEditorLabel')}
+              onChange={updateDraft}
+              onSave={requestSave}
+            />
+          ) : (
+            <TextInplaceEditor
+              value={activeEdit.draft}
+              label={t('filesEditorLabel')}
+              onChange={updateDraft}
+              onSave={requestSave}
+            />
+          )}
+          {activeEdit.error ? (
+            <div className={styles.editorError} role="alert">
+              {t(activeEdit.error.key, activeEdit.error.params)}
+            </div>
+          ) : null}
+        </>
+      )
+    }
     if (!current || current.status === 'loading') {
       return <div className={styles.previewHint}>{t('filesPreviewLoading')}</div>
     }
@@ -201,6 +533,7 @@ export const FilePreview = ({
         return (
           <div className={styles.markdownArea}>
             <Markdown
+              key={`view-${renderRevision}-${selected.name}`}
               content={text ?? ''}
               loading={false}
               cacheKey={selected.name}
@@ -270,33 +603,64 @@ export const FilePreview = ({
           </div>
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}
         </div>
-        {actionUrl || topicEntry || onClose ? (
-          <div className={styles.previewActions}>
-            {topicEntry}
-            {actionUrl ? (
+        {activeEdit || actionUrl || topicEntry || onClose ? (
+          <div className={clsx(styles.previewActions, activeEdit && styles.previewActionsEditing)}>
+            {activeEdit ? (
               <>
-                <IconButton
-                  icon={<IconRightUpOutline14 />}
-                  tooltip={t('filesOpenInNewTab')}
-                  tooltipPlacement="bottom"
-                  onClick={() => openInNewTab(actionUrl)}
-                />
-                <IconButton
-                  icon={<IconDownloadOutline16 />}
-                  tooltip={t('filesDownload')}
-                  tooltipPlacement="bottom"
-                  onClick={() => downloadFile(actionUrl, selected.name)}
-                />
+                <Button
+                  variant="outlined"
+                  size="s"
+                  disabled={activeEdit.saving}
+                  onClick={cancelEdit}
+                >
+                  {t('cancel')}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="s"
+                  disabled={!dirty || activeEdit.saving}
+                  onClick={() => void saveEdit()}
+                >
+                  {activeEdit.saving ? t('filesSaving') : t('filesSaveAction')}
+                </Button>
               </>
-            ) : null}
-            {onClose ? (
-              <IconButton
-                icon={<IconCloseOutline16 />}
-                tooltip={t('close')}
-                tooltipPlacement="bottom"
-                onClick={onClose}
-              />
-            ) : null}
+            ) : (
+              <>
+                {topicEntry}
+                {editable ? (
+                  <IconButton
+                    icon={<IconEditOutline16 />}
+                    tooltip={t('filesEdit')}
+                    tooltipPlacement="bottom"
+                    onClick={startEdit}
+                  />
+                ) : null}
+                {actionUrl ? (
+                  <>
+                    <IconButton
+                      icon={<IconRightUpOutline14 />}
+                      tooltip={t('filesOpenInNewTab')}
+                      tooltipPlacement="bottom"
+                      onClick={() => openInNewTab(actionUrl)}
+                    />
+                    <IconButton
+                      icon={<IconDownloadOutline16 />}
+                      tooltip={t('filesDownload')}
+                      tooltipPlacement="bottom"
+                      onClick={() => downloadFile(actionUrl, selected.name)}
+                    />
+                  </>
+                ) : null}
+                {onClose ? (
+                  <IconButton
+                    icon={<IconCloseOutline16 />}
+                    tooltip={t('close')}
+                    tooltipPlacement="bottom"
+                    onClick={onClose}
+                  />
+                ) : null}
+              </>
+            )}
           </div>
         ) : null}
       </div>

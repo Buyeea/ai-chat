@@ -46,13 +46,34 @@ const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
   }, [input, isInline, katex])
 }
 
-export const MathBlock = memo(function MathBlock({ value }: { value: string }) {
+export const MathBlock = memo(function MathBlock({
+  value,
+  islandSource,
+}: {
+  value: string
+  /** 可编辑预览传入的原始源码；传入时标记为不可内联编辑的节点 */
+  islandSource?: string
+}) {
   const { html, renderMode } = useMathHtml(value, false)
   if (renderMode === 'fallback') {
-    return <p className="ds-markdown-paragraph">{html}</p>
+    return (
+      <p
+        className="ds-markdown-paragraph"
+        data-md-island={islandSource === undefined ? undefined : 'true'}
+        data-md-src={islandSource}
+        contentEditable={islandSource === undefined ? undefined : false}
+      >
+        {html}
+      </p>
+    )
   }
   return (
-    <span className="katex-display ds-markdown-math">
+    <span
+      className="katex-display ds-markdown-math"
+      data-md-island={islandSource === undefined ? undefined : 'true'}
+      data-md-src={islandSource}
+      contentEditable={islandSource === undefined ? undefined : false}
+    >
       <span className="katex" dangerouslySetInnerHTML={{ __html: html }}></span>
     </span>
   )

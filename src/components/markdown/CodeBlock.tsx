@@ -74,10 +74,13 @@ export const CodeBlock = memo(function CodeBlock({
   code,
   infostring,
   loading = false,
+  islandSource,
 }: {
   code: string
   infostring: string
   loading?: boolean
+  /** 可编辑预览传入的原始源码；传入时标记为不可内联编辑的节点 */
+  islandSource?: string
 }) {
   const isMermaid = infostring.toLowerCase() === 'mermaid'
   const [showDiagram, setShowDiagram] = useState(true)
@@ -104,7 +107,12 @@ export const CodeBlock = memo(function CodeBlock({
     return Prism.highlight(code, Prism.languages[name], name)
   }, [code, lang, loaded])
   return (
-    <div className="md-code-block">
+    <div
+      className="md-code-block"
+      data-md-island={islandSource === undefined ? undefined : 'true'}
+      data-md-src={islandSource}
+      contentEditable={islandSource === undefined ? undefined : false}
+    >
       <div className="md-code-block-banner">
         <CodeInfoRow
           code={code}

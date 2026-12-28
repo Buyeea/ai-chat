@@ -30,6 +30,7 @@ import {
   listChildNames,
   removeEntry,
   uniqueName,
+  writeFileHandle,
   writeFileToDirectory,
 } from './fileOps.js'
 import {
@@ -1150,6 +1151,26 @@ export const uploadLocalFiles = async (files: File[]): Promise<TranslationMessag
     }
     touchDirMeta(currentPath())
     await loadDirectory(directory, true)
+    return null
+  } catch (error) {
+    return describeOperationError(error)
+  } finally {
+    set({ busy: false })
+  }
+}
+
+/** 保存编辑后的文本：写回文件并静默刷新当前目录列表中的大小与修改时间 */
+export const saveLocalFile = async (
+  file: SelectedLocalFile,
+  content: string
+): Promise<TranslationMessage | null> => {
+  set({ busy: true })
+  try {
+    await writeFileHandle(file.handle, content)
+    const directory = currentDirectory()
+    if (directory) {
+      await loadDirectory(directory, true)
+    }
     return null
   } catch (error) {
     return describeOperationError(error)

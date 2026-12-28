@@ -12,6 +12,21 @@
   background-color: var(--dsw-alias-bg-base);
 }
 
+/* 收起后的右侧窄条：保留展开按钮 */
+.panelCollapsed {
+  width: 48px;
+}
+
+.collapsedBar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 48px;
+  padding-top: 11px;
+}
+
 /* 左侧边界的宽度调整拖拽条 */
 .resizer {
   position: absolute;

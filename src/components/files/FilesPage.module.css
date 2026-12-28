@@ -427,6 +427,60 @@
   gap: 4px;
 }
 
+.previewActionsEditing {
+  gap: 8px;
+}
+
+/* 文本 / Markdown 在预览样式下直接编辑 */
+.markdownAreaEditing {
+  cursor: text;
+  outline: none;
+}
+
+.markdownAreaEditing:focus {
+  outline: none;
+}
+
+.markdownAreaEditing [data-md-island] {
+  cursor: default;
+}
+
+.codeAreaEditing {
+  display: flex;
+  overflow: hidden;
+}
+
+.codeAreaEditing:focus-within {
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.codeEditor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--ds-font-family-code);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre;
+  tab-size: 2;
+  resize: none;
+}
+
+.editorError {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
 .previewBody {
   display: flex;
   flex: 1;

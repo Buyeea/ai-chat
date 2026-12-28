@@ -315,6 +315,13 @@ export const IconPanelLeftOutline16 = () => (
   </svg>
 )
 
+/** 右侧面板：与左侧面板同一图标水平翻转 */
+export const IconPanelRightOutline16 = () => (
+  <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
+    <IconPanelLeftOutline16 />
+  </span>
+)
+
 export const IconPaperclipOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path

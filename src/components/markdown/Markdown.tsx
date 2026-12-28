@@ -18,6 +18,7 @@ export const Markdown = memo(function Markdown({
   className,
   disableLink,
   sources,
+  source,
 }: {
   content: string
   loading: boolean
@@ -25,6 +26,8 @@ export const Markdown = memo(function Markdown({
   className?: string
   disableLink: boolean
   sources?: Source[]
+  /** 可选原始 Markdown 源文；传入时为需要原样保留的节点标记源码，供渲染结果直接编辑后还原 */
+  source?: string
 }) {
   const scrollToBottom = useScrollToBottom()
   const throttledMarkdown = useThrottleMarkdownRender(content, loading)
@@ -38,6 +41,7 @@ export const Markdown = memo(function Markdown({
       className={className}
       ast={ast}
       loading={loading}
+      source={source}
       onUpdate={scrollToBottom}
     />
   ) : null
