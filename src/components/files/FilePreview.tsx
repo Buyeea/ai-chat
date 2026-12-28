@@ -8,6 +8,7 @@ import {
   useState,
   type ClipboardEvent,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import { useTranslate, type TranslationMessage } from '../../i18n/index.js'
@@ -186,6 +187,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
       }
       const changed = applyMarkdownFormat(el, command, savedRangeRef.current, {
         tableColumnLabel: t('filesFormatTableColumn'),
+        todoText: t('filesFormatTodoItem'),
       })
       if (changed) {
         onChange(domToMarkdown(el))
@@ -240,6 +242,27 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
       })()
     },
     [baseDir, onChange]
+  )
+  const handleClick = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      const el = ref.current
+      if (!el) {
+        return
+      }
+      const target = event.target
+      if (!(target instanceof Element)) {
+        return
+      }
+      const checkbox = target.closest('.ds-markdown-task-checkbox')
+      if (!checkbox || !el.contains(checkbox) || !checkbox.closest('.ds-markdown-task-list-item')) {
+        return
+      }
+      const checked = (checkbox.textContent ?? '').includes('☑')
+      checkbox.textContent = checked ? '□  ' : '☑  '
+      el.focus({ preventScroll: true })
+      onChange(domToMarkdown(el))
+    },
+    [onChange]
   )
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLDivElement>) => {
@@ -311,6 +334,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         aria-multiline="true"
         aria-label={label}
         onInput={handleInput}
+        onClick={handleClick}
         onPaste={handlePaste}
         onKeyDown={handleKeyDown}
         onDrop={(event) => event.preventDefault()}

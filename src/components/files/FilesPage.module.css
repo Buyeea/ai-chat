@@ -445,6 +445,11 @@
   cursor: default;
 }
 
+.markdownAreaEditing .ds-markdown-task-checkbox {
+  cursor: pointer;
+  user-select: none;
+}
+
 .codeAreaEditing {
   display: flex;
   overflow: hidden;

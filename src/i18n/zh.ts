@@ -66,6 +66,8 @@ export const zh = {
   filesFormatQuote: '引用',
   filesFormatBulletList: '无序列表',
   filesFormatOrderedList: '有序列表',
+  filesFormatTodo: '插入待办',
+  filesFormatTodoItem: '待办事项',
   filesFormatLink: '插入链接',
   filesFormatLinkPlaceholder: '输入链接地址',
   filesFormatTable: '插入表格',

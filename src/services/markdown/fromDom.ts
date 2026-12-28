@@ -280,6 +280,11 @@ const serializeList = (list: HTMLElement, ordered: boolean): string => {
     index += 1
     const marker = isTask ? `${markerBase}${checked ? '[x]' : '[ ]'} ` : markerBase
     const content = parts.join('\n')
+    if (isTask && !content) {
+      // 空待办用零宽空格占位，保证重新解析时仍识别为待办项
+      items.push(`${marker}\u200b`)
+      return
+    }
     const lines = content ? content.split('\n') : []
     const continuation = ' '.repeat(marker.length)
     let itemText = lines.length > 0 ? marker + lines[0] : marker.trimEnd()

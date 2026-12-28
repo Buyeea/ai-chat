@@ -105,7 +105,9 @@ const List = memo(function List({ node, loading }: { node: ListNode; loading: bo
           <li key={index} className={isTaskItem ? 'ds-markdown-task-list-item' : undefined}>
             {isTaskItem ? (
               // □ U+25A1 / ☑ U+2611
-              <span className="ds-markdown-task-checkbox">{checked ? '☑  ' : '□  '}</span>
+              <span className="ds-markdown-task-checkbox" contentEditable={false}>
+                {checked ? '☑  ' : '□  '}
+              </span>
             ) : null}
             <MarkdownBlockContentOrDefinitionContent nodes={child.children} loading={loading} />
           </li>

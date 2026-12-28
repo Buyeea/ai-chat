@@ -15,6 +15,7 @@ import {
   IconListOrderedOutline16,
   IconQuoteOutline16,
   IconTableOutline16,
+  IconTodoOutline16,
 } from '../base/icons.js'
 import type { MarkdownFormatCommand } from './formatMarkdownDom.js'
 import styles from './MarkdownEditorToolbar.module.css'
@@ -123,6 +124,11 @@ export const MarkdownEditorToolbar = memo(function MarkdownEditorToolbar({
             icon={<IconListOrderedOutline16 />}
             label={t('filesFormatOrderedList')}
             onClick={() => onCommand('orderedList')}
+          />
+          <ToolButton
+            icon={<IconTodoOutline16 />}
+            label={t('filesFormatTodo')}
+            onClick={() => onCommand('todo')}
           />
           <ToolButton
             icon={<IconQuoteOutline16 />}

@@ -19,12 +19,15 @@ export type MarkdownFormatCommand =
   | 'quote'
   | 'bulletList'
   | 'orderedList'
+  | 'todo'
   | 'table'
   | 'divider'
 
 type FormatOptions = {
   /** 插入表格时的列标题前缀 */
   tableColumnLabel?: string
+  /** 插入待办时的默认待办文字 */
+  todoText?: string
 }
 
 /** 可作为块格式目标的标签 */
@@ -377,6 +380,33 @@ const insertDivider = (root: HTMLElement, range: Range): boolean => {
   return true
 }
 
+const insertTodo = (root: HTMLElement, range: Range, rawText: string): boolean => {
+  const list = document.createElement('ul')
+  const item = document.createElement('li')
+  item.className = 'ds-markdown-task-list-item'
+  const checkbox = document.createElement('span')
+  checkbox.className = 'ds-markdown-task-checkbox'
+  checkbox.setAttribute('contenteditable', 'false')
+  checkbox.textContent = '□  '
+  const paragraph = document.createElement('p')
+  paragraph.className = 'ds-markdown-paragraph'
+  const text = document.createTextNode(rawText.trim() || 'To-do')
+  paragraph.appendChild(text)
+  item.append(checkbox, paragraph)
+  list.appendChild(item)
+  insertBlocksAfterSelection(root, range, [list])
+  root.focus({ preventScroll: true })
+  const selection = window.getSelection()
+  if (selection) {
+    // 选中默认待办文字，直接输入即可替换
+    const selected = document.createRange()
+    selected.selectNodeContents(text)
+    selection.removeAllRanges()
+    selection.addRange(selected)
+  }
+  return true
+}
+
 /** 在编辑器选区上执行格式命令，返回是否改动了 DOM */
 export const applyMarkdownFormat = (
   root: HTMLElement,
@@ -406,6 +436,9 @@ export const applyMarkdownFormat = (
   }
   if (command === 'divider') {
     return insertDivider(root, range)
+  }
+  if (command === 'todo') {
+    return insertTodo(root, range, options?.todoText ?? '')
   }
   const block = findFocusBlock(root, range.startContainer)
   if (!block) {

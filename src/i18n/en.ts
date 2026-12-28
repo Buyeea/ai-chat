@@ -72,6 +72,8 @@ export const en = {
   filesFormatQuote: 'Quote',
   filesFormatBulletList: 'Bulleted list',
   filesFormatOrderedList: 'Numbered list',
+  filesFormatTodo: 'Insert to-do',
+  filesFormatTodoItem: 'To-do',
   filesFormatLink: 'Insert link',
   filesFormatLinkPlaceholder: 'Enter link URL',
   filesFormatTable: 'Insert table',

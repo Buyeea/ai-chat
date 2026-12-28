@@ -962,3 +962,25 @@ export const IconFileOutline16 = () => (
     <path d="M9 2.4v3h3" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
   </svg>
 )
+
+/** 格式工具：插入待办 */
+export const IconTodoOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect
+      x="2.2"
+      y="2.2"
+      width="11.6"
+      height="11.6"
+      rx="2.5"
+      stroke="currentColor"
+      strokeWidth={1.4}
+    />
+    <path
+      d="M5.1 8.1 7.1 10.1 11 6"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
