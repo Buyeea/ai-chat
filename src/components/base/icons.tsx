@@ -786,3 +786,151 @@ export const IconMoveOutline16 = () => (
     />
   </svg>
 )
+
+/** 格式工具：加粗 */
+export const IconBoldOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <text
+      x="8"
+      y="12.2"
+      textAnchor="middle"
+      fontFamily="Arial, Helvetica, sans-serif"
+      fontSize="13"
+      fontWeight="700"
+      fill="currentColor"
+    >
+      B
+    </text>
+  </svg>
+)
+
+/** 格式工具：斜体 */
+export const IconItalicOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M5.2 3.2h5.2M5.6 12.8h5.2M9.4 3.2 6.6 12.8"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 格式工具：行内代码 */
+export const IconCodeOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M5.4 4.2 2 8l3.4 3.8M10.6 4.2 14 8l-3.4 3.8M9.2 3.2 6.8 12.8"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 格式工具：代码块 */
+export const IconCodeBlockOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" strokeWidth={1.4} />
+    <path
+      d="M6.4 6 4.8 8l1.6 2M9.6 6l1.6 2-1.6 2"
+      stroke="currentColor"
+      strokeWidth={1.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 格式工具：引用 */
+export const IconQuoteOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M3 3.5v9" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
+    <path
+      d="M6.5 5h6.5M6.5 8h6.5M6.5 11h4.5"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 格式工具：无序列表 */
+export const IconListBulletOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="3" cy="4" r="1.1" fill="currentColor" />
+    <circle cx="3" cy="8" r="1.1" fill="currentColor" />
+    <circle cx="3" cy="12" r="1.1" fill="currentColor" />
+    <path
+      d="M6.5 4h7.2M6.5 8h7.2M6.5 12h7.2"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 格式工具：有序列表 */
+export const IconListOrderedOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <text
+      x="1.4"
+      y="5.6"
+      fontFamily="Arial, Helvetica, sans-serif"
+      fontSize="5.2"
+      fontWeight="600"
+      fill="currentColor"
+    >
+      1
+    </text>
+    <text
+      x="1.4"
+      y="9.6"
+      fontFamily="Arial, Helvetica, sans-serif"
+      fontSize="5.2"
+      fontWeight="600"
+      fill="currentColor"
+    >
+      2
+    </text>
+    <text
+      x="1.4"
+      y="13.6"
+      fontFamily="Arial, Helvetica, sans-serif"
+      fontSize="5.2"
+      fontWeight="600"
+      fill="currentColor"
+    >
+      3
+    </text>
+    <path
+      d="M6.5 4h7.2M6.5 8h7.2M6.5 12h7.2"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 格式工具：表格 */
+export const IconTableOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth={1.4} />
+    <path d="M2 6.2h12M2 9.8h12M6.2 2.5v11M9.8 2.5v11" stroke="currentColor" strokeWidth={1.2} />
+  </svg>
+)
+
+/** 格式工具：分隔线 */
+export const IconDividerOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M2 8h12" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+    <path
+      d="M3 5h10M3 11h10"
+      stroke="currentColor"
+      strokeWidth={1.2}
+      strokeLinecap="round"
+      opacity={0.45}
+    />
+  </svg>
+)

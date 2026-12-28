@@ -33,6 +33,12 @@ import {
 } from '../base/icons.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { FileIcon } from './FileIcon.js'
+import { MarkdownEditorToolbar } from './MarkdownEditorToolbar.js'
+import {
+  applyMarkdownFormat,
+  insertMarkdownLink,
+  type MarkdownFormatCommand,
+} from './formatMarkdownDom.js'
 import styles from './FilesPage.module.css'
 
 /** 文本类预览与编辑的最大体积，超过后只提供新窗口打开与下载 */
@@ -122,15 +128,60 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   onChange: (value: string) => void
   onSave: () => void
 }) {
+  const t = useTranslate()
   const ref = useRef<HTMLDivElement>(null)
+  const savedRangeRef = useRef<Range | null>(null)
   useEffect(() => {
     ref.current?.focus()
+  }, [])
+  useEffect(() => {
+    // 切换选区时记住编辑器内的选区，供工具栏在焦点离开编辑器后恢复
+    const handleSelectionChange = () => {
+      const el = ref.current
+      const selection = window.getSelection()
+      if (!el || !selection || selection.rangeCount === 0) {
+        return
+      }
+      const range = selection.getRangeAt(0)
+      if (el.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange()
+      }
+    }
+    document.addEventListener('selectionchange', handleSelectionChange)
+    return () => document.removeEventListener('selectionchange', handleSelectionChange)
   }, [])
   const handleInput = useCallback(() => {
     if (ref.current) {
       onChange(domToMarkdown(ref.current))
     }
   }, [onChange])
+  const handleCommand = useCallback(
+    (command: MarkdownFormatCommand) => {
+      const el = ref.current
+      if (!el) {
+        return
+      }
+      const changed = applyMarkdownFormat(el, command, savedRangeRef.current, {
+        tableColumnLabel: t('filesFormatTableColumn'),
+      })
+      if (changed) {
+        onChange(domToMarkdown(el))
+      }
+    },
+    [onChange, t]
+  )
+  const handleLink = useCallback(
+    (url: string) => {
+      const el = ref.current
+      if (!el) {
+        return
+      }
+      if (insertMarkdownLink(el, url, savedRangeRef.current)) {
+        onChange(domToMarkdown(el))
+      }
+    },
+    [onChange]
+  )
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLDivElement>) => {
       event.preventDefault()
@@ -162,36 +213,53 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   )
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return
+      }
+      const key = event.key.toLowerCase()
+      if (key === 's') {
         event.preventDefault()
         onSave()
+        return
+      }
+      if (key === 'b') {
+        event.preventDefault()
+        handleCommand('bold')
+        return
+      }
+      if (key === 'i') {
+        event.preventDefault()
+        handleCommand('italic')
       }
     },
-    [onSave]
+    [handleCommand, onSave]
   )
   return (
-    <div
-      ref={ref}
-      className={clsx(styles.markdownArea, styles.markdownAreaEditing)}
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck={false}
-      role="textbox"
-      aria-multiline="true"
-      aria-label={label}
-      onInput={handleInput}
-      onPaste={handlePaste}
-      onKeyDown={handleKeyDown}
-      onDrop={(event) => event.preventDefault()}
-    >
-      <Markdown
-        content={initial}
-        source={initial}
-        loading={false}
-        cacheKey="file-editor"
-        disableLink={false}
-      />
-    </div>
+    <>
+      <MarkdownEditorToolbar onCommand={handleCommand} onLink={handleLink} />
+      <div
+        ref={ref}
+        className={clsx(styles.markdownArea, styles.markdownAreaEditing)}
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={label}
+        onInput={handleInput}
+        onPaste={handlePaste}
+        onKeyDown={handleKeyDown}
+        onDrop={(event) => event.preventDefault()}
+      >
+        <Markdown
+          content={initial}
+          source={initial}
+          loading={false}
+          cacheKey="file-editor"
+          disableLink={false}
+        />
+      </div>
+    </>
   )
 })
 

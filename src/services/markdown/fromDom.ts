@@ -121,6 +121,19 @@ const serializeInline = (parent: Node): string => {
       result += serializeCodeSpan(child.textContent ?? '')
       return
     }
+    if (tag === 'a') {
+      const href = child.getAttribute('href') ?? ''
+      const inner = serializeInline(child).replace(/\n+/g, ' ').trim()
+      if (!href) {
+        result += inner
+        return
+      }
+      const destination = /[\s()<>]/.test(href)
+        ? `<${href.replace(/</g, '%3C').replace(/>/g, '%3E')}>`
+        : href.replace(/[()]/g, (match) => `\\${match}`)
+      result += `[${inner || escapeInlineText(href)}](${destination})`
+      return
+    }
     // 在段落里回车或粘贴时浏览器可能插入 div/p，按换行展开
     if (tag === 'div' || tag === 'p') {
       const inner = serializeInline(child).replace(/^\n+|\n+$/g, '')
@@ -132,7 +145,45 @@ const serializeInline = (parent: Node): string => {
       }
       return
     }
-    result += serializeInline(child)
+    let inner = serializeInline(child)
+    if (inner.trim()) {
+      const { fontStyle, fontWeight } = child.style
+      if (fontStyle === 'italic') {
+        inner = `*${inner}*`
+      }
+      if (fontWeight === 'bold' || Number(fontWeight) >= 600) {
+        inner = `**${inner}**`
+      }
+    }
+    result += inner
+  })
+  return result
+}
+
+/** 取纯文本：把 br 与块容器转成换行，供代码块等纯文本节点还原 */
+const plainTextOf = (parent: Node): string => {
+  let result = ''
+  parent.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      result += normalizeText(child.textContent ?? '')
+      return
+    }
+    if (!isElement(child)) {
+      return
+    }
+    const tag = tagName(child)
+    if (tag === 'br') {
+      result += '\n'
+      return
+    }
+    const block = tag === 'div' || tag === 'p'
+    if (block && result && !result.endsWith('\n')) {
+      result += '\n'
+    }
+    result += plainTextOf(child)
+    if (block && result && !result.endsWith('\n')) {
+      result += '\n'
+    }
   })
   return result
 }
@@ -280,8 +331,14 @@ const serializeBlock = (el: HTMLElement): string => {
     return serializeTable(el)
   }
   if (tag === 'pre') {
-    const text = (el.textContent ?? '').replace(/\n$/, '')
-    return text ? `\`\`\`\n${text}\n\`\`\`` : ''
+    const text = plainTextOf(el).replace(/\n+$/, '')
+    if (!text) {
+      return ''
+    }
+    const fenceRuns = text.match(/^`+/gm) ?? []
+    const longest = fenceRuns.reduce((max, run) => Math.max(max, run.length), 0)
+    const fence = '`'.repeat(Math.max(3, longest + 1))
+    return `${fence}\n${text}\n${fence}`
   }
   if (tag === 'div' || tag === 'section' || tag === 'article') {
     if (hasBlockChild(el)) {
