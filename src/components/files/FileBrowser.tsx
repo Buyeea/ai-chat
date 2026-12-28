@@ -5,7 +5,6 @@ import { getExtension } from '../../services/attachments.js'
 import {
   entryKey,
   goToFileDirectoryLevel,
-  goUpFileDirectory,
   openFileDirectory,
   refreshFileDirectory,
   selectLocalFile,
@@ -19,7 +18,6 @@ import { openAddContextMenu } from '../contextMenu/addContext.js'
 import { fileEntryContext } from '../../services/topic/context.js'
 import {
   IconCheckOutline16,
-  IconChevronLeftOutline20,
   IconChevronRightOutline14,
   IconFolderOutline20,
   IconRefreshOutline16,
@@ -168,15 +166,6 @@ export const FileBrowser = () => {
     <div className={styles.browser}>
       {canBrowse ? (
         <div className={styles.browserHeader}>
-          {path.length > 0 ? (
-            <IconButton
-              size="xs"
-              icon={<IconChevronLeftOutline20 />}
-              tooltip={t('filesGoUp')}
-              tooltipPlacement="bottom"
-              onClick={goUpFileDirectory}
-            />
-          ) : null}
           <div
             ref={pathRef}
             className={styles.browserPath}
