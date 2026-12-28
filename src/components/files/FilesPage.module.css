@@ -494,7 +494,7 @@
   padding: 16px 24px 24px;
 }
 
-/* Markdown 文档正文：左侧目录侧边栏与右侧正文并排，取消外层内边距以让侧边栏贴边 */
+/* Markdown 文档正文：取消外层内边距，目录标签贴正文左缘，展开面板可向上覆盖标题栏旁区域 */
 .previewBodyDocument {
   padding: 0;
 }

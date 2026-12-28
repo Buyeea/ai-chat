@@ -1,4 +1,4 @@
-/* 桌面端文档目录：收起时贴正文左侧的竖向标签、展开后的侧边栏与移动端底部抽屉 */
+/* 桌面端文档目录：收起时贴正文左侧的竖向标签，展开后向左覆盖文件目录侧边栏；另有移动端底部抽屉 */
 
 .trigger {
   position: absolute;
@@ -45,19 +45,34 @@
   letter-spacing: 2px;
 }
 
+/* 展开后从预览区左边界向左覆盖文件目录侧边栏，不挤压正文宽度 */
 .panel {
+  position: absolute;
+  top: -60px;
+  right: 100%;
+  bottom: 0;
+  z-index: 10;
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
   box-sizing: border-box;
-  width: 248px;
-  max-width: 48%;
-  min-width: 180px;
-  height: 100%;
-  min-height: 0;
+  width: 261px;
   overflow: hidden;
   border-right: 1px solid var(--dsw-alias-border-l1);
   background-color: var(--dsw-alias-bg-base);
+  box-shadow: 4px 0 16px rgba(0, 0, 0, 0.08);
+  animation: panelSlideLeft 0.22s ease-out;
+}
+
+@keyframes panelSlideLeft {
+  from {
+    opacity: 0.4;
+    transform: translateX(100%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .panelHeader {

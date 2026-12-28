@@ -1011,7 +1011,7 @@ export const FilePreview = ({
       ? activeEdit.kind === 'markdown'
       : current?.status === 'ready' && !current.tooLarge && current.kind === 'markdown'
 
-  /** Markdown 文档正文：桌面端左侧目录侧边栏与右侧正文并排 */
+  /** Markdown 文档正文：桌面端目录从左侧覆盖文件目录侧边栏，正文保持原有宽度 */
   const renderDocumentLayout = (content: ReactNode, editingMode: boolean) => {
     const showPanel = !isMobile && hasToc && tocOpen
     const showTrigger = !isMobile && hasToc && !tocOpen
