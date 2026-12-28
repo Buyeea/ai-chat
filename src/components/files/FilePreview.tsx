@@ -33,7 +33,6 @@ import {
   IconDownloadOutline16,
   IconEditOutline16,
   IconFolderOutline20,
-  IconRightUpOutline14,
 } from '../base/icons.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
@@ -1134,20 +1133,12 @@ export const FilePreview = ({
                   />
                 ) : null}
                 {actionUrl ? (
-                  <>
-                    <IconButton
-                      icon={<IconRightUpOutline14 />}
-                      tooltip={t('filesOpenInNewTab')}
-                      tooltipPlacement="bottom"
-                      onClick={() => openInNewTab(actionUrl)}
-                    />
-                    <IconButton
-                      icon={<IconDownloadOutline16 />}
-                      tooltip={t('filesDownload')}
-                      tooltipPlacement="bottom"
-                      onClick={() => downloadFile(actionUrl, selected.name)}
-                    />
-                  </>
+                  <IconButton
+                    icon={<IconDownloadOutline16 />}
+                    tooltip={t('filesDownload')}
+                    tooltipPlacement="bottom"
+                    onClick={() => downloadFile(actionUrl, selected.name)}
+                  />
                 ) : null}
                 {onClose ? (
                   <IconButton
