@@ -62,6 +62,8 @@ export const en = {
   filesSaved: 'Saved',
   filesUnsaved: 'Unsaved',
   filesFormatToolbar: 'Formatting toolbar',
+  filesFormatUndo: 'Undo',
+  filesFormatRedo: 'Redo',
   filesFormatHeading1: 'Heading 1',
   filesFormatHeading2: 'Heading 2',
   filesFormatHeading3: 'Heading 3',

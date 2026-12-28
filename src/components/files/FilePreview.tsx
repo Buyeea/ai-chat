@@ -38,6 +38,15 @@ import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
 import { FileIcon } from './FileIcon.js'
 import {
+  canRedoHistory,
+  canUndoHistory,
+  createEditorHistory,
+  recordEditorHistory,
+  redoEditorHistory,
+  undoEditorHistory,
+  type EditorHistory,
+} from './editorHistory.js'
+import {
   InsertFileDialog,
   type InsertFileMode,
   type InsertFileSelection,
@@ -54,6 +63,45 @@ import styles from './FilesPage.module.css'
 
 /** 文本类预览与编辑的最大体积，超过后只提供新窗口打开与下载 */
 const TEXT_PREVIEW_MAX_BYTES = 2 * 1024 * 1024
+
+/** 撤销 / 重做后把光标放到内容末尾，便于继续输入 */
+const focusEditorEnd = (root: HTMLDivElement) => {
+  root.focus({ preventScroll: true })
+  const selection = window.getSelection()
+  if (!selection) {
+    return
+  }
+  const contentRoot = root.querySelector(':scope > .ds-markdown')
+  let target: Element | null = contentRoot
+  while (target) {
+    const last = target.lastElementChild
+    if (!last || last.hasAttribute('data-md-island')) {
+      break
+    }
+    const tag = last.tagName
+    target = last
+    if (tag === 'UL' || tag === 'OL' || tag === 'LI' || tag === 'BLOCKQUOTE' || tag === 'DIV') {
+      continue
+    }
+    if (tag === 'TABLE') {
+      const cell = last.querySelector('td:last-child, th:last-child')
+      if (cell) {
+        target = cell
+      }
+      break
+    }
+    break
+  }
+  const range = document.createRange()
+  if (target) {
+    range.selectNodeContents(target)
+  } else {
+    range.selectNodeContents(root)
+  }
+  range.collapse(false)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
 
 /** 未保存的编辑草稿：按存储位置、目录与文件名记录，切换文件或页面后回来仍可继续保存或放弃 */
 const fileDrafts = new Map<string, string>()
@@ -147,9 +195,21 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   const savedRangeRef = useRef<Range | null>(null)
   const insertedUrlsRef = useRef<string[]>([])
   const [insertMode, setInsertMode] = useState<InsertFileMode | null>(null)
+  const [view, setView] = useState({ content: initial, revision: 0 })
+  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false })
+  const historyRef = useRef<EditorHistory>(createEditorHistory(initial))
   useEffect(() => {
     ref.current?.focus()
   }, [])
+  useEffect(() => {
+    if (view.revision === 0) {
+      return
+    }
+    const el = ref.current
+    if (el) {
+      focusEditorEnd(el)
+    }
+  }, [view.revision])
   useEffect(
     () => () => {
       // 编辑器关闭时释放插入图片使用的临时地址
@@ -174,11 +234,55 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
     document.addEventListener('selectionchange', handleSelectionChange)
     return () => document.removeEventListener('selectionchange', handleSelectionChange)
   }, [])
+  const syncHistoryState = useCallback(() => {
+    const history = historyRef.current
+    const canUndo = canUndoHistory(history)
+    const canRedo = canRedoHistory(history)
+    setHistoryState((prev) =>
+      prev.canUndo === canUndo && prev.canRedo === canRedo ? prev : { canUndo, canRedo }
+    )
+  }, [])
+  const recordHistory = useCallback(
+    (value: string, typing: boolean) => {
+      recordEditorHistory(historyRef.current, value, typing, Date.now())
+      syncHistoryState()
+    },
+    [syncHistoryState]
+  )
+  const commitChange = useCallback(
+    (el: HTMLDivElement, typing = false) => {
+      const value = domToMarkdown(el)
+      recordHistory(value, typing)
+      onChange(value)
+    },
+    [onChange, recordHistory]
+  )
+  const applyHistoryContent = useCallback(
+    (content: string) => {
+      // 重新挂载渲染组件以恢复快照对应的 DOM
+      setView((prev) => ({ content, revision: prev.revision + 1 }))
+      syncHistoryState()
+      onChange(content)
+    },
+    [onChange, syncHistoryState]
+  )
+  const undo = useCallback(() => {
+    const content = undoEditorHistory(historyRef.current)
+    if (content !== null) {
+      applyHistoryContent(content)
+    }
+  }, [applyHistoryContent])
+  const redo = useCallback(() => {
+    const content = redoEditorHistory(historyRef.current)
+    if (content !== null) {
+      applyHistoryContent(content)
+    }
+  }, [applyHistoryContent])
   const handleInput = useCallback(() => {
     if (ref.current) {
-      onChange(domToMarkdown(ref.current))
+      commitChange(ref.current, true)
     }
-  }, [onChange])
+  }, [commitChange])
   const handleCommand = useCallback(
     (command: MarkdownFormatCommand) => {
       const el = ref.current
@@ -190,10 +294,10 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         todoText: t('filesFormatTodoItem'),
       })
       if (changed) {
-        onChange(domToMarkdown(el))
+        commitChange(el)
       }
     },
-    [onChange, t]
+    [commitChange, t]
   )
   const handleLink = useCallback(
     (url: string) => {
@@ -202,10 +306,10 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         return
       }
       if (insertMarkdownLink(el, url, savedRangeRef.current)) {
-        onChange(domToMarkdown(el))
+        commitChange(el)
       }
     },
-    [onChange]
+    [commitChange]
   )
   const openImagePicker = useCallback(() => setInsertMode('image'), [])
   const openFilePicker = useCallback(() => setInsertMode('file'), [])
@@ -218,7 +322,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
       const relative = relativePath(baseDir, selection.path)
       if (mode === 'file') {
         if (insertMarkdownFile(el, selection.name, relative, savedRangeRef.current)) {
-          onChange(domToMarkdown(el))
+          commitChange(el)
         }
         return
       }
@@ -235,13 +339,13 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
             return
           }
           insertedUrlsRef.current.push(src)
-          onChange(domToMarkdown(el))
+          commitChange(el)
         } catch {
           showToast({ key: 'filesOperationFailed', type: 'error' })
         }
       })()
     },
-    [baseDir, onChange]
+    [baseDir, commitChange]
   )
   const handleClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -260,9 +364,9 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
       const checked = (checkbox.textContent ?? '').includes('☑')
       checkbox.textContent = checked ? '□  ' : '☑  '
       el.focus({ preventScroll: true })
-      onChange(domToMarkdown(el))
+      commitChange(el)
     },
-    [onChange]
+    [commitChange]
   )
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLDivElement>) => {
@@ -289,9 +393,9 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         selection.removeAllRanges()
         selection.addRange(range)
       }
-      onChange(domToMarkdown(el))
+      commitChange(el)
     },
-    [onChange]
+    [commitChange]
   )
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
@@ -304,6 +408,20 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         onSave()
         return
       }
+      if (key === 'z') {
+        event.preventDefault()
+        if (event.shiftKey) {
+          redo()
+        } else {
+          undo()
+        }
+        return
+      }
+      if (key === 'y') {
+        event.preventDefault()
+        redo()
+        return
+      }
       if (key === 'b') {
         event.preventDefault()
         handleCommand('bold')
@@ -314,7 +432,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         handleCommand('italic')
       }
     },
-    [handleCommand, onSave]
+    [handleCommand, onSave, redo, undo]
   )
   return (
     <>
@@ -323,6 +441,10 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         onLink={handleLink}
         onInsertImage={openImagePicker}
         onInsertFile={openFilePicker}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={historyState.canUndo}
+        canRedo={historyState.canRedo}
       />
       <div
         ref={ref}
@@ -340,8 +462,9 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         onDrop={(event) => event.preventDefault()}
       >
         <Markdown
-          content={initial}
-          source={initial}
+          key={`file-editor-${view.revision}`}
+          content={view.content}
+          source={view.content}
           loading={false}
           cacheKey="file-editor"
           disableLink={false}

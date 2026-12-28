@@ -56,6 +56,8 @@ export const zh = {
   filesSaved: '已保存',
   filesUnsaved: '未保存',
   filesFormatToolbar: '格式工具栏',
+  filesFormatUndo: '撤销',
+  filesFormatRedo: '重做',
   filesFormatHeading1: '一级标题',
   filesFormatHeading2: '二级标题',
   filesFormatHeading3: '三级标题',

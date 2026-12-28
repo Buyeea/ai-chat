@@ -14,8 +14,10 @@ import {
   IconListBulletOutline16,
   IconListOrderedOutline16,
   IconQuoteOutline16,
+  IconRedoOutline16,
   IconTableOutline16,
   IconTodoOutline16,
+  IconUndoOutline16,
 } from '../base/icons.js'
 import type { MarkdownFormatCommand } from './formatMarkdownDom.js'
 import styles from './MarkdownEditorToolbar.module.css'
@@ -28,16 +30,19 @@ const preventMouseDown = (event: ReactMouseEvent<HTMLButtonElement>) => {
 const ToolButton = ({
   icon,
   label,
+  disabled,
   onClick,
 }: {
   icon: ReactNode
   label: string
+  disabled?: boolean
   onClick: () => void
 }) => (
   <IconButton
     icon={icon}
     tooltip={label}
     tooltipPlacement="top"
+    disabled={disabled}
     onMouseDown={preventMouseDown}
     onClick={onClick}
   />
@@ -49,11 +54,19 @@ export const MarkdownEditorToolbar = memo(function MarkdownEditorToolbar({
   onLink,
   onInsertImage,
   onInsertFile,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
 }: {
   onCommand: (command: MarkdownFormatCommand) => void
   onLink: (url: string) => void
   onInsertImage: () => void
   onInsertFile: () => void
+  onUndo: () => void
+  onRedo: () => void
+  canUndo: boolean
+  canRedo: boolean
 }) {
   const t = useTranslate()
   const [linkOpen, setLinkOpen] = useState(false)
@@ -73,6 +86,21 @@ export const MarkdownEditorToolbar = memo(function MarkdownEditorToolbar({
   return (
     <>
       <div className={styles.toolbar} role="toolbar" aria-label={t('filesFormatToolbar')}>
+        <div className={styles.group}>
+          <ToolButton
+            icon={<IconUndoOutline16 />}
+            label={t('filesFormatUndo')}
+            disabled={!canUndo}
+            onClick={onUndo}
+          />
+          <ToolButton
+            icon={<IconRedoOutline16 />}
+            label={t('filesFormatRedo')}
+            disabled={!canRedo}
+            onClick={onRedo}
+          />
+        </div>
+        <span className={styles.divider} aria-hidden="true" />
         <div className={styles.group}>
           <ToolButton
             icon={<span className={styles.textIcon}>H1</span>}
