@@ -1,5 +1,8 @@
 import { create } from 'zustand'
 import { createId } from '../utils/id.js'
+import { kvGet, kvSet } from '../platform/kv.js'
+import { isTauriRuntime } from '../platform/runtime.js'
+import { deleteSecret, getSecret, secretIds, setSecret } from '../platform/secrets.js'
 import type { ModelProtocol } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
@@ -112,25 +115,10 @@ const KEYS = {
   topicModels: 'topic-demo:topic-models',
 } as const
 
-const read = (key: string) => {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
+/** 设置读写走平台适配：Web 端 localStorage，原生端 SQLite settings 表（启动时预加载到内存） */
+const read = (key: string) => kvGet(key)
 
-const write = (key: string, value: string | null) => {
-  try {
-    if (value === null) {
-      localStorage.removeItem(key)
-    } else {
-      localStorage.setItem(key, value)
-    }
-  } catch {
-    // 存储不可用时只在内存中生效
-  }
-}
+const write = (key: string, value: string | null) => kvSet(key, value)
 
 /** 位置选择模式跟随浏览器语言，与应用内选择的界面语言无关。 */
 export const isChineseBrowser = (): boolean =>
@@ -296,7 +284,7 @@ const readProviders = (): Provider[] => {
         id,
         name,
         baseUrl,
-        apiKey,
+        apiKey: isTauriRuntime() ? (getSecret(id) ?? '') : apiKey,
         speech:
           typeof savedSpeech === 'boolean'
             ? savedSpeech
@@ -434,7 +422,8 @@ const readTopicModels = (): Record<string, string> => {
 /** 读取各话题的模型选择前先把旧设置键迁移到新键，避免丢失已保存的服务商与 API Key。 */
 migrateLegacySettings()
 
-export const useSettings = create<Settings>(() => {
+/** 读取全部设置生成状态；原生端在预加载 SQLite 设置与凭据库后再次调用以回填界面 */
+const readSettingsState = (): Settings => {
   const providers = readProviders()
   const stored = readModels(readLegacyExtensions())
   return {
@@ -456,7 +445,14 @@ export const useSettings = create<Settings>(() => {
     topicModelIds: readTopicModels(),
     filesLastView: readFilesLastView(),
   }
-})
+}
+
+export const useSettings = create<Settings>(() => readSettingsState())
+
+/** 原生端启动完成 SQLite 设置与凭据加载后回填设置状态；首屏渲染前调用 */
+export const hydrateSettings = () => {
+  useSettings.setState(readSettingsState())
+}
 
 export const setLocale = (locale: Locale) => {
   write(KEYS.locale, locale)
@@ -650,8 +646,31 @@ export const getTitleBackend = (modelId: string | null | undefined): ModelBacken
   return getModelBackend(titleId) ?? backend
 }
 
+/** 原生端把 API Key 同步到系统凭据库，设置 JSON 中不落明文 Key */
+const syncProviderSecrets = (providers: Provider[]) => {
+  const nextIds = new Set(providers.map((provider) => provider.id))
+  for (const id of secretIds()) {
+    if (!nextIds.has(id)) {
+      deleteSecret(id)
+    }
+  }
+  for (const provider of providers) {
+    setSecret(provider.id, provider.apiKey.trim() ? provider.apiKey : '')
+  }
+}
+
 const saveProviders = (providers: Provider[]) => {
-  write(KEYS.providers, providers.length > 0 ? JSON.stringify(providers) : null)
+  if (isTauriRuntime()) {
+    syncProviderSecrets(providers)
+    write(
+      KEYS.providers,
+      providers.length > 0
+        ? JSON.stringify(providers.map((provider) => ({ ...provider, apiKey: '' })))
+        : null
+    )
+  } else {
+    write(KEYS.providers, providers.length > 0 ? JSON.stringify(providers) : null)
+  }
   useSettings.setState({ providers })
 }
 

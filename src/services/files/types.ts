@@ -14,12 +14,16 @@ export type FileHandle = {
   kind: 'file'
   name: string
   getFile(): Promise<File>
+  /** 可选：只读文件元信息，避免原生端为列表排序读取整份文件内容 */
+  getMeta?(): Promise<{ size: number; lastModified: number }>
   createWritable(): Promise<FileWritable>
 }
 
 export type DirectoryHandle = {
   kind: 'directory'
   name: string
+  /** 原生端本机绝对路径；Web 端句柄没有该字段 */
+  nativePath?: string
   /** 异步迭代当前目录的直接子项 */
   values(): AsyncIterableIterator<EntryHandle>
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FileHandle>

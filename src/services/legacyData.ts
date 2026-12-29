@@ -1,6 +1,9 @@
+import { kvGet, kvSet } from '../platform/kv.js'
+
 /**
  * 旧版本地数据兼容：集中保存改名前的数据库名、表名、字段值与设置键，
  * 仅用于首次启动时把本机已有数据迁移到新命名，迁移完成后旧数据会被清理。
+ * 读写走平台 KV 适配（Web localStorage / 原生 SQLite settings）。
  */
 
 /** 旧话题数据库名与存储名 */
@@ -22,21 +25,9 @@ export const LEGACY_FILE_DB = 'chat-demo-files'
 const LEGACY_TOPIC_MIGRATED_KEY = 'topic-demo:legacy-topics-migrated'
 const LEGACY_FILES_MIGRATED_KEY = 'topic-demo:legacy-files-migrated'
 
-const readFlag = (key: string): boolean => {
-  try {
-    return localStorage.getItem(key) === '1'
-  } catch {
-    return false
-  }
-}
+const readFlag = (key: string): boolean => kvGet(key) === '1'
 
-const writeFlag = (key: string) => {
-  try {
-    localStorage.setItem(key, '1')
-  } catch {
-    // 存储不可用时下次继续尝试迁移
-  }
-}
+const writeFlag = (key: string) => kvSet(key, '1')
 
 export const isLegacyTopicsMigrated = () => readFlag(LEGACY_TOPIC_MIGRATED_KEY)
 export const markLegacyTopicsMigrated = () => writeFlag(LEGACY_TOPIC_MIGRATED_KEY)
@@ -64,18 +55,14 @@ const LEGACY_SETTING_KEYS: ReadonlyArray<readonly [string, string]> = [
 
 /** 设置初始化前调用：新键不存在时从旧键复制，随后删除旧键。 */
 export const migrateLegacySettings = () => {
-  try {
-    for (const [legacyKey, currentKey] of LEGACY_SETTING_KEYS) {
-      const legacyValue = localStorage.getItem(legacyKey)
-      if (legacyValue === null) {
-        continue
-      }
-      if (localStorage.getItem(currentKey) === null) {
-        localStorage.setItem(currentKey, legacyValue)
-      }
-      localStorage.removeItem(legacyKey)
+  for (const [legacyKey, currentKey] of LEGACY_SETTING_KEYS) {
+    const legacyValue = kvGet(legacyKey)
+    if (legacyValue === null) {
+      continue
     }
-  } catch {
-    // 存储不可用时跳过迁移
+    if (kvGet(currentKey) === null) {
+      kvSet(currentKey, legacyValue)
+    }
+    kvSet(legacyKey, null)
   }
 }

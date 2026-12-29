@@ -7,19 +7,112 @@ use tauri::State;
 
 /**
  * SQLite 数据层（原生端存储方案）：
- * - 话题、消息、分支、草稿与设置等结构化数据存 SQLite（WAL + 外键）；
- * - 附件原件存应用数据目录文件，API Key 存系统凭据库；
+ * - 话题、消息、分支、附件元数据、设置与文件页元信息存 SQLite（WAL + 外键）；
+ * - 附件原件存应用数据目录文件，API Key 存系统凭据库（见 storage.rs）；
  * - 表结构通过 MIGRATIONS 版本化迁移，启动时补齐缺失版本。
  */
 
 /** 版本化迁移：只追加，不修改已发布条目 */
-const MIGRATIONS: &[(i64, &str)] = &[(
-    1,
-    "CREATE TABLE IF NOT EXISTS app_meta (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-    )",
-)];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (
+        1,
+        "CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )",
+    ),
+    (
+        2,
+        "CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS topics (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            root_message_id TEXT,
+            file_link TEXT,
+            data TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS messages (
+            topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+            id TEXT NOT NULL,
+            seq INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            parent_id TEXT,
+            selected_child_id TEXT,
+            data TEXT NOT NULL,
+            PRIMARY KEY (topic_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_messages_topic_seq ON messages(topic_id, seq);
+        CREATE TABLE IF NOT EXISTS topic_files (
+            topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+            file_id TEXT NOT NULL,
+            PRIMARY KEY (topic_id, file_id)
+        );
+        CREATE TABLE IF NOT EXISTS attachments (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL DEFAULT '',
+            mime TEXT NOT NULL DEFAULT '',
+            size INTEGER NOT NULL DEFAULT 0,
+            is_image INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS topics_staging (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            root_message_id TEXT,
+            file_link TEXT,
+            data TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS messages_staging (
+            topic_id TEXT NOT NULL REFERENCES topics_staging(id) ON DELETE CASCADE,
+            id TEXT NOT NULL,
+            seq INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            parent_id TEXT,
+            selected_child_id TEXT,
+            data TEXT NOT NULL,
+            PRIMARY KEY (topic_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_messages_staging_topic_seq ON messages_staging(topic_id, seq);
+        CREATE TABLE IF NOT EXISTS topic_files_staging (
+            topic_id TEXT NOT NULL REFERENCES topics_staging(id) ON DELETE CASCADE,
+            file_id TEXT NOT NULL,
+            PRIMARY KEY (topic_id, file_id)
+        );
+        CREATE TABLE IF NOT EXISTS attachments_staging (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL DEFAULT '',
+            mime TEXT NOT NULL DEFAULT '',
+            size INTEGER NOT NULL DEFAULT 0,
+            is_image INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS file_locations (
+            id TEXT PRIMARY KEY,
+            path TEXT NOT NULL,
+            location_id TEXT NOT NULL,
+            mode TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS file_location_meta (
+            id TEXT PRIMARY KEY,
+            location_id TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            name TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS dir_meta (
+            key TEXT PRIMARY KEY,
+            modified_at INTEGER NOT NULL
+        );",
+    ),
+];
 
 pub struct DbState {
     pub path: String,
@@ -33,7 +126,7 @@ pub struct DbHealth {
     pub path: String,
     pub schema_version: i64,
     pub journal_mode: String,
-    pub meta_count: i64,
+    pub topic_count: i64,
 }
 
 /** 打开（或创建）数据库并执行迁移；当前单连接加锁，后续可按需要换连接池 */
@@ -81,39 +174,16 @@ pub fn db_health(state: State<'_, DbState>) -> Result<DbHealth, String> {
     let journal_mode: String = conn
         .query_row("PRAGMA journal_mode", [], |row| row.get(0))
         .map_err(|error| error.to_string())?;
-    let meta_count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM app_meta", [], |row| row.get(0))
+    let topic_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM topics", [], |row| row.get(0))
         .map_err(|error| error.to_string())?;
     Ok(DbHealth {
         ok: true,
         path: state.path.clone(),
         schema_version,
         journal_mode,
-        meta_count,
+        topic_count,
     })
-}
-
-#[tauri::command]
-pub fn db_set_value(state: State<'_, DbState>, key: String, value: String) -> Result<(), String> {
-    let conn = state.conn.lock().map_err(|error| error.to_string())?;
-    conn.execute(
-        "INSERT INTO app_meta (key, value) VALUES (?1, ?2)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        params![key, value],
-    )
-    .map(|_| ())
-    .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub fn db_get_value(state: State<'_, DbState>, key: String) -> Result<Option<String>, String> {
-    let conn = state.conn.lock().map_err(|error| error.to_string())?;
-    conn.query_row("SELECT value FROM app_meta WHERE key = ?1", params![key], |row| row.get(0))
-        .map(Some)
-        .or_else(|error| match error {
-            rusqlite::Error::QueryReturnedNoRows => Ok(None),
-            other => Err(other.to_string()),
-        })
 }
 
 #[cfg(test)]
@@ -131,21 +201,24 @@ mod tests {
             assert_eq!(journal.to_lowercase(), "wal");
             let version: i64 =
                 conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |row| row.get(0)).unwrap();
-            assert_eq!(version, 1);
-            conn.execute(
-                "INSERT INTO app_meta (key, value) VALUES ('k', 'v')
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                [],
+            assert_eq!(version, 2);
+            conn.execute_batch(
+                "INSERT INTO topics (id, title, created_at, updated_at, data) VALUES ('t1', '标题', 1, 2, '{}');
+                 INSERT INTO messages (topic_id, id, seq, role, created_at, data) VALUES ('t1', 'm1', 0, 'user', 1, '{}');
+                 INSERT INTO settings (key, value) VALUES ('k', 'v');",
             )
             .unwrap();
         }
-        // 二次打开不重复迁移，数据保留
+        // 二次打开不重复迁移，数据保留；删除话题时消息级联删除
         let state = open(&path).unwrap();
         let conn = state.conn.lock().unwrap();
         let versions: i64 = conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0)).unwrap();
-        assert_eq!(versions, 1);
-        let value: String = conn.query_row("SELECT value FROM app_meta WHERE key = 'k'", [], |row| row.get(0)).unwrap();
+        assert_eq!(versions, 2);
+        let value: String = conn.query_row("SELECT value FROM settings WHERE key = 'k'", [], |row| row.get(0)).unwrap();
         assert_eq!(value, "v");
+        conn.execute("DELETE FROM topics WHERE id = 't1'", []).unwrap();
+        let messages: i64 = conn.query_row("SELECT COUNT(*) FROM messages", [], |row| row.get(0)).unwrap();
+        assert_eq!(messages, 0);
         drop(conn);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));

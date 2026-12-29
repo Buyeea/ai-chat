@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "ais 桌面端默认权限",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:default", "opener:default"]
 }

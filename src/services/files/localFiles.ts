@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { translate, type TranslationMessage } from '../../i18n/index.js'
+import { pickNativeDirectory } from '../../platform/nativeFs.js'
+import { isTauriRuntime } from '../../platform/runtime.js'
 import { getFileExt } from '../attachments.js'
 import type { TopicFileLink } from '../topic/types.js'
 import {
@@ -96,7 +98,8 @@ type LocalFilesState = {
   busy: boolean
 }
 
-const isSupported = () => typeof getShowDirectoryPicker() === 'function'
+/** 原生端始终支持文件夹读写；Web 端依赖 File System Access API */
+const isSupported = () => isTauriRuntime() || typeof getShowDirectoryPicker() === 'function'
 
 /** 列表项唯一键：同一目录下 kind + name 唯一 */
 export const entryKey = (entry: Pick<FileEntry, 'kind' | 'name'>) => `${entry.kind}:${entry.name}`
@@ -284,8 +287,13 @@ const listDirectory = async (directory: DirectoryHandle): Promise<FileEntry[]> =
 const readEntryMeta = async (entry: FileEntry, entryPath: string[]): Promise<FileEntry> => {
   try {
     if (entry.kind === 'file') {
-      const file = await entry.handle.getFile()
-      return { ...entry, size: file.size, modifiedAt: file.lastModified }
+      const meta = entry.handle.getMeta
+        ? await entry.handle.getMeta()
+        : await entry.handle.getFile().then((file) => ({
+            size: file.size,
+            lastModified: file.lastModified,
+          }))
+      return { ...entry, size: meta.size, modifiedAt: meta.lastModified }
     }
     const childCount = await countDirectoryEntries(entry.handle)
     if (!locationId) {
@@ -633,8 +641,20 @@ export const initLocalFiles = (): Promise<void> => {
   return initPromise
 }
 
-/** 选择（或切换）设备存储位置：Electron 环境无法显示授权确认框，直接打开兼容选择弹窗 */
+/** 选择（或切换）设备存储位置：原生端走系统文件夹选择框；Web 端在 Electron 等无法显示授权框的环境打开兼容弹窗 */
 export const chooseFileLocation = async () => {
+  if (isTauriRuntime()) {
+    try {
+      const handle = await pickNativeDirectory()
+      if (!handle) {
+        return
+      }
+      await adoptLocation(handle, 'disk', true)
+    } catch {
+      set({ error: { key: 'filesOperationFailed' } })
+    }
+    return
+  }
   if (isElectronBrowser()) {
     set({ dialog: { type: 'location' } })
     return

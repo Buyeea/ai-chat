@@ -29,6 +29,7 @@ import {
 } from '../../services/settings.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
+import { saveBlobFile } from '../../platform/system.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { Modal } from '../base/Modal.js'
@@ -604,12 +605,7 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     setStatus(null)
     try {
       const { name, blob } = await exportHistory()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      await saveBlobFile(name, blob)
     } catch (error) {
       setStatus(errorStatus('historyExportFailed', error))
     } finally {

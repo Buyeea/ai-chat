@@ -17,6 +17,7 @@ import {
   importHistory,
 } from '../../services/topic/backup.js'
 import { useIsMobile } from '../../app/viewport.js'
+import { saveBlobFile } from '../../platform/system.js'
 import { useTopicStore } from '../../services/topic/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
@@ -575,12 +576,7 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     setStatus(null)
     try {
       const { name, blob } = await exportHistory()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      await saveBlobFile(name, blob)
     } catch (error) {
       setStatus(errorStatus('historyExportFailed', error))
     } finally {

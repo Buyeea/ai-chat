@@ -13,6 +13,7 @@ import {
 } from 'react'
 import { isMobileViewport, useIsMobile } from '../../app/viewport.js'
 import { useTranslate, type TranslationMessage } from '../../i18n/index.js'
+import { openUrlOrBlob, saveBlobFile } from '../../platform/system.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import {
   saveLocalFile,
@@ -167,23 +168,32 @@ type SaveJob = {
 const isSameSaveTarget = (left: SaveJob, right: SaveJob) =>
   left.key === right.key && left.file === right.file
 
-const openInNewTab = (url: string) => {
-  const link = document.createElement('a')
-  link.href = url
-  link.target = '_blank'
-  link.rel = 'noreferrer'
-  document.body.append(link)
-  link.click()
-  link.remove()
+const openInNewTab = (url: string, name: string) => {
+  void openUrlOrBlob(url, name).catch((error: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('[files] 打开预览失败', error)
+  })
 }
 
 const downloadFile = (url: string, name: string) => {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  document.body.append(link)
-  link.click()
-  link.remove()
+  void (async () => {
+    try {
+      if (url.startsWith('blob:')) {
+        const blob = await (await fetch(url)).blob()
+        await saveBlobFile(name, blob)
+        return
+      }
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      document.body.append(link)
+      link.click()
+      link.remove()
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('[files] 下载文件失败', error)
+    }
+  })()
 }
 
 /** 以纯文本方式粘贴，避免把外部富文本格式带进预览 DOM */
@@ -1086,7 +1096,7 @@ export const FilePreview = ({
             {tooLarge ? t('filesPreviewTooLarge') : t('filesPreviewUnsupported')}
           </div>
           <div className={styles.fallbackActions}>
-            <Button variant="outlined" size="m" onClick={() => openInNewTab(url)}>
+            <Button variant="outlined" size="m" onClick={() => openInNewTab(url, selected.name)}>
               {t('filesOpenInNewTab')}
             </Button>
             <Button variant="primary" size="m" onClick={() => downloadFile(url, selected.name)}>

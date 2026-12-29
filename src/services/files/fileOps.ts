@@ -1,3 +1,4 @@
+import { saveBlobFile } from '../../platform/system.js'
 import type { DirectoryHandle, EntryHandle, FileEntry, FileHandle } from './types.js'
 
 /** 文件名非法字符：与 Windows 文件系统限制一致 */
@@ -164,12 +165,5 @@ export const downloadFileEntry = async (entry: FileEntry): Promise<void> => {
     return
   }
   const file = await entry.handle.getFile()
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = entry.name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  await saveBlobFile(entry.name, file)
 }
