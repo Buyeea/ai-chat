@@ -5,6 +5,7 @@ use std::time::UNIX_EPOCH;
 use base64::Engine as _;
 use serde::Serialize;
 use tauri::AppHandle;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -150,11 +151,14 @@ fn write_atomic(path: &Path, content: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+#[cfg(desktop)]
 fn file_path_from_dialog(file: Option<tauri_plugin_dialog::FilePath>) -> Option<String> {
     file.and_then(|file| file.into_path().ok())
         .map(|path| path.to_string_lossy().into_owned())
 }
 
+/** 桌面端文件夹选择走系统对话框；移动端由 SAF 目录选择器接管，这里暂不提供 */
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn pick_directory(app: AppHandle) -> Result<Option<String>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -165,6 +169,14 @@ pub async fn pick_directory(app: AppHandle) -> Result<Option<String>, String> {
     Ok(file_path_from_dialog(folder))
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn pick_directory(_app: AppHandle) -> Result<Option<String>, String> {
+    Ok(None)
+}
+
+/** 桌面端另存为走系统对话框；移动端由 SAF 创建文档接管，这里暂不提供 */
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn pick_save_path(app: AppHandle, default_name: String) -> Result<Option<String>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -176,6 +188,12 @@ pub async fn pick_save_path(app: AppHandle, default_name: String) -> Result<Opti
         });
     let file = rx.await.map_err(|error| error.to_string())?;
     Ok(file_path_from_dialog(file))
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn pick_save_path(_app: AppHandle, _default_name: String) -> Result<Option<String>, String> {
+    Ok(None)
 }
 
 #[tauri::command]

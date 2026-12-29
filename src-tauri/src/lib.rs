@@ -5,14 +5,21 @@ mod storage;
 
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::Manager;
+#[cfg(desktop)]
 use tauri_plugin_window_state::StateFlags;
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .on_permission_request(|_, kind| match kind {
             PermissionKind::Microphone | PermissionKind::ClipboardRead => PermissionResponse::Allow,
             _ => PermissionResponse::Default,
         })
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init());
+    // 单实例与窗口状态记忆仅桌面端可用，移动端由系统负责生命周期
+    #[cfg(desktop)]
+    let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -30,9 +37,8 @@ pub fn run() {
                         | StateFlags::FULLSCREEN,
                 )
                 .build(),
-        )
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        );
+    builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
