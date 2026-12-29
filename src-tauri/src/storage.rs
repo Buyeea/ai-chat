@@ -93,9 +93,11 @@ pub fn settings_set(state: State<'_, DbState>, key: String, value: Option<String
 
 // ---------------------------- secrets（系统凭据库） ----------------------------
 
+/** Windows：系统凭据管理器；Android：Android Keystore 加密后存应用私有 SharedPreferences */
 #[cfg(windows)]
 mod secret_store {
     use keyring::Entry;
+    use tauri::Webview;
 
     const SERVICE: &str = "com.ais.app";
 
@@ -103,7 +105,7 @@ mod secret_store {
         Entry::new(SERVICE, &format!("provider:{id}")).map_err(|error| error.to_string())
     }
 
-    pub fn get(id: &str) -> Result<Option<String>, String> {
+    pub async fn get(_webview: &Webview, id: &str) -> Result<Option<String>, String> {
         match entry(id)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
@@ -111,11 +113,11 @@ mod secret_store {
         }
     }
 
-    pub fn set(id: &str, value: &str) -> Result<(), String> {
+    pub async fn set(_webview: &Webview, id: &str, value: &str) -> Result<(), String> {
         entry(id)?.set_password(value).map_err(|error| error.to_string())
     }
 
-    pub fn delete(id: &str) -> Result<(), String> {
+    pub async fn delete(_webview: &Webview, id: &str) -> Result<(), String> {
         match entry(id)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(error) => Err(error.to_string()),
@@ -123,32 +125,176 @@ mod secret_store {
     }
 }
 
-#[cfg(not(windows))]
+/** Android：通过 JNI 调用 Kotlin SecretStore（Android Keystore 主密钥 + AES-GCM） */
+#[cfg(target_os = "android")]
 mod secret_store {
-    pub fn get(_id: &str) -> Result<Option<String>, String> {
+    use std::time::Duration;
+
+    use jni::objects::{JClass, JObject, JString, JValue};
+    use jni::JNIEnv;
+    use tauri::Webview;
+    use tokio::sync::oneshot;
+
+    const HELPER_CLASS: &str = "com.ais.app.SecretStore";
+    const TIMEOUT: Duration = Duration::from_secs(10);
+
+    enum Operation {
+        Get,
+        Set(String),
+        Delete,
+    }
+
+    fn jni_error(error: impl std::fmt::Display) -> String {
+        format!("系统凭据库调用失败：{error}")
+    }
+
+    /** JNI 回调运行在 Android 主线程，命令协程经 oneshot 等待结果并设置超时避免悬挂 */
+    async fn run(webview: &Webview, id: &str, operation: Operation) -> Result<Option<String>, String> {
+        let id = id.to_string();
+        let (tx, rx) = oneshot::channel();
+        webview
+            .with_webview(move |platform| {
+                platform.jni_handle().exec(move |env, activity, _webview| {
+                    let result = call(env, activity, &id, operation);
+                    let _ = tx.send(result);
+                });
+            })
+            .map_err(|error| format!("无法访问 Android 主线程：{error}"))?;
+        match tokio::time::timeout(TIMEOUT, rx).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Err("系统凭据库响应超时".into()),
+        }
+    }
+
+    /** 通过 Activity 的 ClassLoader 加载应用类，避免 native 线程 FindClass 找不到应用类 */
+    fn helper_class<'local>(env: &mut JNIEnv<'local>, activity: &JObject<'_>) -> Result<JClass<'local>, String> {
+        let loader = env
+            .call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+            .map_err(jni_error)?
+            .l()
+            .map_err(jni_error)?;
+        let name = env.new_string(HELPER_CLASS).map_err(jni_error)?;
+        let class = env
+            .call_method(
+                &loader,
+                "loadClass",
+                "(Ljava/lang/String;)Ljava/lang/Class;",
+                &[JValue::Object(&name)],
+            )
+            .map_err(jni_error)?
+            .l()
+            .map_err(jni_error)?;
+        Ok(JClass::from(class))
+    }
+
+    fn call(
+        env: &mut JNIEnv<'_>,
+        activity: &JObject<'_>,
+        id: &str,
+        operation: Operation,
+    ) -> Result<Option<String>, String> {
+        let class = helper_class(env, activity)?;
+        let id_java = env.new_string(id).map_err(jni_error)?;
+        let value = match operation {
+            Operation::Get => env
+                .call_static_method(
+                    &class,
+                    "get",
+                    "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(activity), JValue::Object(&id_java)],
+                )
+                .map_err(jni_error)?
+                .l()
+                .map_err(jni_error)?,
+            Operation::Set(value) => {
+                let value_java = env.new_string(value).map_err(jni_error)?;
+                let saved = env
+                    .call_static_method(
+                        &class,
+                        "set",
+                        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+                        &[
+                            JValue::Object(activity),
+                            JValue::Object(&id_java),
+                            JValue::Object(&value_java),
+                        ],
+                    )
+                    .map_err(jni_error)?
+                    .z()
+                    .map_err(jni_error)?;
+                if !saved {
+                    return Err("保存到系统凭据库失败".into());
+                }
+                return Ok(None);
+            }
+            Operation::Delete => {
+                let removed = env
+                    .call_static_method(
+                        &class,
+                        "delete",
+                        "(Landroid/content/Context;Ljava/lang/String;)Z",
+                        &[JValue::Object(activity), JValue::Object(&id_java)],
+                    )
+                    .map_err(jni_error)?
+                    .z()
+                    .map_err(jni_error)?;
+                if !removed {
+                    return Err("从系统凭据库删除失败".into());
+                }
+                return Ok(None);
+            }
+        };
+        if value.is_null() {
+            return Ok(None);
+        }
+        let string = JString::from(value);
+        let text = env.get_string(&string).map_err(jni_error)?;
+        Ok(Some(text.to_str().map_err(jni_error)?.to_string()))
+    }
+
+    pub async fn get(webview: &Webview, id: &str) -> Result<Option<String>, String> {
+        run(webview, id, Operation::Get).await
+    }
+
+    pub async fn set(webview: &Webview, id: &str, value: &str) -> Result<(), String> {
+        run(webview, id, Operation::Set(value.to_string())).await.map(|_| ())
+    }
+
+    pub async fn delete(webview: &Webview, id: &str) -> Result<(), String> {
+        run(webview, id, Operation::Delete).await.map(|_| ())
+    }
+}
+
+/** 其他平台（如 iOS）暂未接入系统凭据库 */
+#[cfg(not(any(windows, target_os = "android")))]
+mod secret_store {
+    use tauri::Webview;
+
+    pub async fn get(_webview: &Webview, _id: &str) -> Result<Option<String>, String> {
         Ok(None)
     }
-    pub fn set(_id: &str, _value: &str) -> Result<(), String> {
+    pub async fn set(_webview: &Webview, _id: &str, _value: &str) -> Result<(), String> {
         Err("当前平台尚未接入系统凭据库".into())
     }
-    pub fn delete(_id: &str) -> Result<(), String> {
+    pub async fn delete(_webview: &Webview, _id: &str) -> Result<(), String> {
         Ok(())
     }
 }
 
 #[tauri::command]
-pub fn secret_get(id: String) -> Result<Option<String>, String> {
-    secret_store::get(&id)
+pub async fn secret_get(webview: tauri::Webview, id: String) -> Result<Option<String>, String> {
+    secret_store::get(&webview, &id).await
 }
 
 #[tauri::command]
-pub fn secret_set(id: String, value: String) -> Result<(), String> {
-    secret_store::set(&id, &value)
+pub async fn secret_set(webview: tauri::Webview, id: String, value: String) -> Result<(), String> {
+    secret_store::set(&webview, &id, &value).await
 }
 
 #[tauri::command]
-pub fn secret_delete(id: String) -> Result<(), String> {
-    secret_store::delete(&id)
+pub async fn secret_delete(webview: tauri::Webview, id: String) -> Result<(), String> {
+    secret_store::delete(&webview, &id).await
 }
 
 // ---------------------------- 附件文件 ----------------------------

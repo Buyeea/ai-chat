@@ -30,3 +30,6 @@ base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
