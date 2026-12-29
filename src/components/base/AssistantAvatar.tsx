@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
-import defaultAvatar from '../../assets/assistant-avatar.webp'
+import defaultAvatar from '../../assets/assistant-avatar.png'
 import styles from './AssistantAvatar.module.css'
 
 /**

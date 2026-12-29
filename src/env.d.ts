@@ -11,6 +11,11 @@ declare module '*.webp' {
   export default src
 }
 
+declare module '*.png' {
+  const src: string
+  export default src
+}
+
 /** Prism 语言包通过副作用注册到全局 Prism */
 declare module 'prismjs/components/*' {}
 

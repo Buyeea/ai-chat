@@ -94,8 +94,8 @@ export const createConfig = ({ devServer }: ConfigOptions = {}): Configuration =
         { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
         // 浏览器标签页图标使用与默认智能助理头像相同的图片
         {
-          from: path.resolve(root, 'src/assets/assistant-avatar.webp'),
-          to: 'favicon.webp',
+          from: path.resolve(root, 'src/assets/assistant-avatar.png'),
+          to: 'favicon.png',
           toType: 'file',
         },
       ],
