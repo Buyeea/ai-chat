@@ -35,7 +35,16 @@ const joinPath = (parent: string, name: string): string => {
 const nameFromPath = (path: string): string => {
   const trimmed = path.replace(/[\\/]+$/, '')
   const parts = trimmed.split(/[\\/]/).filter(Boolean)
-  return parts.at(-1) ?? path
+  const name = parts.at(-1) ?? path
+  // Android SAF 根路径 `saf://tree/<uri>/<name>` 的名称做了 URI 编码；子项直接追加原始名称
+  if (path.startsWith('saf://') && parts.length === 4) {
+    try {
+      return decodeURIComponent(name)
+    } catch {
+      return name
+    }
+  }
+  return name
 }
 
 class NativeFileHandle implements FileHandle {
