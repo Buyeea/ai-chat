@@ -4,7 +4,7 @@
   align-items: stretch;
   box-sizing: border-box;
   height: 36px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
   background-color: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
   user-select: none;
