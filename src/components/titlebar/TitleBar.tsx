@@ -2,7 +2,6 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useTranslate } from '../../i18n/index.js'
-import logo from '../../assets/assistant-avatar.png'
 import { isTauriRuntime } from '../../platform/runtime.js'
 import styles from './TitleBar.module.css'
 
@@ -67,8 +66,7 @@ export const TitleBar = () => {
   return (
     <header className={styles.bar} data-tauri-drag-region="deep">
       <div className={styles.dragArea}>
-        <img className={styles.logo} src={logo} alt="" draggable={false} />
-        <span className={styles.title}>ais</span>
+        <span className={styles.title}>{t('appName')}</span>
       </div>
       <div className={styles.controls}>
         <button
