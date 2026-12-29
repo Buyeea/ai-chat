@@ -440,4 +440,8 @@ export const zh = {
   latestReminderLanguage: '中文',
   settingsLocaleZhCN: '简体中文',
   settingsLocaleEnUS: 'English',
+  windowMinimize: '最小化',
+  windowMaximize: '最大化',
+  windowRestore: '还原',
+  windowClose: '关闭',
 } as const

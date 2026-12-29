@@ -7,6 +7,23 @@
   background-color: var(--dsw-alias-bg-base);
 }
 
+/* 右侧主体：桌面原生端顶部为自绘标题栏，下方是当前页面 */
+.mainColumn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 页面区域沿用原横向排列：文件/设置页单占，首页为侧边栏 + 话题区 */
+.pageArea {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
 .main {
   position: relative;
   display: flex;

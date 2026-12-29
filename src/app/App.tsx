@@ -37,6 +37,7 @@ import { useLocalFiles } from '../services/files/localFiles.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { MobileTopicList } from '../components/sider/MobileTopicList.js'
 import { Sider } from '../components/sider/Sider.js'
+import { TitleBar, showNativeTitleBar } from '../components/titlebar/TitleBar.js'
 import styles from './App.module.css'
 
 export const App = () => {
@@ -172,21 +173,26 @@ export const App = () => {
         className={clsx(styles.frame, isMobile && !fullPage && styles.withTabBar)}
       >
         {fullPage ? null : <TabBar />}
-        {assistantOpen ? (
-          <AssistantSettings />
-        ) : tab === 'home' ? (
-          <>
-            {isMobile ? null : siderCollapsed ? null : <Sider />}
-            {isMobile && mobileView === 'list' ? <MobileTopicList /> : topicScreen}
-          </>
-        ) : tab === 'files' ? (
-          <FilesPage />
-        ) : tab === 'mine' ? (
-          <MinePage />
-        ) : (
-          <PlaceholderPage />
-        )}
-        <SearchPanel />
+        <div className={styles.mainColumn}>
+          {showNativeTitleBar(isMobile) ? <TitleBar /> : null}
+          <div className={styles.pageArea}>
+            {assistantOpen ? (
+              <AssistantSettings />
+            ) : tab === 'home' ? (
+              <>
+                {isMobile ? null : siderCollapsed ? null : <Sider />}
+                {isMobile && mobileView === 'list' ? <MobileTopicList /> : topicScreen}
+              </>
+            ) : tab === 'files' ? (
+              <FilesPage />
+            ) : tab === 'mine' ? (
+              <MinePage />
+            ) : (
+              <PlaceholderPage />
+            )}
+            <SearchPanel />
+          </div>
+        </div>
       </div>
       <Toast />
       <ContextMenuHost />
