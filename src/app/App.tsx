@@ -172,9 +172,9 @@ export const App = () => {
         ref={frameRef}
         className={clsx(styles.frame, isMobile && !fullPage && styles.withTabBar)}
       >
-        {fullPage ? null : <TabBar />}
-        <div className={styles.mainColumn}>
-          {showNativeTitleBar(isMobile) ? <TitleBar /> : null}
+        {showNativeTitleBar(isMobile) ? <TitleBar /> : null}
+        <div className={styles.body}>
+          {fullPage ? null : <TabBar />}
           <div className={styles.pageArea}>
             {assistantOpen ? (
               <AssistantSettings />
