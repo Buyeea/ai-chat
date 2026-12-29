@@ -1,6 +1,6 @@
 {
   "name": "topic-demo",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "基于 DeepSeek API 的静态话题示例。",
   "license": "MIT",
   "private": true,
