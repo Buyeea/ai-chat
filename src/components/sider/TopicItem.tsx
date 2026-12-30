@@ -44,6 +44,7 @@ export const TopicItem = memo(function TopicItem({
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
             finish(event.currentTarget.value)
           } else if (event.key === 'Escape') {
+            event.preventDefault()
             setEditing(false)
           }
         }}

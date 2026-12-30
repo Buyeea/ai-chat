@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use base64::Engine as _;
@@ -17,7 +17,7 @@ const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::
  *   其余路径仍走本机文件系统；
  * - 文本与二进制写入都先写同目录临时文件再改名，避免中断留下半截文件；
  * - 目录选择 / 另存为走系统对话框（Android 为 SAF 目录选择器 / 创建文档），
- *   外部链接与临时预览文件交给系统默认程序打开。
+ *   外部链接交给系统默认程序打开。
  */
 
 #[derive(Serialize, Deserialize)]
@@ -310,30 +310,6 @@ pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 /** 把二进制内容写入临时目录（按文件名隔离）后交给系统默认程序打开，用于 blob 预览 */
-#[tauri::command]
-pub fn open_temp_file(app: AppHandle, name: String, data: String) -> Result<(), String> {
-    let safe_name: String = name
-        .chars()
-        .map(|c| if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
-        .collect();
-    let safe_name = safe_name.trim().trim_matches('.').to_string();
-    let file_name = if safe_name.is_empty() { "preview".to_string() } else { safe_name };
-    let bytes = if data.is_empty() {
-        Vec::new()
-    } else {
-        BASE64
-            .decode(data.as_bytes())
-            .map_err(|error| format!("预览内容解码失败：{error}"))?
-    };
-    let dir: PathBuf = std::env::temp_dir().join("ais-preview");
-    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    let path = dir.join(file_name);
-    write_atomic(&path, &bytes).map_err(|error| error.to_string())?;
-    app.opener()
-        .open_path(path.to_string_lossy().into_owned(), None::<&str>)
-        .map_err(|error| error.to_string())
-}
-
 #[cfg(target_os = "android")]
 mod saf {
     use std::time::Duration;
@@ -341,12 +317,11 @@ mod saf {
     use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
     use jni::JNIEnv;
     use tauri::Webview;
-    use tokio::sync::oneshot;
 
     use super::{DirEntryInfo, StatInfo};
+    use crate::android::{bridge_error, dispatch, load_class, BridgeError, BridgeResult};
 
     const HELPER_CLASS: &str = "com.ais.app.SafFs";
-    const CALL_TIMEOUT: Duration = Duration::from_secs(30);
     const PICK_TIMEOUT: Duration = Duration::from_secs(600);
     const PICK_INTERVAL: Duration = Duration::from_millis(150);
     const PENDING: &str = "__pending__";
@@ -355,50 +330,12 @@ mod saf {
         path.starts_with("saf://")
     }
 
-    enum SafError {
-        Jni(jni::errors::Error),
-        Message(String),
-    }
+    type SafError = BridgeError;
 
-    impl From<jni::errors::Error> for SafError {
-        fn from(error: jni::errors::Error) -> Self {
-            Self::Jni(error)
-        }
-    }
-
-    impl From<std::str::Utf8Error> for SafError {
-        fn from(error: std::str::Utf8Error) -> Self {
-            Self::Message(format!("字符串编码无效：{error}"))
-        }
-    }
-
-    type SafResult<T> = Result<T, SafError>;
+    type SafResult<T> = BridgeResult<T>;
 
     fn saf_error(env: &mut JNIEnv<'_>, error: SafError) -> String {
-        match error {
-            SafError::Jni(error) => to_error(env, error),
-            SafError::Message(message) => message,
-        }
-    }
-
-    async fn dispatch<T, F>(webview: Webview, action: F) -> Result<T, String>
-    where
-        T: Send + 'static,
-        F: FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> Result<T, String> + Send + 'static,
-    {
-        let (tx, rx) = oneshot::channel();
-        webview
-            .with_webview(move |platform| {
-                platform.jni_handle().exec(move |env, activity, _webview| {
-                    let _ = tx.send(action(env, activity));
-                });
-            })
-            .map_err(|error| format!("无法访问 Android 主线程：{error}"))?;
-        match tokio::time::timeout(CALL_TIMEOUT, rx).await {
-            Ok(Ok(result)) => result,
-            Ok(Err(error)) => Err(format!("系统文件服务调用中断：{error}")),
-            Err(_) => Err("系统文件服务响应超时".into()),
-        }
+        bridge_error(env, error)
     }
 
     pub async fn read_dir(webview: &Webview, path: &str) -> Result<Vec<DirEntryInfo>, String> {
@@ -476,46 +413,9 @@ mod saf {
 
     // ---------------------------- JNI 调用 ----------------------------
 
-    fn to_error(env: &mut JNIEnv<'_>, error: jni::errors::Error) -> String {
-        if matches!(error, jni::errors::Error::JavaException) {
-            if let Ok(throwable) = env.exception_occurred() {
-                let _ = env.exception_clear();
-                if let Ok(value) = env.call_method(&throwable, "getMessage", "()Ljava/lang/String;", &[]) {
-                    if let Ok(object) = value.l() {
-                        if !object.is_null() {
-                            let text = JString::from(object);
-                            let message = match env.get_string(&text) {
-                                Ok(java_str) => {
-                                    java_str.to_str().map(|value| value.to_string()).unwrap_or_default()
-                                }
-                                Err(_) => String::new(),
-                            };
-                            if !message.is_empty() {
-                                return message;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        format!("系统文件服务调用失败：{error}")
-    }
-
-    /** 通过 Activity 的 ClassLoader 加载应用类，避免 native 线程 FindClass 找不到应用类 */
+    /** 通过 Activity 的 ClassLoader 加载 SafFs */
     fn helper_class<'local>(env: &mut JNIEnv<'local>, activity: &JObject<'_>) -> SafResult<JClass<'local>> {
-        let loader = env
-            .call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
-            .l()?;
-        let name = env.new_string(HELPER_CLASS)?;
-        let class = env
-            .call_method(
-                &loader,
-                "loadClass",
-                "(Ljava/lang/String;)Ljava/lang/Class;",
-                &[JValue::Object(&name)],
-            )?
-            .l()?;
-        Ok(JClass::from(class))
+        load_class(env, activity, HELPER_CLASS)
     }
 
     fn call_string(

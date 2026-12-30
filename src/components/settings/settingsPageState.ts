@@ -27,6 +27,12 @@ export const useAssistantSection = () => store((state) => state.assistant)
 
 export const useAssistantSettingsOpen = () => store((state) => state.assistantOpen)
 
+/** 同步读取「我的」当前分组（返回键等事件回调中使用） */
+export const getMineSection = () => store.getState().mine
+
+/** 同步读取智能助理设置页是否打开（返回键等事件回调中使用） */
+export const getAssistantSettingsOpen = () => store.getState().assistantOpen
+
 export const setMineSection = (section: MineSection | null) => store.setState({ mine: section })
 
 export const setAssistantSection = (section: AssistantSection | null) =>

@@ -4,6 +4,34 @@ import { isTauriRuntime } from './runtime.js'
 
 /** 系统集成：外部链接用默认浏览器打开，文件保存走系统另存为，blob 预览交给默认程序 */
 
+/** 把 rgb()/rgba() 颜色转为 Android Color.parseColor 可识别的 #rrggbb */
+const toHexColor = (color: string): string => {
+  const match = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(color)
+  if (!match) {
+    return '#000000'
+  }
+  return `#${[match[1], match[2], match[3]]
+    .map((value) =>
+      Math.max(0, Math.min(255, Number(value)))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`
+}
+
+/** 同步 Android 状态栏/导航栏的图标明暗与背景色，使其与应用主题一致 */
+export const syncSystemBars = (dark: boolean, backgroundColor: string): void => {
+  if (!isTauriRuntime() || !/Android/i.test(navigator.userAgent)) {
+    return
+  }
+  void invoke('set_system_bars', { dark, color: toHexColor(backgroundColor) }).catch(
+    (error: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error('[system] 同步系统栏失败', error)
+    }
+  )
+}
+
 export const openExternal = (url: string): void => {
   if (!/^https?:\/\//i.test(url)) {
     return

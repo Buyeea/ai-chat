@@ -44,6 +44,7 @@ export const ContextMenuHost = () => {
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         closeContextMenu()
       }
     }

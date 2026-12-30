@@ -10,6 +10,9 @@ const store = create<{ view: MobileView }>(() => ({ view: 'list' }))
 
 export const useMobileView = () => store((state) => state.view)
 
+/** 同步读取当前移动端页面（事件回调中使用） */
+export const getMobileView = () => store.getState().view
+
 export const showMobileTopic = () => store.setState({ view: 'topic' })
 
 export const showMobileList = () => store.setState({ view: 'list' })

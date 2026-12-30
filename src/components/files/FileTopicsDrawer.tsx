@@ -70,6 +70,7 @@ export const FileTopicsDrawer = ({ onClose }: { onClose: () => void }) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         onClose()
       }
     }

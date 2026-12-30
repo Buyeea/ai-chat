@@ -38,6 +38,8 @@ export const Modal = ({
     openModals.push(token)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && openModals.at(-1) === token) {
+        // 标记已消费，供 Android 返回键判断不再继续返回
+        event.preventDefault()
         onCloseRef.current()
       }
     }

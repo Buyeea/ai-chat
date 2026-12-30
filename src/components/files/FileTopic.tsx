@@ -184,6 +184,7 @@ export const TopicRenameInput = ({
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
           finish(event.currentTarget.value)
         } else if (event.key === 'Escape') {
+          event.preventDefault()
           onDone()
         }
       }}

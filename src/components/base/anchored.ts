@@ -231,6 +231,8 @@ export const useDismiss = (
       if (event.key !== 'Escape') {
         return
       }
+      // 标记已消费，供 Android 返回键判断不再继续返回
+      event.preventDefault()
       if (captureEscape) {
         event.stopPropagation()
       }

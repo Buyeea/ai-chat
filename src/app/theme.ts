@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { syncSystemBars } from '../platform/system.js'
 import { useSettings, type ThemePreference } from '../services/settings.js'
 
 export type Theme = 'light' | 'dark'
@@ -26,9 +27,10 @@ const syncPageBackground = () => {
   const backgroundColor = getComputedStyle(document.body).backgroundColor
   document.documentElement.style.backgroundColor = backgroundColor
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', backgroundColor)
+  syncSystemBars(document.body.classList.contains('dark'), backgroundColor)
 }
 
-/** 同步页面主题、根画布背景和支持 theme-color 的浏览器栏。 */
+/** 同步页面主题、根画布背景、支持 theme-color 的浏览器栏与 Android 系统栏。 */
 const applyTheme = (theme: Theme) => {
   const body = document.body
   // 主题切换帧禁用过渡，使页面颜色同步更新

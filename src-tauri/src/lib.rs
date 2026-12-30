@@ -1,7 +1,10 @@
+#[cfg(target_os = "android")]
+mod android;
 mod db;
 mod files;
 mod proxy;
 mod storage;
+mod system;
 
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::Manager;
@@ -90,7 +93,8 @@ pub fn run() {
             files::pick_directory,
             files::pick_save_path,
             files::open_external,
-            files::open_temp_file,
+            system::open_temp_file,
+            system::set_system_bars,
             proxy::proxy_base_url,
         ])
         .run(tauri::generate_context!())

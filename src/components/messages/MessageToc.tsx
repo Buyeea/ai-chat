@@ -141,6 +141,7 @@ export const MessageToc = ({
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         setOpen(false)
       }
     }
