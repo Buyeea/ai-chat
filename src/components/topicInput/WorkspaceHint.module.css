@@ -11,7 +11,7 @@
   overflow: hidden;
   border-radius: 10px;
   background-color: var(--dsw-alias-button-elevated-fill);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--dsw-alias-label-secondary);
   white-space: nowrap;
