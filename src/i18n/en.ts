@@ -168,6 +168,11 @@ export const en = {
   filesStorageDeleteDescription:
     'Delete storage "{name}"? Its configuration and credentials will be removed.',
   filesStorageDeleted: 'Storage deleted',
+  filesLocalLocationDelete: 'Delete local location',
+  filesLocalLocationDeleteTitle: 'Delete local location',
+  filesLocalLocationDeleteDescription:
+    'Delete local location "{name}"? Only the location record is removed; files in the folder are not deleted.',
+  filesLocalLocationDeleted: 'Local location deleted',
   filesStorageSaved: 'Storage saved',
   filesRemotePending: 'File operations are not connected yet',
   filesStorageName: 'Name',

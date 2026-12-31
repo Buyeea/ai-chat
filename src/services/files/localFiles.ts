@@ -1,23 +1,29 @@
 import { create } from 'zustand'
-import { translate, type TranslationMessage } from '../../i18n/index.js'
+import type { TranslationMessage } from '../../i18n/index.js'
 import { pickNativeDirectory } from '../../platform/nativeFs.js'
 import { isTauriRuntime } from '../../platform/runtime.js'
-import { getFileExt } from '../attachments.js'
 import type { TopicFileLink } from '../topic/types.js'
 import {
-  clearRootHandle,
   createLocationId,
   deleteDirMeta,
   dirMetaKey,
   loadDirMeta,
-  loadRootLocation,
-  loadRootLocationMeta,
   saveDirMeta,
-  saveRootLocation,
-  saveRootLocationMeta,
   type LocationMode,
 } from './fileDb.js'
+import { compareByName, sortEntries, type FileSortKey } from './fileSort.js'
+import { isInvalidFileDestination, samePath } from './filePath.js'
 import { createReadOnlyDirectoryHandle } from './legacyFs.js'
+import {
+  loadLocalLocationEntries,
+  localLocationDisplayName,
+  persistLocalLocationEntry,
+  readActiveLocalLocationKey,
+  removeLocalLocationEntry,
+  saveActiveLocalLocationKey,
+  useLocalLocations,
+  type LocalLocationEntry,
+} from './localLocations.js'
 import {
   useFileLocations,
   type FileLocationConfig,
@@ -63,7 +69,7 @@ export type SelectedLocalFile = {
 export type FilesMobileView = 'list' | 'preview'
 
 /** 文件列表排序方式 */
-export type FileSortKey = 'time' | 'name' | 'size' | 'type'
+export type { FileSortKey } from './fileSort.js'
 
 /** 文件页当前打开的操作对话框 */
 export type FileDialog =
@@ -81,6 +87,8 @@ type LocalFilesState = {
   /** 是否已完成上次存储位置的恢复检查 */
   initialized: boolean
   rootName: string
+  /** 当前选中的设备本地位置记录键；空字符串表示尚未添加本地位置 */
+  activeLocalKey: string
   /** 当前存储位置的唯一标识，随位置切换重建；用于关联位置相关的记录 */
   locationId: string
   /** 当前选中的远程存储 id；空字符串表示设备本地 */
@@ -117,6 +125,7 @@ export const useLocalFiles = create<LocalFilesState>(() => ({
   supported: isSupported(),
   initialized: false,
   rootName: '',
+  activeLocalKey: '',
   locationId: '',
   remoteLocationId: '',
   remoteLocationKind: null,
@@ -145,6 +154,8 @@ let initPromise: Promise<void> | undefined
 let listRequest = 0
 /** 元信息读取请求序号；刷新列表后丢弃旧元信息结果 */
 let metaRequest = 0
+/** 设备本地位置切换请求序号；连续切换时丢弃旧请求的结果 */
+let locationRequest = 0
 /** 当前存储位置唯一标识，用于关联本产品记录的目录元信息 */
 let locationId = ''
 /** 本产品记录的目录修改时间：dirMetaKey → 时间戳 */
@@ -152,6 +163,7 @@ let dirMeta = new Map<string, number>()
 
 /** 切换到远程存储前的本机位置状态：模块里的句柄与目录栈保持不变，切回设备本地时恢复 */
 type LocalLocationSnapshot = {
+  activeLocalKey: string
   rootName: string
   locationId: string
   permission: LocationPermission
@@ -162,9 +174,46 @@ type LocalLocationSnapshot = {
 }
 let localSnapshot: LocalLocationSnapshot | null = null
 
-/** 当前设备本地的位置名称：选中远程存储时取切换前保存的本机名称 */
-export const getLocalFileLocationName = () =>
-  localSnapshot ? localSnapshot.rootName : get().rootName
+/** 整理目录列表时需要清空的状态，用于统一重置位置切换后的视图 */
+const emptyLocalView = () => ({
+  path: [] as string[],
+  entries: [] as FileEntry[],
+  loading: false,
+  error: null as TranslationMessage | null,
+  selected: null as SelectedLocalFile | null,
+  mobileView: 'list' as FilesMobileView,
+  selectionMode: false,
+  selectedKeys: [] as string[],
+  dialog: null as FileDialog | null,
+  busy: false,
+})
+
+/** 清空模块里的当前本地位置会话，并丢弃进行中的目录与位置请求 */
+const clearLocalSession = () => {
+  ++listRequest
+  ++metaRequest
+  ++locationRequest
+  rootHandle = null
+  directoryStack = []
+  locationId = ''
+  dirMeta = new Map()
+}
+
+/** 回到未选择任何设备本地位置的空状态 */
+const resetLocalViewState = () => {
+  clearLocalSession()
+  set({
+    ...emptyLocalView(),
+    initialized: true,
+    activeLocalKey: '',
+    rootName: '',
+    locationId: '',
+    remoteLocationId: '',
+    remoteLocationKind: null,
+    permission: 'none',
+    writable: true,
+  })
+}
 
 const errorName = (error: unknown) =>
   typeof error === 'object' && error !== null && 'name' in error
@@ -204,34 +253,6 @@ const describeOperationError = (error: unknown): TranslationMessage => {
     return { key: 'filesPermissionDenied' }
   }
   return { key: 'filesOperationFailed' }
-}
-
-const compareByName = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
-
-/** 按当前排序方式排列列表项：文件夹始终在前，其余按选择字段排序 */
-export const sortEntries = (entries: FileEntry[], sortKey: FileSortKey): FileEntry[] => {
-  const sorted = entries.slice()
-  sorted.sort((a, b) => {
-    if (a.kind !== b.kind) {
-      return a.kind === 'directory' ? -1 : 1
-    }
-    if (sortKey === 'name') {
-      return compareByName(a.name, b.name)
-    }
-    if (sortKey === 'time') {
-      return (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0) || compareByName(a.name, b.name)
-    }
-    if (sortKey === 'size') {
-      const aValue = a.kind === 'directory' ? (a.childCount ?? 0) : (a.size ?? 0)
-      const bValue = b.kind === 'directory' ? (b.childCount ?? 0) : (b.size ?? 0)
-      return bValue - aValue || compareByName(a.name, b.name)
-    }
-    const aType = a.kind === 'directory' ? '' : getFileExt(a.name)
-    const bType = b.kind === 'directory' ? '' : getFileExt(b.name)
-    return compareByName(aType, bType) || compareByName(a.name, b.name)
-  })
-  return sorted
 }
 
 /** 首次记录当前目录的修改时间：本产品只记录看到的目录，不伪造历史时间 */
@@ -402,77 +423,145 @@ const loadDirectory = async (directory: DirectoryHandle, silent = false) => {
 const isElectronBrowser = () =>
   typeof navigator !== 'undefined' && /Electron\//i.test(navigator.userAgent)
 
-/** 存储位置显示名称：浏览器内置存储使用本地化名称，本地文件夹使用句柄名 */
-const displayRootName = (handle: DirectoryHandle, mode: LocationMode) =>
-  mode === 'opfs' ? translate('filesBrowserStorageName') : handle.name
+/** 本地位置显示名称：浏览器内置存储使用本地化名称，本地文件夹优先使用文件夹名 */
+const localEntryName = (entry: LocalLocationEntry, handle: DirectoryHandle | null) =>
+  entry.mode === 'opfs'
+    ? localLocationDisplayName(entry)
+    : entry.name || handle?.name || localLocationDisplayName(entry)
 
-/** 采用新的存储位置：重置目录栈、列表与元信息，保存句柄并读取根目录 */
-const adoptLocation = async (
+/** 查找与新选择文件夹相同的已有本地位置：浏览器内置存储与原生路径、Web 句柄相同即复用 */
+const findSameLocalEntry = async (
+  entries: LocalLocationEntry[],
   handle: DirectoryHandle,
-  mode: LocationMode,
-  writable: boolean,
-  persist = true
-) => {
-  rootHandle = handle
-  directoryStack = [handle]
-  locationId = createLocationId()
-  dirMeta = new Map()
-  localSnapshot = null
-  ++listRequest
-  ++metaRequest
-  set({
-    initialized: true,
-    rootName: displayRootName(handle, mode),
-    locationId,
-    remoteLocationId: '',
-    remoteLocationKind: null,
-    permission: 'granted',
-    writable,
-    path: [],
-    entries: [],
-    loading: false,
-    error: null,
-    selected: null,
-    mobileView: 'list',
-    selectionMode: false,
-    selectedKeys: [],
-    dialog: null,
-    busy: false,
-  })
-  setFilesLastView(null)
-  // 位置信息与目录句柄分开保存：句柄写入失败时仍保留已选位置，浏览器内置存储可在下次打开时重新获取
-  await Promise.allSettled([
-    saveRootLocationMeta({
-      locationId,
-      mode,
-      name: mode === 'opfs' ? '' : handle.name,
-    }),
-    persist
-      ? // 句柄保存失败只影响下次恢复授权，本次仍可正常浏览
-        saveRootLocation(handle, locationId, mode)
-      : // 临时目录（传统拖放包装的只读句柄）无法序列化到 IndexedDB，清除旧句柄避免下次恢复到其他位置
-        clearRootHandle(),
-  ])
-  await loadDirectory(handle)
+  mode: LocationMode
+): Promise<LocalLocationEntry | null> => {
+  if (mode === 'opfs') {
+    return entries.find((entry) => entry.mode === 'opfs') ?? null
+  }
+  const isSame = (handle as { isSameEntry?: (other: DirectoryHandle) => Promise<boolean> })
+    .isSameEntry
+  for (const entry of entries) {
+    if (entry.mode !== 'disk' || !entry.handle) {
+      continue
+    }
+    if (handle.nativePath && entry.handle.nativePath === handle.nativePath) {
+      return entry
+    }
+    if (isSame) {
+      try {
+        if (await isSame.call(handle, entry.handle)) {
+          return entry
+        }
+      } catch {
+        // 无法比较时按新位置处理
+      }
+    }
+  }
+  return null
 }
 
-/** 读取句柄的指定模式权限，未授予时在用户操作中请求一次 */
-const ensurePermission = async (
-  handle: DirectoryHandle,
-  mode: FilePermissionMode
-): Promise<boolean> => {
+/** 获取本地位置当前可用的目录句柄：浏览器内置存储每次重新获取，其余使用已保存句柄 */
+const resolveLocalHandle = async (entry: LocalLocationEntry): Promise<DirectoryHandle | null> => {
+  if (entry.mode !== 'opfs') {
+    return entry.handle
+  }
   try {
-    const query = handle.queryPermission ? await handle.queryPermission({ mode }) : 'granted'
-    if (query === 'granted') {
-      return true
-    }
-    if (!handle.requestPermission) {
-      return false
-    }
-    return (await handle.requestPermission({ mode })) === 'granted'
+    return (await getBrowserStorageDirectory()) ?? entry.handle
   } catch {
+    return entry.handle
+  }
+}
+
+/**
+ * 切换到指定设备本地位置：恢复句柄、权限与上次浏览位置；
+ * 缺少句柄或未授权时保留位置信息，等待用户重新选择或授权。
+ */
+const activateLocalLocation = async (entry: LocalLocationEntry): Promise<boolean> => {
+  const request = ++locationRequest
+  localSnapshot = null
+  const handle = await resolveLocalHandle(entry)
+  if (request !== locationRequest) {
     return false
   }
+  ++listRequest
+  ++metaRequest
+  const base = {
+    ...emptyLocalView(),
+    initialized: true,
+    activeLocalKey: entry.key,
+    rootName: localEntryName(entry, handle),
+    locationId: entry.locationId,
+    remoteLocationId: '',
+    remoteLocationKind: null,
+  }
+  if (!handle) {
+    clearLocalSession()
+    set({ ...base, permission: 'prompt', writable: false })
+    return false
+  }
+  const loadedMeta = await loadDirMeta(entry.locationId)
+  if (request !== locationRequest) {
+    return false
+  }
+  rootHandle = handle
+  directoryStack = [handle]
+  locationId = entry.locationId
+  dirMeta = loadedMeta
+  ++listRequest
+  ++metaRequest
+  if (entry.mode === 'opfs') {
+    set({ ...base, permission: 'granted', writable: true })
+    await restoreLastView(handle)
+    return true
+  }
+  let permission: LocationPermission = 'prompt'
+  try {
+    permission = await queryPermission(handle)
+  } catch {
+    permission = 'prompt'
+  }
+  if (request !== locationRequest) {
+    return false
+  }
+  if (permission === 'granted') {
+    set({ ...base, permission, writable: true })
+    await restoreLastView(handle)
+    return true
+  }
+  // 只读拖拽文件夹：写权限为 prompt 但读权限仍有效时保留只读浏览
+  let readPermission: LocationPermission = 'prompt'
+  try {
+    readPermission = await queryPermissionMode(handle, 'read')
+  } catch {
+    readPermission = 'prompt'
+  }
+  if (request !== locationRequest) {
+    return false
+  }
+  if (readPermission === 'granted') {
+    set({ ...base, permission: 'granted', writable: false })
+    await restoreLastView(handle)
+    return true
+  }
+  set({ ...base, permission, writable: false })
+  return false
+}
+
+/** 添加或更新一个设备本地位置并切换过去：同一文件夹复用记录，不再覆盖已有本地位置 */
+const adoptLocation = async (handle: DirectoryHandle, mode: LocationMode) => {
+  const existing = await findSameLocalEntry(useLocalLocations.getState().locations, handle, mode)
+  const id = existing?.key ?? createLocationId()
+  const entry: LocalLocationEntry = {
+    key: id,
+    locationId: existing?.locationId ?? id,
+    mode,
+    name: mode === 'opfs' ? '' : handle.name,
+    // 临时拖拽句柄可能无法持久化，当前会话内仍保留句柄以便切回；保存失败时由存储层降级为仅记录位置信息
+    handle,
+  }
+  saveActiveLocalLocationKey(entry.key)
+  await persistLocalLocationEntry(entry)
+  await activateLocalLocation(entry)
 }
 
 /**
@@ -535,7 +624,7 @@ const restoreLastView = async (root: DirectoryHandle) => {
 }
 
 /**
- * 恢复上次保存的存储位置：已授权时直接读取根目录；未授权时只显示位置，
+ * 恢复上次选中的设备本地位置：已授权时直接读取上次浏览位置；未授权时只显示位置，
  * 等用户点击授权后再读取。只执行一次，切换页面不会重复请求权限。
  */
 export const initLocalFiles = (): Promise<void> => {
@@ -551,119 +640,19 @@ export const initLocalFiles = (): Promise<void> => {
   }
   initPromise = (async () => {
     try {
-      const [location, meta] = await Promise.all([loadRootLocation(), loadRootLocationMeta()])
-      const mode = meta?.mode ?? location?.mode
-      const savedLocationId = meta?.locationId ?? location?.locationId ?? ''
-      if (!mode || !savedLocationId) {
-        set({ initialized: true })
+      const entries = await loadLocalLocationEntries()
+      const savedKey = readActiveLocalLocationKey()
+      const entry = entries.find((item) => item.key === savedKey) ?? entries[0]
+      if (!entry) {
+        saveActiveLocalLocationKey('')
+        resetLocalViewState()
         return
       }
-      // 旧版本只保存了句柄记录，首次加载时补写位置信息
-      if (!meta && location) {
-        void saveRootLocationMeta({
-          locationId: location.locationId,
-          mode: location.mode,
-          name: location.mode === 'opfs' ? '' : location.handle.name,
-        }).catch(() => {})
-      }
-      locationId = savedLocationId
-      dirMeta = await loadDirMeta(locationId)
-      // 位置信息与句柄记录位置不一致时丢弃旧句柄，避免恢复到之前的位置
-      const savedHandle =
-        location && (!meta || location.locationId === meta.locationId) ? location.handle : null
-      if (mode === 'opfs') {
-        // 浏览器内置存储每次重新获取根目录，不依赖 IndexedDB 中的句柄副本
-        const handle = (await getBrowserStorageDirectory()) ?? savedHandle
-        if (!handle) {
-          rootHandle = null
-          directoryStack = []
-          locationId = ''
-          dirMeta = new Map()
-          set({
-            initialized: true,
-            rootName: '',
-            locationId: '',
-            permission: 'none',
-            writable: true,
-          })
-          return
-        }
-        rootHandle = handle
-        directoryStack = [handle]
-        set({
-          initialized: true,
-          rootName: displayRootName(handle, 'opfs'),
-          locationId,
-          permission: 'granted',
-          writable: true,
-        })
-        await restoreLastView(handle)
-        return
-      }
-      if (!savedHandle) {
-        // 没有可用句柄时保留已保存的位置展示，等待用户重新授权或选择位置
-        rootHandle = null
-        directoryStack = []
-        set({
-          initialized: true,
-          rootName: meta?.name ?? '',
-          locationId,
-          permission: 'prompt',
-          writable: false,
-        })
-        return
-      }
-      rootHandle = savedHandle
-      directoryStack = [savedHandle]
-      const rootName = savedHandle.name || meta?.name || ''
-      let permission: LocationPermission = 'prompt'
-      try {
-        permission = await queryPermission(savedHandle)
-      } catch {
-        permission = 'prompt'
-      }
-      if (permission === 'granted') {
-        set({
-          initialized: true,
-          rootName,
-          locationId,
-          permission,
-          writable: true,
-        })
-        await restoreLastView(savedHandle)
-        return
-      }
-      // 只读拖拽文件夹：写权限为 prompt 但读权限仍有效时保留只读浏览
-      let readPermission: LocationPermission = 'prompt'
-      try {
-        readPermission = await queryPermissionMode(savedHandle, 'read')
-      } catch {
-        readPermission = 'prompt'
-      }
-      if (readPermission === 'granted') {
-        set({
-          initialized: true,
-          rootName,
-          locationId,
-          permission: 'granted',
-          writable: false,
-        })
-        await restoreLastView(savedHandle)
-        return
-      }
-      set({
-        initialized: true,
-        rootName,
-        locationId,
-        permission,
-        writable: false,
-      })
+      saveActiveLocalLocationKey(entry.key)
+      await activateLocalLocation(entry)
     } catch {
-      rootHandle = null
-      directoryStack = []
-      locationId = ''
-      dirMeta = new Map()
-      set({ initialized: true, rootName: '', locationId: '', permission: 'none', writable: true })
+      saveActiveLocalLocationKey('')
+      resetLocalViewState()
     } finally {
       initPromise = undefined
     }
@@ -679,7 +668,7 @@ export const chooseFileLocation = async () => {
       if (!handle) {
         return
       }
-      await adoptLocation(handle, 'disk', true)
+      await adoptLocation(handle, 'disk')
     } catch {
       set({ error: { key: 'filesOperationFailed' } })
     }
@@ -696,7 +685,7 @@ export const chooseFileLocation = async () => {
   }
   try {
     const handle = await showPicker({ id: 'topic-demo-files', mode: 'readwrite' })
-    await adoptLocation(handle, 'disk', true)
+    await adoptLocation(handle, 'disk')
   } catch (error) {
     if (errorName(error) === 'AbortError') {
       return
@@ -728,6 +717,7 @@ export const authorizeFileLocation = async () => {
     directoryStack = [handle]
     ++listRequest
     ++metaRequest
+    ++locationRequest
     set({
       permission: 'granted',
       writable: true,
@@ -753,6 +743,7 @@ export const selectRemoteFileLocation = (config: FileLocationConfig) => {
   const state = get()
   if (!state.remoteLocationId) {
     localSnapshot = {
+      activeLocalKey: state.activeLocalKey,
       rootName: state.rootName,
       locationId: state.locationId,
       permission: state.permission,
@@ -764,23 +755,15 @@ export const selectRemoteFileLocation = (config: FileLocationConfig) => {
   }
   ++listRequest
   ++metaRequest
+  ++locationRequest
   set({
+    ...emptyLocalView(),
     remoteLocationId: config.id,
     remoteLocationKind: config.kind,
     rootName: config.name,
     locationId: '',
     permission: 'none',
     writable: false,
-    path: [],
-    entries: [],
-    loading: false,
-    error: null,
-    selected: null,
-    mobileView: 'list',
-    selectionMode: false,
-    selectedKeys: [],
-    dialog: null,
-    busy: false,
   })
 }
 
@@ -793,28 +776,22 @@ export const returnToLocalFileLocation = async () => {
   localSnapshot = null
   ++listRequest
   ++metaRequest
+  ++locationRequest
   if (!snapshot) {
-    set({
-      remoteLocationId: '',
-      remoteLocationKind: null,
-      rootName: '',
-      locationId: '',
-      permission: 'none',
-      writable: true,
-      path: [],
-      entries: [],
-      loading: false,
-      error: null,
-      selected: null,
-      mobileView: 'list',
-      selectionMode: false,
-      selectedKeys: [],
-      dialog: null,
-      busy: false,
-    })
+    const entries = useLocalLocations.getState().locations
+    const activeKey = get().activeLocalKey || readActiveLocalLocationKey()
+    const entry = entries.find((item) => item.key === activeKey) ?? entries[0]
+    if (entry) {
+      saveActiveLocalLocationKey(entry.key)
+      await activateLocalLocation(entry)
+      return
+    }
+    resetLocalViewState()
     return
   }
   set({
+    ...emptyLocalView(),
+    activeLocalKey: snapshot.activeLocalKey,
     remoteLocationId: '',
     remoteLocationKind: null,
     rootName: snapshot.rootName,
@@ -822,20 +799,69 @@ export const returnToLocalFileLocation = async () => {
     permission: snapshot.permission,
     writable: snapshot.writable,
     path: snapshot.path,
-    entries: [],
-    loading: false,
-    error: null,
     selected: snapshot.selected,
     mobileView: snapshot.selected ? snapshot.mobileView : 'list',
-    selectionMode: false,
-    selectedKeys: [],
-    dialog: null,
-    busy: false,
   })
   const directory = currentDirectory()
   if (snapshot.permission === 'granted' && directory) {
     await loadDirectory(directory, true)
   }
+}
+
+/** 切换到某个已添加的设备本地位置；缺少句柄或未授权时沿用授权 / 重新选择流程 */
+export const selectLocalFileLocation = async (key: string) => {
+  const state = get()
+  if (state.remoteLocationId && localSnapshot?.activeLocalKey === key) {
+    await returnToLocalFileLocation()
+    if (get().permission !== 'granted') {
+      await authorizeFileLocation()
+    }
+    return
+  }
+  if (!state.remoteLocationId && state.activeLocalKey === key) {
+    if (state.permission !== 'granted') {
+      await authorizeFileLocation()
+    }
+    return
+  }
+  const entry = useLocalLocations.getState().locations.find((item) => item.key === key)
+  if (!entry) {
+    return
+  }
+  saveActiveLocalLocationKey(entry.key)
+  const activated = await activateLocalLocation(entry)
+  if (!activated && get().activeLocalKey === entry.key && !get().remoteLocationId) {
+    await authorizeFileLocation()
+  }
+}
+
+/** 添加新的设备本地位置：选择文件夹后追加到清单并切换过去，已有本地位置保持不变 */
+export const addLocalFileLocation = () => chooseFileLocation()
+
+/** 移除一个设备本地位置：若正在浏览或作为切换前快照，则回退到剩余位置的首项或空状态 */
+export const removeLocalFileLocation = async (key: string) => {
+  const entry = useLocalLocations.getState().locations.find((item) => item.key === key)
+  if (!entry) {
+    return
+  }
+  const wasActive = get().activeLocalKey === key
+  await removeLocalLocationEntry({ key: entry.key, locationId: entry.locationId })
+  if (localSnapshot?.activeLocalKey === key) {
+    // 远程存储仍选中时仅清理快照与模块会话，待切回时再选择剩余位置
+    localSnapshot = null
+    clearLocalSession()
+  }
+  if (get().remoteLocationId || !wasActive) {
+    return
+  }
+  const next = useLocalLocations.getState().locations[0]
+  if (next) {
+    saveActiveLocalLocationKey(next.key)
+    await activateLocalLocation(next)
+    return
+  }
+  saveActiveLocalLocationKey('')
+  resetLocalViewState()
 }
 
 /** 点击「设备本地」：从远程切回本机并进入现有流程，已在本机时按现有状态选择位置或授权 */
@@ -885,7 +911,7 @@ export const chooseBrowserStorageLocation = async (): Promise<TranslationMessage
     return { key: 'filesBrowserStorageUnsupported' }
   }
   try {
-    await adoptLocation(handle, 'opfs', true)
+    await adoptLocation(handle, 'opfs')
     return null
   } catch {
     return { key: 'filesOperationFailed' }
@@ -902,12 +928,11 @@ export const adoptDroppedDirectory = async (
 ): Promise<TranslationMessage | null> => {
   try {
     if (handle && (await queryPermissionMode(handle, 'read')) === 'granted') {
-      const writable = await ensurePermission(handle, 'readwrite')
-      await adoptLocation(handle, 'disk', writable)
+      await adoptLocation(handle, 'disk')
       return null
     }
     if (legacyEntry?.isDirectory) {
-      await adoptLocation(createReadOnlyDirectoryHandle(legacyEntry), 'disk', false, false)
+      await adoptLocation(createReadOnlyDirectoryHandle(legacyEntry), 'disk')
       return null
     }
     return { key: 'filesPermissionDenied' }
@@ -1059,31 +1084,6 @@ export const openFileDialog = (dialog: FileDialog) => set({ dialog })
 
 /** 关闭操作对话框 */
 export const closeFileDialog = () => set({ dialog: null })
-
-/** 当前目录与目标路径是否一致（忽略大小写） */
-const samePath = (a: string[], b: string[]) =>
-  a.length === b.length &&
-  a.every((segment, index) => segment.toLowerCase() === b[index].toLowerCase())
-
-/** 目标路径是否位于某个路径之内（含相同路径） */
-const isPathWithin = (path: string[], parent: string[]) =>
-  path.length >= parent.length &&
-  parent.every((segment, index) => segment.toLowerCase() === path[index].toLowerCase())
-
-/** 校验移动/复制目标：同一目录移动无意义，且不能把文件夹放进自身或其子目录 */
-export const isInvalidFileDestination = (
-  entries: FileEntry[],
-  sourcePath: string[],
-  destPath: string[],
-  type: 'move' | 'copy'
-) => {
-  if (type === 'move' && samePath(sourcePath, destPath)) {
-    return true
-  }
-  return entries.some(
-    (entry) => entry.kind === 'directory' && isPathWithin(destPath, [...sourcePath, entry.name])
-  )
-}
 
 /** 解析移动/复制的目标目录句柄 */
 const resolveDestinationDirectory = async (

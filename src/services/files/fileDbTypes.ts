@@ -1,3 +1,5 @@
+import type { DirectoryHandle } from './types.js'
+
 /** 存储位置类型：disk 为本地文件夹，opfs 为浏览器内置存储（兼容模式） */
 export type LocationMode = 'disk' | 'opfs'
 
@@ -7,6 +9,14 @@ export type LocationMeta = {
   mode: LocationMode
   /** 本地文件夹名称；浏览器内置存储为空字符串 */
   name: string
+}
+
+/** 已保存的设备本地位置记录：基础信息 + 可恢复的目录句柄 */
+export type LocalLocationRecord = LocationMeta & {
+  /** 记录唯一键：新增位置使用 locationId，旧版本留下的单位置记录可能为 root */
+  key: string
+  /** 目录句柄；原生端由保存的路径重建，句柄丢失或路径失效时为 null */
+  handle: DirectoryHandle | null
 }
 
 export const createLocationId = () =>

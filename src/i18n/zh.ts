@@ -158,6 +158,11 @@ export const zh = {
   filesStorageDeleteTitle: '确认删除存储',
   filesStorageDeleteDescription: '确定删除存储「{name}」吗？删除后配置与凭据将一并移除。',
   filesStorageDeleted: '已删除存储',
+  filesLocalLocationDelete: '删除本地位置',
+  filesLocalLocationDeleteTitle: '确认删除本地位置',
+  filesLocalLocationDeleteDescription:
+    '确定删除本地位置「{name}」吗？仅移除位置记录，不会删除文件夹中的文件。',
+  filesLocalLocationDeleted: '已删除本地位置',
   filesStorageSaved: '已保存存储配置',
   filesRemotePending: '尚未接入文件操作',
   filesStorageName: '名称',

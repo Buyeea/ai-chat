@@ -11,13 +11,13 @@ import {
   createLocalFile,
   deleteLocalEntries,
   entryKey,
-  isInvalidFileDestination,
   listFileSubdirectories,
   moveLocalEntries,
   renameLocalEntry,
   useLocalFiles,
   type FileDialog,
 } from '../../services/files/localFiles.js'
+import { isInvalidFileDestination } from '../../services/files/filePath.js'
 import type { EntryHandle, FileEntry, LegacyFsEntry } from '../../services/files/types.js'
 import { formatDateTime } from '../../utils/format.js'
 import { Button } from '../base/Button.js'

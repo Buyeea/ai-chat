@@ -3,20 +3,20 @@ import { LEGACY_FILE_DB, isLegacyFilesMigrated, markLegacyFilesMigrated } from '
 import {
   createLocationId,
   dirMetaKey,
+  type LocalLocationRecord,
   type LocationMeta,
   type LocationMode,
 } from './fileDbTypes.js'
 import type { DirectoryHandle } from './types.js'
 
 export { createLocationId, dirMetaKey }
-export type { LocationMeta, LocationMode }
+export type { LocalLocationRecord, LocationMeta, LocationMode }
 
 /** 文件页的本地配置单独存库，避免与话题数据的事务和版本升级耦合 */
 const DB_NAME = 'topic-demo-files'
 const DB_VERSION = 3
-const ROOT_KEY = 'root'
 
-/** locations 表只记录用户授权的根目录句柄；id 固定为 root，后续扩展位置时可追加记录 */
+/** locations 表记录用户授权的根目录句柄；id 为本地位置记录键，旧版单记录为 root */
 type StoredLocation = {
   id: string
   handle: DirectoryHandle
@@ -110,71 +110,112 @@ const getDB = () =>
     throw error
   }))
 
-/** 读取上次保存的根目录及其位置 ID；旧记录缺少位置 ID 时补齐并保存 */
-export const loadRootLocation = async (): Promise<{
-  handle: DirectoryHandle
-  locationId: string
-  mode: LocationMode
-} | null> => {
+/** 读取全部设备本地位置；旧版只有句柄或缺少位置 ID 的记录在读取时补齐 */
+export const loadLocalLocations = async (): Promise<LocalLocationRecord[]> => {
   try {
     const db = await getDB()
-    const record = await db.get('locations', ROOT_KEY)
-    if (!record) {
-      return null
+    const [metas, handles] = await Promise.all([db.getAll('locationMeta'), db.getAll('locations')])
+    const handleMap = new Map(handles.map((item) => [item.id, item]))
+    const seen = new Set<string>()
+    const records: LocalLocationRecord[] = []
+    for (const meta of metas) {
+      if (seen.has(meta.id)) {
+        continue
+      }
+      seen.add(meta.id)
+      const mode: LocationMode = meta.mode === 'opfs' ? 'opfs' : 'disk'
+      let locationId = meta.locationId
+      if (!locationId) {
+        locationId = createLocationId()
+        void db.put('locationMeta', { ...meta, locationId, mode }).catch(() => {})
+      }
+      const storedHandle = handleMap.get(meta.id)
+      records.push({
+        key: meta.id,
+        locationId,
+        mode,
+        name: meta.name,
+        // 句柄的位置 ID 与基础信息不一致时丢弃旧句柄，避免恢复到其他位置
+        handle:
+          storedHandle && (!storedHandle.locationId || storedHandle.locationId === locationId)
+            ? storedHandle.handle
+            : null,
+      })
     }
-    const mode: LocationMode = record.mode === 'opfs' ? 'opfs' : 'disk'
-    if (record.locationId) {
-      return { handle: record.handle, locationId: record.locationId, mode }
+    // 兼容只有句柄、缺少基础信息的旧记录：补齐位置信息后一并返回
+    for (const stored of handles) {
+      if (seen.has(stored.id)) {
+        continue
+      }
+      seen.add(stored.id)
+      const mode: LocationMode = stored.mode === 'opfs' ? 'opfs' : 'disk'
+      const locationId = stored.locationId || createLocationId()
+      const name = mode === 'opfs' ? '' : stored.handle.name
+      void db.put('locationMeta', { id: stored.id, locationId, mode, name }).catch(() => {})
+      records.push({ key: stored.id, locationId, mode, name, handle: stored.handle })
     }
-    const locationId = createLocationId()
-    await db.put('locations', { ...record, locationId, mode })
-    return { handle: record.handle, locationId, mode }
+    return records
   } catch {
-    return null
+    return []
   }
 }
 
-/** 保存用户选择的根目录句柄与位置 ID，下次打开时据此恢复存储位置 */
-export const saveRootLocation = async (
-  handle: DirectoryHandle,
-  locationId: string,
-  mode: LocationMode
-): Promise<void> => {
+/** 新增或更新设备本地位置：同时保存基础信息与目录句柄 */
+export const saveLocalLocation = async (record: LocalLocationRecord): Promise<void> => {
   const db = await getDB()
-  await db.put('locations', { id: ROOT_KEY, handle, locationId, mode })
-}
-
-/** 保存存储位置基础信息：句柄无法写入 IndexedDB 时仍可保留已选位置 */
-export const saveRootLocationMeta = async (meta: LocationMeta): Promise<void> => {
-  const db = await getDB()
-  await db.put('locationMeta', { id: ROOT_KEY, ...meta })
-}
-
-/** 读取存储位置基础信息；旧版本没有该记录时返回 null */
-export const loadRootLocationMeta = async (): Promise<LocationMeta | null> => {
+  const meta: StoredLocationMeta = {
+    id: record.key,
+    locationId: record.locationId,
+    mode: record.mode,
+    name: record.name,
+  }
   try {
-    const db = await getDB()
-    const record = await db.get('locationMeta', ROOT_KEY)
-    if (!record) {
-      return null
+    const tx = db.transaction(['locations', 'locationMeta'], 'readwrite')
+    void tx.objectStore('locationMeta').put(meta)
+    if (record.handle) {
+      void tx.objectStore('locations').put({
+        id: record.key,
+        handle: record.handle,
+        locationId: record.locationId,
+        mode: record.mode,
+      })
+    } else {
+      void tx.objectStore('locations').delete(record.key)
     }
-    return {
-      locationId: record.locationId,
-      mode: record.mode === 'opfs' ? 'opfs' : 'disk',
-      name: record.name,
+    await tx.done
+  } catch (error) {
+    // 句柄无法序列化时仍保存基础信息，避免整个位置记录丢失
+    try {
+      await db.put('locationMeta', meta)
+      await db.delete('locations', record.key)
+    } catch {
+      throw error
     }
-  } catch {
-    return null
   }
 }
 
-/** 清除保存的目录句柄，保留存储位置基础信息 */
-export const clearRootHandle = async (): Promise<void> => {
+/** 删除设备本地位置记录、基础信息以及关联的目录修改时间 */
+export const deleteLocalLocation = async ({
+  key,
+  locationId,
+}: Pick<LocalLocationRecord, 'key' | 'locationId'>): Promise<void> => {
   try {
     const db = await getDB()
-    await db.delete('locations', ROOT_KEY)
+    const tx = db.transaction(['locations', 'locationMeta'], 'readwrite')
+    void tx.objectStore('locations').delete(key)
+    void tx.objectStore('locationMeta').delete(key)
+    await tx.done
+    const prefix = `${locationId}|`
+    const keys = (await db.getAllKeys('dirMeta')).filter((dirKey) => dirKey.startsWith(prefix))
+    if (keys.length > 0) {
+      const dirTx = db.transaction('dirMeta', 'readwrite')
+      for (const dirKey of keys) {
+        void dirTx.store.delete(dirKey)
+      }
+      await dirTx.done
+    }
   } catch {
-    // 清理失败不影响当前浏览
+    // 清理失败不影响移除该位置本身
   }
 }
 
