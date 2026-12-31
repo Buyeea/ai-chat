@@ -9,7 +9,12 @@ import { continueReply, regenerateReply } from '../../services/topic/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/topic/types.js'
 import { openSettings } from '../settings/settingsPageState.js'
-import { openAddContextMenu, selectedTextWithin } from '../contextMenu/addContext.js'
+import {
+  isEditableContextTarget,
+  openAddContextMenu,
+  selectedTextWithin,
+} from '../contextMenu/addContext.js'
+import { openSelectionContextMenu } from '../contextMenu/selectionContextMenu.js'
 import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -63,12 +68,24 @@ export const AssistantMessage = memo(function AssistantMessage({
       className={styles.message}
       data-message-id={message.id}
       onContextMenu={(event) => {
+        if (isEditableContextTarget(event.target)) {
+          return
+        }
         const selected = selectedTextWithin(event.currentTarget)
-        openAddContextMenu(event, () =>
-          selected
-            ? messageSelectionContext(message.id, t('contextRoleAssistant'), selected)
-            : assistantMessageContext(message)
-        )
+        if (selected) {
+          event.preventDefault()
+          event.stopPropagation()
+          openSelectionContextMenu({
+            x: event.clientX,
+            y: event.clientY,
+            text: selected,
+            addContext: () =>
+              messageSelectionContext(message.id, t('contextRoleAssistant'), selected),
+            t,
+          })
+          return
+        }
+        openAddContextMenu(event, () => assistantMessageContext(message))
       }}
     >
       {refused ? null : (

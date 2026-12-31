@@ -10,7 +10,12 @@ import type { UserMessage as UserMessageType } from '../../services/topic/types.
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { ContextChips } from '../topicInput/ContextChips.js'
-import { openAddContextMenu, selectedTextWithin } from '../contextMenu/addContext.js'
+import {
+  isEditableContextTarget,
+  openAddContextMenu,
+  selectedTextWithin,
+} from '../contextMenu/addContext.js'
+import { openSelectionContextMenu } from '../contextMenu/selectionContextMenu.js'
 import { messageSelectionContext, userMessageContext } from '../../services/topic/context.js'
 import { ensureTopicBackend } from '../settings/settingsPageState.js'
 import {
@@ -69,12 +74,23 @@ export const UserMessage = memo(function UserMessage({
       className={clsx(styles.container, isFirst && styles.isFirst)}
       data-message-id={message.id}
       onContextMenu={(event) => {
+        if (isEditableContextTarget(event.target)) {
+          return
+        }
         const selected = selectedTextWithin(event.currentTarget)
-        openAddContextMenu(event, () =>
-          selected
-            ? messageSelectionContext(message.id, t('contextRoleUser'), selected)
-            : userMessageContext(message)
-        )
+        if (selected) {
+          event.preventDefault()
+          event.stopPropagation()
+          openSelectionContextMenu({
+            x: event.clientX,
+            y: event.clientY,
+            text: selected,
+            addContext: () => messageSelectionContext(message.id, t('contextRoleUser'), selected),
+            t,
+          })
+          return
+        }
+        openAddContextMenu(event, () => userMessageContext(message))
       }}
     >
       {message.contexts && message.contexts.length > 0 ? (

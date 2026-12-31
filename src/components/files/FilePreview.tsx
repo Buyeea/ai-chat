@@ -27,8 +27,9 @@ import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { showToast } from '../base/toastState.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { openSelectionContextMenu } from '../contextMenu/selectionContextMenu.js'
 import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
-import { fileEntryContext } from '../../services/topic/context.js'
+import { fileEntryContext, fileSelectionContext } from '../../services/topic/context.js'
 import { copyText, readClipboardText } from '../../utils/clipboard.js'
 import {
   IconChevronLeftOutline20,
@@ -38,7 +39,6 @@ import {
   IconFolderOutline20,
   IconTocOutline20,
 } from '../base/icons.js'
-import { openSelectionContextMenu } from './selectionContextMenu.js'
 import { useMarkdownIslandDelete } from './useMarkdownIslandDelete.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
@@ -1382,11 +1382,12 @@ export const FilePreview = ({
                 openSelectionContextMenu({
                   x: event.clientX,
                   y: event.clientY,
-                  fileName: selected.name,
                   text,
                   editing: activeEdit !== null,
                   onCut: () => editorActionsRef.current?.cut(),
                   onPaste: () => editorActionsRef.current?.paste(),
+                  addContext: () =>
+                    fileSelectionContext(selected.name, useLocalFiles.getState().path, text),
                   t,
                 })
                 return

@@ -77,6 +77,11 @@ export const addContextToTopic = (build: () => MessageContext | Promise<MessageC
     .catch(() => showToast({ key: 'contextAddFailed', type: 'error' }))
 }
 
+/** 右键目标为输入框、文本域或可编辑文档时保留浏览器原生右键菜单 */
+export const isEditableContextTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  target.closest('input, textarea, [contenteditable="true"]') !== null
+
 /**
  * 在对象上右键（移动端长按）时弹出菜单，点击后把该对象整理成上下文标签加入当前话题输入框的草稿。
  * 输入框与文本域保留浏览器原生右键菜单。
@@ -85,11 +90,7 @@ export const openAddContextMenu = (
   event: ReactMouseEvent,
   build: () => MessageContext | Promise<MessageContext>
 ) => {
-  const target = event.target
-  if (
-    target instanceof HTMLElement &&
-    target.closest('input, textarea, [contenteditable="true"]')
-  ) {
+  if (isEditableContextTarget(event.target)) {
     return
   }
   event.preventDefault()
