@@ -62,14 +62,22 @@ const findFiles = async (dir, match) => {
   return files.sort()
 }
 
-/** 收集一组文件到 release/<name>/，目标目录先清空 */
-const collectFiles = async (name, missingHint, targets) => {
+/**
+ * 收集一组文件到 release/<name>/：
+ * complete 为真（本端产物齐全）时清空重建，避免残留旧版本文件；
+ * 仅部分产物存在时保留目标目录已有文件，只覆盖同名项，避免误删之前收集好的成品。
+ */
+const collectFiles = async (name, missingHint, targets, complete = true) => {
   if (targets.length === 0) {
     process.stdout.write(`跳过 ${name}：${missingHint}\n`)
     return 0
   }
   const targetDir = path.join(releaseRoot, name)
-  await rm(targetDir, { recursive: true, force: true })
+  if (complete) {
+    await rm(targetDir, { recursive: true, force: true })
+  } else {
+    process.stdout.write(`注意：${name} 源产物不完整，保留已有文件，仅覆盖同名项\n`)
+  }
   await mkdir(targetDir, { recursive: true })
   for (const source of targets) {
     const target = path.join(targetDir, path.basename(source))
@@ -101,7 +109,7 @@ const main = async () => {
 
   const releaseDir = path.join(root, 'src-tauri/target/release')
   const appExe = path.join(releaseDir, 'ais.exe')
-  const windowsTargets = [
+  const windowsInstallers = [
     ...(await findFiles(
       path.join(releaseDir, 'bundle/msi'),
       (file) => path.basename(file).startsWith(`ais_${version}_`) && file.endsWith('.msi')
@@ -110,12 +118,14 @@ const main = async () => {
       path.join(releaseDir, 'bundle/nsis'),
       (file) => path.basename(file).startsWith(`ais_${version}_`) && file.endsWith('.exe')
     )),
-    ...((await exists(appExe)) ? [appExe] : []),
   ]
+  const hasAppExe = await exists(appExe)
+  const windowsTargets = [...windowsInstallers, ...(hasAppExe ? [appExe] : [])]
   count += await collectFiles(
     'windows',
     '未找到当前版本的 Windows 产物，请先运行 pnpm tauri build',
-    windowsTargets
+    windowsTargets,
+    windowsInstallers.length === 2 && hasAppExe
   )
 
   const androidOutputs = path.join(root, 'src-tauri/gen/android/app/build/outputs')
@@ -125,10 +135,14 @@ const main = async () => {
     }
     return /release/i.test(path.relative(androidOutputs, file))
   })
+  const androidComplete =
+    androidTargets.some((file) => /\.apk$/i.test(file)) &&
+    androidTargets.some((file) => /\.aab$/i.test(file))
   count += await collectFiles(
     'android',
     '未找到 Android 正式签名产物，请先运行 Android release 构建',
-    androidTargets
+    androidTargets,
+    androidComplete
   )
 
   if (count === 0) {
