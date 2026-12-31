@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
  * 收集各端构建物到仓库根目录的 release/（已加入 .gitignore）：
  * - release/web/      Web 端静态站（桌面 Web 与移动 Web 共用 dist/）
  * - release/windows/  Windows Tauri 可执行文件、MSI 与 NSIS 安装包（当前版本）
- * - release/android/  Android 正式签名的 APK 与 AAB
+ * - release/android/  Android 正式签名的 APK 与 AAB（按 ais_版本_变体 重命名）
  * 只重建本次收集到产物的端目录；某端源产物不存在时保留旧目录并给出提示。
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -66,8 +66,15 @@ const findFiles = async (dir, match) => {
  * 收集一组文件到 release/<name>/：
  * complete 为真（本端产物齐全）时清空重建，避免残留旧版本文件；
  * 仅部分产物存在时保留目标目录已有文件，只覆盖同名项，避免误删之前收集好的成品。
+ * rename 用于按发布命名转换目标文件名，默认保留源文件名。
  */
-const collectFiles = async (name, missingHint, targets, complete = true) => {
+const collectFiles = async (
+  name,
+  missingHint,
+  targets,
+  complete = true,
+  rename = (file) => path.basename(file)
+) => {
   if (targets.length === 0) {
     process.stdout.write(`跳过 ${name}：${missingHint}\n`)
     return 0
@@ -80,10 +87,10 @@ const collectFiles = async (name, missingHint, targets, complete = true) => {
   }
   await mkdir(targetDir, { recursive: true })
   for (const source of targets) {
-    const target = path.join(targetDir, path.basename(source))
+    const target = path.join(targetDir, rename(source))
     await copyFile(source, target)
     const { size } = await stat(target)
-    process.stdout.write(`  ${name}/${path.basename(source)} (${formatSize(size)})\n`)
+    process.stdout.write(`  ${name}/${path.basename(target)} (${formatSize(size)})\n`)
   }
   return targets.length
 }
@@ -142,7 +149,9 @@ const main = async () => {
     'android',
     '未找到 Android 正式签名产物，请先运行 Android release 构建',
     androidTargets,
-    androidComplete
+    androidComplete,
+    // Gradle 产物为 app-<变体>-release.apk/aab，发布时统一为 ais_<版本>_<变体>-release
+    (file) => `ais_${version}_${path.basename(file).replace(/^app-/, '')}`
   )
 
   if (count === 0) {
