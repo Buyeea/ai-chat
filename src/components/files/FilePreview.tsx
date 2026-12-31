@@ -488,6 +488,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         ref={ref}
         className={clsx(styles.markdownArea, styles.markdownAreaEditing)}
         data-markdown-scroll="true"
+        data-selection-context-menu="true"
         contentEditable
         suppressContentEditableWarning
         spellCheck={false}
@@ -549,6 +550,7 @@ const TextInplaceEditor = memo(function TextInplaceEditor({
     <div className={clsx(styles.codeArea, styles.codeAreaEditing)}>
       <textarea
         className={styles.codeEditor}
+        data-selection-context-menu="true"
         value={value}
         aria-label={label}
         autoFocus
@@ -1156,51 +1158,61 @@ export const FilePreview = ({
     }
   }
 
+  /** 当前右键或长按位置选中的文本：编辑文本域取选区内容，其余按预览正文选区 */
+  const contextMenuSelection = (event: ReactMouseEvent): string => {
+    const body = bodyRef.current
+    const target = event.target
+    if (body && target instanceof HTMLTextAreaElement && body.contains(target)) {
+      const start = target.selectionStart ?? 0
+      const end = target.selectionEnd ?? 0
+      return end > start ? target.value.slice(start, end).trim() : ''
+    }
+    const selection = window.getSelection()
+    if (
+      body &&
+      selection &&
+      !selection.isCollapsed &&
+      selection.rangeCount > 0 &&
+      body.contains(selection.getRangeAt(0).commonAncestorContainer)
+    ) {
+      return selection.toString().trim()
+    }
+    return ''
+  }
+
   return (
     <div
       className={styles.preview}
       onContextMenu={
         selected
           ? (event) => {
-              // 预览正文中选中了部分内容时，弹出复制与引用到话题菜单；否则引用整个文件
-              const selection = window.getSelection()
-              const body = bodyRef.current
-              if (selection && !selection.isCollapsed && selection.rangeCount > 0 && body) {
-                const range = selection.getRangeAt(0)
-                const text = selection.toString().trim()
-                if (text && body.contains(range.commonAncestorContainer)) {
-                  const target = event.target
-                  if (
-                    target instanceof HTMLElement &&
-                    target.closest('input, textarea, [contenteditable="true"]')
-                  ) {
-                    return
-                  }
-                  event.preventDefault()
-                  event.stopPropagation()
-                  openContextMenu(event.clientX, event.clientY, [
-                    {
-                      key: 'copy',
-                      label: t('copy'),
-                      icon: <IconCopyOutline16 />,
-                      onSelect: () => {
-                        void copyText(text).then((copied) => {
-                          showToast({ key: copied ? 'copied' : 'copyFailed' })
-                        })
-                      },
+              // 预览或编辑状态下选中了部分内容时，弹出复制与引用到话题菜单；否则引用整个文件
+              const text = contextMenuSelection(event)
+              if (text) {
+                event.preventDefault()
+                event.stopPropagation()
+                openContextMenu(event.clientX, event.clientY, [
+                  {
+                    key: 'copy',
+                    label: t('copy'),
+                    icon: <IconCopyOutline16 />,
+                    onSelect: () => {
+                      void copyText(text).then((copied) => {
+                        showToast({ key: copied ? 'copied' : 'copyFailed' })
+                      })
                     },
-                    {
-                      key: 'add-context',
-                      label: t('addToTopicContext'),
-                      icon: <IconLinkOutline16 />,
-                      onSelect: () =>
-                        addContextToTopic(() =>
-                          fileSelectionContext(selected.name, useLocalFiles.getState().path, text)
-                        ),
-                    },
-                  ])
-                  return
-                }
+                  },
+                  {
+                    key: 'add-context',
+                    label: t('addToTopicContext'),
+                    icon: <IconLinkOutline16 />,
+                    onSelect: () =>
+                      addContextToTopic(() =>
+                        fileSelectionContext(selected.name, useLocalFiles.getState().path, text)
+                      ),
+                  },
+                ])
+                return
               }
               openAddContextMenu(event, () =>
                 fileEntryContext(
