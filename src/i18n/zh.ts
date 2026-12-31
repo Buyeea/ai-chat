@@ -31,7 +31,7 @@ export const zh = {
   filesStorageLocation: '设备存储位置',
   filesNoLocation: '未选择存储位置',
   filesChooseLocation: '选择存储位置',
-  filesChangeLocation: '切换位置',
+  filesChangeLocation: '切换',
   filesAuthorizeLocation: '授权访问',
   filesChooseHint: '点击「选择存储位置」授权本机文件夹后，可在此浏览并预览文件',
   filesAuthorizeHint: '需要授权访问已选择的存储位置',

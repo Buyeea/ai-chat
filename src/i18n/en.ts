@@ -36,7 +36,7 @@ export const en = {
   filesStorageLocation: 'Device storage location',
   filesNoLocation: 'No location selected',
   filesChooseLocation: 'Choose location',
-  filesChangeLocation: 'Change location',
+  filesChangeLocation: 'Change',
   filesAuthorizeLocation: 'Grant access',
   filesChooseHint: 'Choose a local folder to browse and preview its files here',
   filesAuthorizeHint: 'Access to the selected location needs authorization',
