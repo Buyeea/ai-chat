@@ -15,10 +15,13 @@ const MOBILE_ACTIVE_OFFSET = 32
 /** 收起状态下每个刻度占用的纵向高度，与展开清单行高一致以避免切换时跳动 */
 const BAR_STEP = 20
 const BAR_MAX_HEIGHT = 280
+/** 移动端加大刻度触控区高度与总高度，便于手指点按 */
+const MOBILE_BAR_STEP = 30
+const MOBILE_BAR_MAX_HEIGHT = 320
 
 /**
  * 浮动话题目录：右侧纵向刻度对应每条用户提问，当前提问刻度高亮为蓝色长条；
- * 鼠标移入（或键盘聚焦）时展开右侧提问清单，点击条目平滑定位。
+ * 鼠标移入、键盘聚焦或触摸点击时展开右侧提问清单，点击条目平滑定位。
  * 提问少于 2 条时不显示。
  */
 export const MessageToc = ({
@@ -200,6 +203,32 @@ export const MessageToc = ({
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
+      <div
+        className={clsx(styles.bars, open && styles.barsHidden)}
+        style={{
+          height: `${Math.min(
+            items.length * (isMobile ? MOBILE_BAR_STEP : BAR_STEP),
+            isMobile ? MOBILE_BAR_MAX_HEIGHT : BAR_MAX_HEIGHT
+          )}px`,
+        }}
+      >
+        {items.map((item) => {
+          const label = item.text || t('messageTocEmpty')
+          const active = item.id === activeId
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={styles.barHit}
+              aria-label={label}
+              title={label}
+              onClick={() => setOpen(true)}
+            >
+              <span className={clsx(styles.bar, active && styles.barActive)} />
+            </button>
+          )
+        })}
+      </div>
       {open ? (
         <div className={styles.panel} role="navigation" aria-label={t('messageTocTitle')}>
           <div ref={listRef} className={styles.list}>
@@ -226,27 +255,6 @@ export const MessageToc = ({
           </div>
         </div>
       ) : null}
-      <div
-        className={clsx(styles.bars, open && styles.barsHidden)}
-        style={{ height: `${Math.min(items.length * BAR_STEP, BAR_MAX_HEIGHT)}px` }}
-      >
-        {items.map((item) => {
-          const label = item.text || t('messageTocEmpty')
-          const active = item.id === activeId
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={styles.barHit}
-              aria-label={label}
-              title={label}
-              onClick={() => setOpen(true)}
-            >
-              <span className={clsx(styles.bar, active && styles.barActive)} />
-            </button>
-          )
-        })}
-      </div>
     </div>
   )
 }
