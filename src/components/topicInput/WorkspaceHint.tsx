@@ -1,22 +1,37 @@
+import { useEffect } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import type { TopicFileLink } from '../../services/topic/types.js'
 import { fileLinkKey } from '../../services/files/fileLink.js'
 import { useLocalFiles } from '../../services/files/localFiles.js'
+import {
+  loadLocalLocationEntries,
+  localLocationDisplayName,
+  useLocalLocations,
+} from '../../services/files/localLocations.js'
 import { useWorkspaceStatus } from '../../services/files/workspace.js'
 import styles from './WorkspaceHint.module.css'
 
-/** 输入框上方提示当前话题关联的工作区或文件及其最近一次构建结果 */
+/** 输入框上方提示当前话题关联的存储位置工作区及其最近一次构建结果 */
 export const WorkspaceHint = ({ scope }: { scope: TopicFileLink | null }) => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
+  const locationsLoaded = useLocalLocations((state) => state.loaded)
+  const location = useLocalLocations((state) =>
+    scope ? state.locations.find((item) => item.locationId === scope.locationId) : undefined
+  )
   const status = useWorkspaceStatus((state) =>
     scope ? state.status[fileLinkKey(scope)] : undefined
   )
+  useEffect(() => {
+    if (scope && !locationsLoaded) {
+      void loadLocalLocationEntries().catch(() => undefined)
+    }
+  }, [scope, locationsLoaded])
   if (!scope) {
     return null
   }
-  const name = scope.file ?? scope.path.at(-1) ?? rootName
-  const label = t(scope.file ? 'filesWorkspaceFile' : 'filesWorkspaceFolder', {
+  const name = location ? localLocationDisplayName(location) : rootName
+  const label = t('filesWorkspaceFolder', {
     name: name || t('filesNoLocation'),
   })
   let detail = ''

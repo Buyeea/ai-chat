@@ -33,9 +33,7 @@ export const MobileTopicEntry = ({
 }) => {
   const t = useTranslate()
   const locationId = useLocalFiles((state) => state.locationId)
-  const selected = useLocalFiles((state) => state.selected)
-  const mobileView = useLocalFiles((state) => state.mobileView)
-  const scope = useFileScopeLink(mobileView === 'preview' && selected !== null)
+  const scope = useFileScopeLink()
   const linked = useLinkedTopics(scope)
   if (!locationId) {
     return null
@@ -59,9 +57,7 @@ export const MobileTopicEntry = ({
 /** 移动端底部抽屉话题页：标题栏显示当前话题并提供切换话题与新建话题 */
 export const FileTopicsDrawer = ({ onClose }: { onClose: () => void }) => {
   const t = useTranslate()
-  const selected = useLocalFiles((state) => state.selected)
-  const mobileView = useLocalFiles((state) => state.mobileView)
-  const scope = useFileScopeLink(mobileView === 'preview' && selected !== null)
+  const scope = useFileScopeLink()
   const { linked, selectedId, select } = useFileTopicSelection(scope)
   const current = linked.find((topic) => topic.id === selectedId)
   const title = selectedId === null ? t('untitledTopic') : current?.title || t('untitledTopic')

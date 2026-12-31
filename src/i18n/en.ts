@@ -217,10 +217,7 @@ export const en = {
   filesTopicSwitch: 'Switch topic',
   filesTopicOpen: 'Topics',
   filesTopicEmptyFolder:
-    'No topics linked to this folder yet. New messages are linked here automatically.',
-  filesTopicEmptyFile:
-    'No topics linked to this file yet. New messages are linked to this file automatically.',
-  filesWorkspaceFile: 'File: {name}',
+    'No topics linked to this storage location yet. New messages are linked here automatically.',
   filesWorkspaceFolder: 'Workspace: {name} (with subfolders)',
   filesWorkspaceReady: '{count} files',
   filesWorkspacePartial: '{count} used, {skipped} skipped',
@@ -228,12 +225,10 @@ export const en = {
   filesWorkspaceEmpty: 'No usable content',
   filesWorkspaceUnavailable: 'Location not authorized or changed, unavailable',
   workspaceUnavailable:
-    'The linked workspace or file is currently unavailable (not authorized or the storage location changed). This turn was sent without its content.',
+    'The linked storage location is currently unavailable (not authorized or the storage location changed). This turn was sent without its content.',
   workspaceUploadFailed: '{count} files failed to upload and were not included in this turn.',
   workspaceIntroFolder:
-    'The following is the workspace automatically linked to this topic: file contents in folder "{name}" and its subfolders. Prefer using this content when answering; if it is insufficient, say so clearly.',
-  workspaceIntroFile:
-    'The following is the file automatically linked to this topic: the currently opened file "{name}". Prefer using this file content when answering; if it is insufficient, say so clearly.',
+    'The following is the workspace automatically linked to this topic: file contents in storage location "{name}" and its subfolders. Prefer using this content when answering; if it is insufficient, say so clearly.',
   workspaceFileHeader: '--- File: {path} ---',
   workspaceFileTruncated: '(truncated: only the beginning is kept)',
   workspaceAttachmentsNote:

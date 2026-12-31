@@ -128,14 +128,11 @@ export type AssistantMessage = MessageBranch & {
 export type Message = UserMessage | AssistantMessage
 
 /**
- * 话题关联的本地文件位置：在文件页当前目录或打开的文件里新建话题时记录。
- * file 缺省表示关联整个目录，有值时表示只关联该文件。
+ * 话题关联的本地存储位置：在文件页新建话题时记录当前存储位置。
+ * 话题按存储位置归集，不区分目录或打开的文件。
  */
 export type TopicFileLink = {
   locationId: string
-  /** 相对存储位置根目录的目录路径 */
-  path: string[]
-  file?: string
 }
 
 export type Topic = {

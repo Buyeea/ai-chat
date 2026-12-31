@@ -247,13 +247,12 @@ const uploadWorkspaceFile = async (
 }
 
 const buildWorkspaceText = (
-  sourceKind: 'folder' | 'file',
   sourceName: string,
   texts: TextItem[],
   attachments: FileAttachment[]
 ): string => {
   const sections = [
-    translate(sourceKind === 'folder' ? 'workspaceIntroFolder' : 'workspaceIntroFile', {
+    translate('workspaceIntroFolder', {
       name: sourceName,
     }),
   ]
@@ -273,7 +272,7 @@ const buildWorkspaceText = (
 }
 
 /**
- * 按话题关联位置准备本轮要携带的工作区或文件内容：文本类文件内容拼入 system 上下文，
+ * 按话题关联的存储位置准备本轮要携带的工作区内容：存储位置根目录下的文本类文件内容拼入 system 上下文，
  * 受支持的 PDF/Word/PPT/图片等自动上传后作为文档/图片附件随本轮提问发送。
  * 读取或上传失败只跳过对应文件并记录状态，不打断话题；用户停止时抛出中止错误。
  */
@@ -302,8 +301,7 @@ export const prepareWorkspace = async (
       truncated: false,
     }
   }
-  const sourceKind = source.kind === 'file' ? 'file' : 'folder'
-  const sourceName = source.handle.name || link.path.at(-1) || translate('filesBrowserStorageName')
+  const sourceName = source.name || translate('filesBrowserStorageName')
   const budget: CollectBudget = {
     items: [],
     scanned: 0,
@@ -313,16 +311,7 @@ export const prepareWorkspace = async (
     skipped: 0,
     truncated: false,
   }
-  if (source.kind === 'file') {
-    try {
-      const file = await source.handle.getFile()
-      await addWorkspaceFile(budget, sourceName, sourceName, file)
-    } catch {
-      budget.skipped += 1
-    }
-  } else {
-    await walkWorkspaceDirectory(source.handle, '', 0, budget, signal)
-  }
+  await walkWorkspaceDirectory(source, '', 0, budget, signal)
   const texts = budget.items.filter((item): item is TextItem => item.kind === 'text')
   const binaries = budget.items.filter((item): item is BinaryItem => item.kind === 'binary')
   let skipped = budget.skipped
@@ -382,7 +371,7 @@ export const prepareWorkspace = async (
   })
   return {
     available: true,
-    text: buildWorkspaceText(sourceKind, sourceName, texts, files),
+    text: buildWorkspaceText(sourceName, texts, files),
     files,
     includedCount,
     skipped: totalSkipped,

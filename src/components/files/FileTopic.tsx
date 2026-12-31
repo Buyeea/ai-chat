@@ -19,17 +19,10 @@ import { WorkspaceHint } from '../topicInput/WorkspaceHint.js'
 import { MessageList } from '../messages/MessageList.js'
 import styles from './FileTopics.module.css'
 
-/** 当前文件上下文对应的关联目标；只在指定条件下关联当前打开的文件，否则关联当前目录 */
-export const useFileScopeLink = (includeSelectedFile: boolean): TopicFileLink | null => {
+/** 当前存储位置对应的话题关联目标，与所在目录和选中文件无关 */
+export const useFileScopeLink = (): TopicFileLink | null => {
   const locationId = useLocalFiles((state) => state.locationId)
-  const path = useLocalFiles((state) => state.path)
-  const selectedName = useLocalFiles((state) =>
-    includeSelectedFile ? (state.selected?.name ?? null) : null
-  )
-  return useMemo(
-    () => createFileLink(locationId, path, selectedName ?? undefined),
-    [locationId, path, selectedName]
-  )
+  return useMemo(() => createFileLink(locationId), [locationId])
 }
 
 /** 与当前上下文关联的话题摘要，按最近更新排序（沿用话题列表顺序） */
@@ -257,9 +250,7 @@ export const FileTopicBody = ({
     <div className={styles.topicNew}>
       <div className={styles.topicNewTop}>
         {linkedCount === 0 ? (
-          <span className={styles.topicNewHint}>
-            {t(scope?.file ? 'filesTopicEmptyFile' : 'filesTopicEmptyFolder')}
-          </span>
+          <span className={styles.topicNewHint}>{t('filesTopicEmptyFolder')}</span>
         ) : null}
       </div>
       <div className={styles.inputArea}>

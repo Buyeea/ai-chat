@@ -591,7 +591,7 @@ const removeTopicData = async (id: string): Promise<boolean> => {
 export const stopReply = (topicId: string) => getStreamController(topicId)?.abort()
 
 /**
- * 提交指定话题的最新草稿；null 表示新建话题，此时可用 fileLink 记录关联的本地文件位置。
+ * 提交指定话题的最新草稿；null 表示新建话题，此时可用 fileLink 记录关联的本地存储位置。
  * 同步接收成功才清空草稿，附件原件由话题接管；保存失败仍通过保存入口重试。
  */
 export const sendMessage = (targetTopicId: string | null, fileLink?: TopicFileLink) => {
@@ -617,7 +617,7 @@ export const sendMessage = (targetTopicId: string | null, fileLink?: TopicFileLi
     return false
   }
   if (topicId === null) {
-    const link = fileLink ? { ...fileLink, path: [...fileLink.path] } : undefined
+    const link = fileLink ? { ...fileLink } : undefined
     const topic: Topic = {
       id: createId(),
       title: '',

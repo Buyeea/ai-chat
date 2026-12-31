@@ -1,40 +1,23 @@
 import type { TopicFileLink } from '../topic/types.js'
 
-/** 根据当前存储位置、目录路径与打开的文件生成话题关联目标；未选择位置时返回 null */
-export const createFileLink = (
-  locationId: string,
-  path: string[],
-  file?: string
-): TopicFileLink | null => {
+/** 根据当前存储位置生成话题关联目标；未选择存储位置时返回 null */
+export const createFileLink = (locationId: string): TopicFileLink | null => {
   if (!locationId) {
     return null
   }
-  return {
-    locationId,
-    path: [...path],
-    ...(file ? { file } : {}),
-  }
+  return { locationId }
 }
 
-/** 判断话题关联是否指向当前上下文：同一存储位置、同一目录，且目录/文件级别一致 */
+/** 判断话题关联是否指向同一存储位置（不区分目录或打开的文件） */
 export const matchesFileLink = (
   link: TopicFileLink | undefined,
   scope: TopicFileLink | null
 ): boolean => {
-  if (!link || !scope || link.locationId !== scope.locationId) {
+  if (!link || !scope) {
     return false
   }
-  if (link.path.length !== scope.path.length) {
-    return false
-  }
-  for (let index = 0; index < scope.path.length; index += 1) {
-    if (link.path[index] !== scope.path[index]) {
-      return false
-    }
-  }
-  return (link.file ?? '') === (scope.file ?? '')
+  return link.locationId === scope.locationId
 }
 
-/** 关联目标的稳定键，用于在上下文变化时重置侧边栏选择 */
-export const fileLinkKey = (scope: TopicFileLink | null): string =>
-  scope ? `${scope.locationId}|${scope.path.join('/')}|${scope.file ?? ''}` : ''
+/** 关联目标的稳定键，用于在切换存储位置时重置侧边栏选择 */
+export const fileLinkKey = (scope: TopicFileLink | null): string => scope?.locationId ?? ''

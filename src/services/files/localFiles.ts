@@ -1469,14 +1469,12 @@ export const openLocalFileAtPath = async (path: string[]): Promise<boolean> => {
 }
 
 /**
- * 解析话题关联位置对应的目录或文件句柄，供话题时自动携带工作区或文件内容。
+ * 解析话题关联存储位置对应的根目录句柄，供话题时自动携带工作区内容。
  * 当前存储位置与关联不一致、或未授权访问时返回 null。
  */
 export const resolveLinkedFileSource = async (
   link: TopicFileLink
-): Promise<
-  { kind: 'directory'; handle: DirectoryHandle } | { kind: 'file'; handle: FileHandle } | null
-> => {
+): Promise<DirectoryHandle | null> => {
   if (!get().initialized) {
     await initLocalFiles()
   }
@@ -1484,13 +1482,5 @@ export const resolveLinkedFileSource = async (
   if (!root || get().permission !== 'granted' || locationId !== link.locationId) {
     return null
   }
-  try {
-    const directory = await getDirectoryByPath(root, link.path)
-    if (!link.file) {
-      return { kind: 'directory', handle: directory }
-    }
-    return { kind: 'file', handle: await directory.getFileHandle(link.file) }
-  } catch {
-    return null
-  }
+  return root
 }

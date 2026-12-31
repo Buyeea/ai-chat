@@ -48,14 +48,14 @@ const clampPanelWidth = (width: number, panel: HTMLElement | null) =>
   Math.min(Math.max(Math.round(width), MIN_PANEL_WIDTH), maxPanelWidth(panel))
 
 /**
- * 桌面端文件页右侧的相关话题侧边栏：顶部 Tab 显示与当前目录或当前打开文件关联的话题，
+ * 桌面端文件页右侧的相关话题侧边栏：顶部 Tab 显示绑定到当前存储位置的所有话题，
  * 放不下时在 Tab 行最右侧显示切换菜单；内容为完整可发送消息的话题页。
  * 可收起为右侧窄条，点击窄条上的按钮或侧边栏标题栏的收起按钮切换，状态保存在设置中。
  */
 export const FileTopicsPanel = () => {
   const t = useTranslate()
   const collapsed = useSettings((state) => state.filesTopicCollapsed)
-  const scope = useFileScopeLink(true)
+  const scope = useFileScopeLink()
   const { linked, selectedId, select } = useFileTopicSelection(scope)
   const current = linked.find((topic) => topic.id === selectedId)
   const tabsRef = useRef<HTMLDivElement>(null)

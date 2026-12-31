@@ -26,9 +26,7 @@ const resolveAddContextTarget = (): { topicId: string | null; reveal: () => void
   }
   const mobile = isMobileViewport()
   if (getTab() === 'files') {
-    const files = useLocalFiles.getState()
-    const file = mobile && files.mobileView !== 'preview' ? undefined : files.selected?.name
-    const scope = createFileLink(files.locationId, files.path, file)
+    const scope = createFileLink(useLocalFiles.getState().locationId)
     const linked = useTopicStore
       .getState()
       .topics.filter((topic) => matchesFileLink(topic.fileLink, scope))
