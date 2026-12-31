@@ -59,9 +59,7 @@ const EntryRow = ({
       onContextMenu={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        openFileEntryMenu(event.clientX, event.clientY, entry, {
-          showReference: entry.kind === 'directory',
-        })
+        openFileEntryMenu(event.clientX, event.clientY, entry, { showReference: true })
       }}
     >
       <button
@@ -96,7 +94,7 @@ const EntryRow = ({
       </button>
       {selectionMode ? null : (
         <span className={styles.entryMenu}>
-          <FileEntryMenu entry={entry} />
+          <FileEntryMenu entry={entry} showReference />
         </span>
       )}
     </div>

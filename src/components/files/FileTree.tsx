@@ -86,7 +86,7 @@ export const FileTree = () => {
     event.stopPropagation()
     openFileEntryMenu(event.clientX, event.clientY, entry, {
       parentPath,
-      showReference: entry.kind === 'directory',
+      showReference: true,
     })
   }
 
@@ -165,7 +165,7 @@ export const FileTree = () => {
             <span className={styles.name}>{entry.name}</span>
           </button>
           <span className={styles.menu}>
-            <FileEntryMenu entry={entry} parentPath={parentPath} />
+            <FileEntryMenu entry={entry} parentPath={parentPath} showReference />
           </span>
         </div>
       )

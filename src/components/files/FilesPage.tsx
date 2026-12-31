@@ -367,9 +367,7 @@ const MobileEntryRow = ({
       onContextMenu={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        openFileEntryMenu(event.clientX, event.clientY, entry, {
-          showReference: entry.kind === 'directory',
-        })
+        openFileEntryMenu(event.clientX, event.clientY, entry, { showReference: true })
       }}
     >
       <button type="button" className={styles.mobileRowMain} onClick={open}>
@@ -402,7 +400,7 @@ const MobileEntryRow = ({
         </button>
       ) : (
         <span className={styles.mobileRowMenu}>
-          <FileEntryMenu entry={entry} showReference={entry.kind === 'directory'} />
+          <FileEntryMenu entry={entry} showReference />
         </span>
       )}
     </div>

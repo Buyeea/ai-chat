@@ -31,7 +31,7 @@ export type FileEntryMenuTarget = {
   entry: FileEntry
   /** 树形目录中节点所在目录的相对路径；提供时先切换到该目录再执行操作 */
   parentPath?: string[]
-  /** 文件栏目录的菜单中提供「引用到话题」 */
+  /** 文件栏条目的菜单中提供「引用到话题」 */
   showReference?: boolean
 }
 
@@ -105,7 +105,7 @@ export const buildFileEntryMenuOptions = ({
           }
         }),
     },
-    ...(showReference && entry.kind === 'directory'
+    ...(showReference
       ? [
           {
             key: 'reference',
