@@ -109,62 +109,6 @@ export const IconUserOutline20 = () => (
   </svg>
 )
 
-/** 主导航（实心）：话题，两个错位气泡，重叠处留透明间隙 */
-export const IconTopicFill24 = () => {
-  const maskId = useId()
-  const main =
-    'M9.5 3h6.8A4.7 4.7 0 0 1 21 7.7v2.1a4.7 4.7 0 0 1-4.7 4.7h-.8v2.95c0 .8-.98 1.18-1.53.6l-3.55-3.55H9.5A4.7 4.7 0 0 1 4.8 9.8V7.7A4.7 4.7 0 0 1 9.5 3Z'
-  return (
-    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <mask id={maskId}>
-          <rect width={24} height={24} fill="#fff" />
-          <path d={main} fill="#000" stroke="#000" strokeWidth={2} />
-        </mask>
-      </defs>
-      <path
-        mask={`url(#${maskId})`}
-        d="M6.3 8.5h2.4a3.8 3.8 0 0 1 3.8 3.8v1a3.8 3.8 0 0 1-3.8 3.8H7.6l-2.1 2.3c-.55.6-1.5.2-1.5-.6v-2.08A3.8 3.8 0 0 1 2.5 13.3v-1a3.8 3.8 0 0 1 3.8-3.8Z"
-        fill="currentColor"
-      />
-      <path d={main} fill="currentColor" />
-    </svg>
-  )
-}
-
-/** 主导航（实心）：文件 */
-export const IconFolderFill24 = () => (
-  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path
-      d="M3 7.2A2.7 2.7 0 0 1 5.7 4.5h3.4c.7 0 1.38.27 1.88.76l1.1 1.04h6.22A2.7 2.7 0 0 1 21 9v7.8a2.7 2.7 0 0 1-2.7 2.7H5.7A2.7 2.7 0 0 1 3 16.8V7.2Z"
-      fill="currentColor"
-    />
-  </svg>
-)
-
-/** 主导航（实心）：发现，圆内镂空菱形指针 */
-export const IconCompassFill24 = () => (
-  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm5 4-3.8 6.4-6.4 3.8 3.8-6.4L17 6.8Z"
-      fill="currentColor"
-    />
-  </svg>
-)
-
-/** 主导航（实心）：我的 */
-export const IconUserFill24 = () => (
-  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <circle cx={12} cy={7.8} r={4.4} fill="currentColor" />
-    <path
-      d="M12 13.6c-4.4 0-8 2.34-8 5.7 0 .96.78 1.74 1.74 1.74h12.52A1.74 1.74 0 0 0 20 19.3c0-3.36-3.6-5.7-8-5.7Z"
-      fill="currentColor"
-    />
-  </svg>
-)
-
 export const IconCloseFill14 = () => (
   <svg width={14} height={14} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path

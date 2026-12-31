@@ -5,10 +5,10 @@ import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { AssistantAvatar } from '../base/AssistantAvatar.js'
 import {
-  IconCompassFill24,
-  IconFolderFill24,
-  IconTopicFill24,
-  IconUserFill24,
+  IconCompassOutline20,
+  IconFolderOutline20,
+  IconTopicOutline20,
+  IconUserOutline20,
 } from '../base/icons.js'
 import {
   openAssistantSettings,
@@ -20,10 +20,10 @@ import { useAssistantName } from '../assistant/assistantName.js'
 import styles from './TabBar.module.css'
 
 const tabs: { value: Tab; label: TranslationKey; icon: ReactNode }[] = [
-  { value: 'home', label: 'tabHome', icon: <IconTopicFill24 /> },
-  { value: 'files', label: 'tabFiles', icon: <IconFolderFill24 /> },
-  { value: 'discover', label: 'tabDiscover', icon: <IconCompassFill24 /> },
-  { value: 'mine', label: 'tabMine', icon: <IconUserFill24 /> },
+  { value: 'home', label: 'tabHome', icon: <IconTopicOutline20 /> },
+  { value: 'files', label: 'tabFiles', icon: <IconFolderOutline20 /> },
+  { value: 'discover', label: 'tabDiscover', icon: <IconCompassOutline20 /> },
+  { value: 'mine', label: 'tabMine', icon: <IconUserOutline20 /> },
 ]
 
 /**
