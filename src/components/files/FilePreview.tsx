@@ -26,15 +26,19 @@ import { domToMarkdown } from '../../services/markdown/fromDom.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { showToast } from '../base/toastState.js'
-import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { openAddContextMenu, addContextToTopic } from '../contextMenu/addContext.js'
+import { openContextMenu } from '../contextMenu/contextMenuState.js'
 import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import { fileEntryContext, fileSelectionContext } from '../../services/topic/context.js'
+import { copyText } from '../../utils/clipboard.js'
 import {
   IconChevronLeftOutline20,
   IconCloseOutline16,
+  IconCopyOutline16,
   IconDownloadOutline16,
   IconEditOutline16,
   IconFolderOutline20,
+  IconLinkOutline16,
   IconTocOutline20,
 } from '../base/icons.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -1158,16 +1162,43 @@ export const FilePreview = ({
       onContextMenu={
         selected
           ? (event) => {
-              // 预览正文中选中了部分内容时，把选中片段作为上下文；否则添加整个文件
+              // 预览正文中选中了部分内容时，弹出复制与引用到话题菜单；否则引用整个文件
               const selection = window.getSelection()
               const body = bodyRef.current
               if (selection && !selection.isCollapsed && selection.rangeCount > 0 && body) {
                 const range = selection.getRangeAt(0)
                 const text = selection.toString().trim()
                 if (text && body.contains(range.commonAncestorContainer)) {
-                  openAddContextMenu(event, () =>
-                    fileSelectionContext(selected.name, useLocalFiles.getState().path, text)
-                  )
+                  const target = event.target
+                  if (
+                    target instanceof HTMLElement &&
+                    target.closest('input, textarea, [contenteditable="true"]')
+                  ) {
+                    return
+                  }
+                  event.preventDefault()
+                  event.stopPropagation()
+                  openContextMenu(event.clientX, event.clientY, [
+                    {
+                      key: 'copy',
+                      label: t('copy'),
+                      icon: <IconCopyOutline16 />,
+                      onSelect: () => {
+                        void copyText(text).then((copied) => {
+                          showToast({ key: copied ? 'copied' : 'copyFailed' })
+                        })
+                      },
+                    },
+                    {
+                      key: 'add-context',
+                      label: t('addToTopicContext'),
+                      icon: <IconLinkOutline16 />,
+                      onSelect: () =>
+                        addContextToTopic(() =>
+                          fileSelectionContext(selected.name, useLocalFiles.getState().path, text)
+                        ),
+                    },
+                  ])
                   return
                 }
               }
