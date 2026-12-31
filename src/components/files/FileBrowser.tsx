@@ -106,7 +106,6 @@ export const FileBrowser = () => {
   const t = useTranslate()
   const initialized = useLocalFiles((state) => state.initialized)
   const rootName = useLocalFiles((state) => state.rootName)
-  const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
   const permission = useLocalFiles((state) => state.permission)
   const path = useLocalFiles((state) => state.path)
   const entries = useLocalFiles((state) => state.entries)
@@ -132,9 +131,7 @@ export const FileBrowser = () => {
   }, [pathKey, rootName])
 
   let body: ReactNode
-  if (remoteLocationId) {
-    body = <div className={styles.browserHint}>{t('filesRemotePending')}</div>
-  } else if (!initialized) {
+  if (!initialized) {
     body = <div className={styles.browserHint}>{t('filesLoading')}</div>
   } else if (error) {
     body = (

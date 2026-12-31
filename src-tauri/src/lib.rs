@@ -3,6 +3,7 @@ mod android;
 mod db;
 mod files;
 mod proxy;
+mod remote;
 mod storage;
 mod system;
 
@@ -52,6 +53,7 @@ pub fn run() {
             app.manage(db_state);
             app.manage(storage::StoragePaths { attachments });
             app.manage(proxy_state);
+            app.manage(remote::SshState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -96,6 +98,12 @@ pub fn run() {
             system::open_temp_file,
             system::set_system_bars,
             proxy::proxy_base_url,
+            remote::ssh_list,
+            remote::ssh_stat,
+            remote::ssh_read,
+            remote::ssh_write,
+            remote::ssh_mkdir,
+            remote::ssh_remove,
         ])
         .run(tauri::generate_context!())
         .expect("ais 启动失败");

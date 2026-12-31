@@ -163,7 +163,9 @@ fn preflight(req: &Request, origin: &str) -> Response {
     headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin_value);
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS"),
+        HeaderValue::from_static(
+            "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK",
+        ),
     );
     headers.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allow_headers);
     headers.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));

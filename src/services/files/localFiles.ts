@@ -3,14 +3,19 @@ import type { TranslationMessage } from '../../i18n/index.js'
 import { pickNativeDirectory } from '../../platform/nativeFs.js'
 import { isTauriRuntime } from '../../platform/runtime.js'
 import type { TopicFileLink } from '../topic/types.js'
+import { createLocationId, loadDirMeta, type LocationMode } from './fileDb.js'
 import {
-  createLocationId,
-  deleteDirMeta,
-  dirMetaKey,
-  loadDirMeta,
-  saveDirMeta,
-  type LocationMode,
-} from './fileDb.js'
+  clearDirMeta,
+  ensureDirMeta,
+  migrateDirMeta,
+  readDirModifiedAt,
+  removeDirMeta,
+  setDirMetaSession,
+  snapshotDirMeta,
+  touchDirMeta,
+  type DirMetaSnapshot,
+} from './fileDirMeta.js'
+import { createRemoteDriver, createRemoteRootHandle, remoteErrorCode } from './remote/index.js'
 import { compareByName, sortEntries, type FileSortKey } from './fileSort.js'
 import { isInvalidFileDestination, samePath } from './filePath.js'
 import { createReadOnlyDirectoryHandle } from './legacyFs.js'
@@ -158,10 +163,8 @@ let metaRequest = 0
 let locationRequest = 0
 /** 当前存储位置唯一标识，用于关联本产品记录的目录元信息 */
 let locationId = ''
-/** 本产品记录的目录修改时间：dirMetaKey → 时间戳 */
-let dirMeta = new Map<string, number>()
 
-/** 切换到远程存储前的本机位置状态：模块里的句柄与目录栈保持不变，切回设备本地时恢复 */
+/** 切换到远程存储前的本机位置状态：句柄、目录栈、目录元信息与视图切回设备本地时恢复 */
 type LocalLocationSnapshot = {
   activeLocalKey: string
   rootName: string
@@ -171,8 +174,45 @@ type LocalLocationSnapshot = {
   path: string[]
   selected: SelectedLocalFile | null
   mobileView: FilesMobileView
+  rootHandle: DirectoryHandle | null
+  directoryStack: DirectoryHandle[]
+  dirMeta: DirMetaSnapshot
 }
 let localSnapshot: LocalLocationSnapshot | null = null
+
+/** 当前选中的远程存储配置指纹（不含名称）：配置变化时重建驱动并重新读取根目录 */
+let activeRemoteConfigKey = ''
+
+const remoteConfigFingerprint = (config: FileLocationConfig): string => {
+  const rest = { ...config, name: '' }
+  if (rest.kind === 's3') {
+    return JSON.stringify([
+      rest.kind,
+      rest.endpoint,
+      rest.region,
+      rest.bucket,
+      rest.prefix,
+      rest.accessKeyId,
+      rest.secretAccessKey,
+      rest.sessionToken,
+      rest.pathStyle,
+    ])
+  }
+  if (rest.kind === 'ssh') {
+    return JSON.stringify([
+      rest.kind,
+      rest.host,
+      rest.port,
+      rest.username,
+      rest.authType,
+      rest.password,
+      rest.privateKey,
+      rest.passphrase,
+      rest.rootPath,
+    ])
+  }
+  return JSON.stringify([rest.kind, rest.url, rest.username, rest.password, rest.rootPath])
+}
 
 /** 整理目录列表时需要清空的状态，用于统一重置位置切换后的视图 */
 const emptyLocalView = () => ({
@@ -196,7 +236,7 @@ const clearLocalSession = () => {
   rootHandle = null
   directoryStack = []
   locationId = ''
-  dirMeta = new Map()
+  clearDirMeta()
 }
 
 /** 回到未选择任何设备本地位置的空状态 */
@@ -248,74 +288,15 @@ const queryPermission = (handle: DirectoryHandle): Promise<LocationPermission> =
   queryPermissionMode(handle, 'readwrite')
 
 const describeOperationError = (error: unknown): TranslationMessage => {
+  const remoteCode = remoteErrorCode(error)
+  if (remoteCode) {
+    return { key: remoteCode }
+  }
   const name = errorName(error)
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return { key: 'filesPermissionDenied' }
   }
   return { key: 'filesOperationFailed' }
-}
-
-/** 首次记录当前目录的修改时间：本产品只记录看到的目录，不伪造历史时间 */
-const ensureDirMeta = (path: string[]) => {
-  if (!locationId) {
-    return
-  }
-  const key = dirMetaKey(locationId, path)
-  if (dirMeta.has(key)) {
-    return
-  }
-  const now = Date.now()
-  dirMeta.set(key, now)
-  void saveDirMeta([{ key, modifiedAt: now }])
-}
-
-/** 本产品对目录内容做了增删改后，更新该目录记录的修改时间 */
-const touchDirMeta = (path: string[]) => {
-  if (!locationId) {
-    return
-  }
-  const key = dirMetaKey(locationId, path)
-  const now = Date.now()
-  dirMeta.set(key, now)
-  void saveDirMeta([{ key, modifiedAt: now }])
-}
-
-/** 目录整体移动或重命名后，把该目录及其子目录的元信息键迁移到新路径 */
-const migrateDirMeta = (oldPath: string[], newPath: string[]) => {
-  if (!locationId) {
-    return
-  }
-  const oldPrefix = dirMetaKey(locationId, oldPath)
-  const newPrefix = dirMetaKey(locationId, newPath)
-  const writes: { key: string; modifiedAt: number }[] = []
-  const deletes: string[] = []
-  for (const [key, value] of [...dirMeta]) {
-    if (key === oldPrefix || key.startsWith(`${oldPrefix}/`)) {
-      const nextKey = `${newPrefix}${key.slice(oldPrefix.length)}`
-      dirMeta.delete(key)
-      dirMeta.set(nextKey, value)
-      deletes.push(key)
-      writes.push({ key: nextKey, modifiedAt: value })
-    }
-  }
-  void saveDirMeta(writes)
-  void deleteDirMeta(deletes)
-}
-
-/** 删除目录后清理该目录及其子目录的元信息记录 */
-const removeDirMeta = (path: string[]) => {
-  if (!locationId) {
-    return
-  }
-  const prefix = dirMetaKey(locationId, path)
-  const deletes: string[] = []
-  for (const key of [...dirMeta.keys()]) {
-    if (key === prefix || key.startsWith(`${prefix}/`)) {
-      dirMeta.delete(key)
-      deletes.push(key)
-    }
-  }
-  void deleteDirMeta(deletes)
 }
 
 /** 列出目录的直接子项（未读取元信息、未排序） */
@@ -344,15 +325,9 @@ const readEntryMeta = async (entry: FileEntry, entryPath: string[]): Promise<Fil
       return { ...entry, size: meta.size, modifiedAt: meta.lastModified }
     }
     const childCount = await countDirectoryEntries(entry.handle)
-    if (!locationId) {
-      return { ...entry, childCount }
-    }
-    const key = dirMetaKey(locationId, entryPath)
-    let modifiedAt = dirMeta.get(key)
+    const modifiedAt = readDirModifiedAt(entryPath)
     if (modifiedAt === undefined) {
-      modifiedAt = Date.now()
-      dirMeta.set(key, modifiedAt)
-      void saveDirMeta([{ key, modifiedAt }])
+      return { ...entry, childCount }
     }
     return { ...entry, childCount, modifiedAt }
   } catch {
@@ -411,11 +386,12 @@ const loadDirectory = async (directory: DirectoryHandle, silent = false) => {
     if (base.length > 0) {
       void loadEntriesMeta(base, pathSnapshot, request)
     }
-  } catch {
+  } catch (error) {
     if (request !== listRequest) {
       return
     }
-    set({ entries: [], loading: false, error: { key: 'filesLoadFailed' } })
+    const code = remoteErrorCode(error)
+    set({ entries: [], loading: false, error: { key: code ?? 'filesLoadFailed' } })
   }
 }
 
@@ -506,7 +482,7 @@ const activateLocalLocation = async (entry: LocalLocationEntry): Promise<boolean
   rootHandle = handle
   directoryStack = [handle]
   locationId = entry.locationId
-  dirMeta = loadedMeta
+  setDirMetaSession(entry.locationId, loadedMeta)
   ++listRequest
   ++metaRequest
   if (entry.mode === 'opfs') {
@@ -736,10 +712,10 @@ export const authorizeFileLocation = async () => {
 }
 
 /**
- * 选中远程存储位置：保留本机位置的句柄与会话，界面显示存储名；
- * 当前仅占位提示尚未接入文件操作，真实远程读写后续接入。
+ * 选中远程存储位置：首次切到远程时保存本机位置会话（句柄、目录栈、目录元信息与视图），
+ * 按存储类型建立驱动并读取根目录；失败时保留位置名并显示对应错误提示。
  */
-export const selectRemoteFileLocation = (config: FileLocationConfig) => {
+export const selectRemoteFileLocation = async (config: FileLocationConfig) => {
   const state = get()
   if (!state.remoteLocationId) {
     localSnapshot = {
@@ -751,20 +727,42 @@ export const selectRemoteFileLocation = (config: FileLocationConfig) => {
       path: state.path,
       selected: state.selected,
       mobileView: state.mobileView,
+      rootHandle,
+      directoryStack: directoryStack.slice(),
+      dirMeta: snapshotDirMeta(),
     }
   }
   ++listRequest
   ++metaRequest
-  ++locationRequest
+  const request = ++locationRequest
+  const remoteLocationId = `remote:${config.id}`
+  activeRemoteConfigKey = remoteConfigFingerprint(config)
+  let remoteRoot: DirectoryHandle | null = null
+  let error: TranslationMessage | null = null
+  try {
+    remoteRoot = createRemoteRootHandle(createRemoteDriver(config), config.name)
+  } catch (caught) {
+    error = { key: remoteErrorCode(caught) ?? 'filesRemoteConnectFailed' }
+  }
+  rootHandle = remoteRoot
+  directoryStack = remoteRoot ? [remoteRoot] : []
+  locationId = remoteLocationId
+  setDirMetaSession(remoteLocationId, new Map(), false)
   set({
     ...emptyLocalView(),
+    initialized: true,
     remoteLocationId: config.id,
     remoteLocationKind: config.kind,
     rootName: config.name,
-    locationId: '',
-    permission: 'none',
-    writable: false,
+    locationId: remoteLocationId,
+    permission: remoteRoot ? 'granted' : 'none',
+    writable: remoteRoot !== null,
+    error,
   })
+  if (!remoteRoot || request !== locationRequest) {
+    return
+  }
+  await loadDirectory(remoteRoot)
 }
 
 /** 从远程存储切回设备本地，恢复切换前的本机位置状态并按需重新读取当前目录 */
@@ -774,6 +772,7 @@ export const returnToLocalFileLocation = async () => {
   }
   const snapshot = localSnapshot
   localSnapshot = null
+  activeRemoteConfigKey = ''
   ++listRequest
   ++metaRequest
   ++locationRequest
@@ -789,6 +788,10 @@ export const returnToLocalFileLocation = async () => {
     resetLocalViewState()
     return
   }
+  rootHandle = snapshot.rootHandle
+  directoryStack = snapshot.directoryStack
+  locationId = snapshot.locationId
+  setDirMetaSession(snapshot.dirMeta.locationId, snapshot.dirMeta.dirMeta, snapshot.dirMeta.persist)
   set({
     ...emptyLocalView(),
     activeLocalKey: snapshot.activeLocalKey,
@@ -847,9 +850,8 @@ export const removeLocalFileLocation = async (key: string) => {
   const wasActive = get().activeLocalKey === key
   await removeLocalLocationEntry({ key: entry.key, locationId: entry.locationId })
   if (localSnapshot?.activeLocalKey === key) {
-    // 远程存储仍选中时仅清理快照与模块会话，待切回时再选择剩余位置
+    // 远程存储仍选中时仅清理快照，待切回时再选择剩余位置
     localSnapshot = null
-    clearLocalSession()
   }
   if (get().remoteLocationId || !wasActive) {
     return
@@ -888,7 +890,7 @@ export const chooseLocalFileLocation = async () => {
   await chooseFileLocation()
 }
 
-/** 远程存储被编辑或删除时同步当前选中项：改名更新显示名，删除后切回设备本地 */
+/** 远程存储被编辑或删除时同步当前选中项：仅改名直接更新显示名，配置变更重建驱动，删除后切回设备本地 */
 useFileLocations.subscribe((state) => {
   const currentId = get().remoteLocationId
   if (!currentId) {
@@ -897,6 +899,10 @@ useFileLocations.subscribe((state) => {
   const config = state.locations.find((item) => item.id === currentId)
   if (!config) {
     void returnToLocalFileLocation()
+    return
+  }
+  if (remoteConfigFingerprint(config) !== activeRemoteConfigKey) {
+    void selectRemoteFileLocation(config)
     return
   }
   if (config.name !== get().rootName || config.kind !== get().remoteLocationKind) {

@@ -203,11 +203,26 @@ const MobileFilesBody = () => {
     return <div className={styles.mobileHint}>{t('filesLoading')}</div>
   }
   if (remoteLocationId) {
-    return (
-      <div className={styles.mobileHint}>
-        <span>{t('filesRemotePending')}</span>
-      </div>
-    )
+    if (error) {
+      return (
+        <div className={styles.mobileHint}>
+          <span>{t(error.key, error.params)}</span>
+          {permission === 'granted' ? (
+            <Button variant="outlined" size="m" onClick={refreshFileDirectory}>
+              {t('retry')}
+            </Button>
+          ) : null}
+        </div>
+      )
+    }
+    if (permission !== 'granted') {
+      return (
+        <div className={styles.mobileHint}>
+          <span>{t('filesRemoteConnectFailed')}</span>
+        </div>
+      )
+    }
+    return <MobileBrowser />
   }
   if (!rootName) {
     return (

@@ -174,7 +174,12 @@ export const en = {
     'Delete local location "{name}"? Only the location record is removed; files in the folder are not deleted.',
   filesLocalLocationDeleted: 'Local location deleted',
   filesStorageSaved: 'Storage saved',
-  filesRemotePending: 'File operations are not connected yet',
+  filesRemoteConnectFailed:
+    'Failed to connect to remote storage. Check the configuration and network',
+  filesRemoteAuthFailed: 'Remote storage authentication failed. Check the username or credentials',
+  filesRemoteNotFound: 'Remote path not found. Check the root path or prefix setting',
+  filesRemoteUnsupported:
+    'This storage type is not supported on this platform. Use the desktop or mobile app',
   filesStorageName: 'Name',
   filesStorageNamePlaceholder: 'e.g. My object storage',
   filesStorageEndpoint: 'Endpoint URL',

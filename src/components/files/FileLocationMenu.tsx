@@ -82,7 +82,7 @@ export const FileLocationMenu = ({
 
   const selectRemote = (config: FileLocationConfig) => {
     close()
-    selectRemoteFileLocation(config)
+    void selectRemoteFileLocation(config)
   }
 
   const addStorage = (kind: AddStorageKind) => {
