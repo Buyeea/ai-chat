@@ -400,7 +400,7 @@ const MobileEntryRow = ({
         </button>
       ) : (
         <span className={styles.mobileRowMenu}>
-          <FileEntryMenu entry={entry} />
+          <FileEntryMenu entry={entry} showReference={entry.kind === 'directory'} />
         </span>
       )}
     </div>
