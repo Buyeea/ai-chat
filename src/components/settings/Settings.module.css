@@ -93,7 +93,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   text-align: left;
   cursor: pointer;
@@ -132,7 +132,7 @@
   min-height: 60px;
   padding: 12px 0;
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
 
   & + & {
@@ -156,7 +156,7 @@
 }
 
 .label {
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
 }
 
@@ -201,8 +201,8 @@
   justify-content: space-between;
   width: 100%;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -296,7 +296,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   text-align: center;
   white-space: nowrap;
@@ -316,14 +316,14 @@
 }
 
 .description {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
   color: var(--dsw-alias-label-tertiary);
 }
 
 .error {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
   color: var(--dsw-alias-state-error-primary);
 }
 
@@ -408,8 +408,8 @@
   flex: 1;
   min-width: 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .configToolbar > button {
@@ -433,7 +433,7 @@
 .configEmpty {
   padding: 48px 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   text-align: center;
 }
@@ -458,7 +458,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   font-weight: 500;
   white-space: nowrap;
@@ -476,8 +476,8 @@
   align-items: baseline;
   gap: 12px;
   margin-top: 6px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .configMetaLabel {
@@ -522,8 +522,8 @@
 .groupCount {
   flex-shrink: 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
   white-space: nowrap;
 }
 
@@ -552,8 +552,8 @@
 .orphanHint {
   margin-top: 6px;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .configTags {
@@ -606,14 +606,14 @@
   flex-direction: column;
   gap: 2px;
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .configCheckboxHint {
   color: var(--dsw-alias-label-caption);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .configDialog {
@@ -637,8 +637,8 @@
 
 .configFieldLabel {
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .configInput {
@@ -651,7 +651,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   outline: none;
   transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
@@ -675,7 +675,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   outline: none;
   resize: vertical;
@@ -714,7 +714,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   outline: none;
   appearance: none;
@@ -759,7 +759,7 @@
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
 
   &::placeholder {
     color: var(--dsw-alias-label-caption);
@@ -777,8 +777,8 @@
   flex: 1;
   min-width: 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .comboStatusError {
@@ -832,7 +832,7 @@
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
 
   &::placeholder {
     color: var(--dsw-alias-label-caption);
@@ -851,12 +851,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 4px 10px;
   border-radius: 10px;
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 22px;
   cursor: pointer;
   user-select: none;
 
@@ -882,8 +882,8 @@
 .comboHint {
   padding: 8px 10px;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .comboHintError {
@@ -897,8 +897,8 @@
   background: none;
   color: var(--dsw-alias-brand-text);
   font: inherit;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
   cursor: pointer;
 
   &:hover {

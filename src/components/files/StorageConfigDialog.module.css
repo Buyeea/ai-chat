@@ -20,8 +20,8 @@
 
 .fieldLabel {
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .row {
@@ -47,7 +47,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   outline: none;
   transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
@@ -71,7 +71,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   outline: none;
   resize: vertical;
@@ -110,7 +110,7 @@
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   outline: none;
   appearance: none;
@@ -145,8 +145,8 @@
 
 .checkboxText {
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .error {
@@ -154,8 +154,8 @@
   border-radius: 10px;
   background-color: var(--dsw-alias-interactive-bg-hover-danger);
   color: var(--dsw-alias-state-error-primary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 @media not all and (min-width: 768px) {
@@ -166,10 +166,5 @@
   .input,
   .select {
     height: 44px;
-    font-size: 16px;
-  }
-
-  .textarea {
-    font-size: 16px;
   }
 }
