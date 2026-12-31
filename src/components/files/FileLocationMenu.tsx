@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import {
   addLocalFileLocation,
-  chooseLocalFileLocation,
   removeLocalFileLocation,
   selectLocalFileLocation,
   selectRemoteFileLocation,
@@ -57,7 +56,6 @@ export const FileLocationMenu = ({
   const localLocations = useLocalLocations((state) => state.locations)
   const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
   const activeLocalKey = useLocalFiles((state) => state.activeLocalKey)
-  const rootName = useLocalFiles((state) => state.rootName)
   const [open, setOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -80,11 +78,6 @@ export const FileLocationMenu = ({
   const selectLocal = (key: string) => {
     close()
     void selectLocalFileLocation(key)
-  }
-
-  const selectPlaceholder = () => {
-    close()
-    void chooseLocalFileLocation()
   }
 
   const selectRemote = (config: FileLocationConfig) => {
@@ -149,72 +142,48 @@ export const FileLocationMenu = ({
               onClick={(event) => event.stopPropagation()}
             >
               <div className={styles.sectionLabel}>{t('filesStorageLocation')}</div>
-              {localLocations.length === 0 ? (
-                <div className={clsx(styles.storageRow, !remoteLocationId && styles.itemActive)}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={styles.storageMain}
-                    onClick={selectPlaceholder}
+              {localLocations.map((entry) => {
+                const active = !remoteLocationId && activeLocalKey === entry.key
+                return (
+                  <div
+                    key={entry.key}
+                    className={clsx(styles.storageRow, active && styles.itemActive)}
                   >
-                    <span className={styles.itemIcon}>
-                      <IconFolderOutline20 />
-                    </span>
-                    <span className={styles.storageText}>
-                      <span className={styles.storageName}>{rootName || t('filesNoLocation')}</span>
-                      <span className={styles.storageKind}>{t('filesDeviceLocal')}</span>
-                    </span>
-                    {!remoteLocationId ? (
-                      <span className={styles.check}>
-                        <IconCheckOutline16 />
-                      </span>
-                    ) : null}
-                  </button>
-                </div>
-              ) : (
-                localLocations.map((entry) => {
-                  const active = !remoteLocationId && activeLocalKey === entry.key
-                  return (
-                    <div
-                      key={entry.key}
-                      className={clsx(styles.storageRow, active && styles.itemActive)}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.storageMain}
+                      onClick={() => selectLocal(entry.key)}
                     >
+                      <span className={styles.itemIcon}>
+                        <IconFolderOutline20 />
+                      </span>
+                      <span className={styles.storageText}>
+                        <span className={styles.storageName}>
+                          {localLocationDisplayName(entry)}
+                        </span>
+                        <span className={styles.storageKind}>{t('filesDeviceLocal')}</span>
+                      </span>
+                      {active ? (
+                        <span className={styles.check}>
+                          <IconCheckOutline16 />
+                        </span>
+                      ) : null}
+                    </button>
+                    <span className={styles.storageActions}>
                       <button
                         type="button"
-                        role="menuitem"
-                        className={styles.storageMain}
-                        onClick={() => selectLocal(entry.key)}
+                        className={styles.actionButton}
+                        aria-label={t('filesLocalLocationDelete')}
+                        title={t('filesLocalLocationDelete')}
+                        onClick={() => deleteLocal(entry)}
                       >
-                        <span className={styles.itemIcon}>
-                          <IconFolderOutline20 />
-                        </span>
-                        <span className={styles.storageText}>
-                          <span className={styles.storageName}>
-                            {localLocationDisplayName(entry)}
-                          </span>
-                          <span className={styles.storageKind}>{t('filesDeviceLocal')}</span>
-                        </span>
-                        {active ? (
-                          <span className={styles.check}>
-                            <IconCheckOutline16 />
-                          </span>
-                        ) : null}
+                        <IconTrashOutline16 />
                       </button>
-                      <span className={styles.storageActions}>
-                        <button
-                          type="button"
-                          className={styles.actionButton}
-                          aria-label={t('filesLocalLocationDelete')}
-                          title={t('filesLocalLocationDelete')}
-                          onClick={() => deleteLocal(entry)}
-                        >
-                          <IconTrashOutline16 />
-                        </button>
-                      </span>
-                    </div>
-                  )
-                })
-              )}
+                    </span>
+                  </div>
+                )
+              })}
 
               {locations.map((config) => {
                 const active = remoteLocationId === config.id
