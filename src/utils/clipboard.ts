@@ -1,3 +1,15 @@
+/** 读取剪贴板纯文本；不可用或权限受限时返回 null */
+export const readClipboardText = async (): Promise<string | null> => {
+  try {
+    if (navigator.clipboard?.readText) {
+      return await navigator.clipboard.readText()
+    }
+  } catch {
+    // 剪贴板权限受限。
+  }
+  return null
+}
+
 export const copyText = async (text: string): Promise<boolean> => {
   try {
     if (navigator.clipboard?.writeText) {

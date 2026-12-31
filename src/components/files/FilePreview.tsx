@@ -26,21 +26,19 @@ import { domToMarkdown } from '../../services/markdown/fromDom.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { showToast } from '../base/toastState.js'
-import { openAddContextMenu, addContextToTopic } from '../contextMenu/addContext.js'
-import { openContextMenu } from '../contextMenu/contextMenuState.js'
+import { openAddContextMenu } from '../contextMenu/addContext.js'
 import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
-import { fileEntryContext, fileSelectionContext } from '../../services/topic/context.js'
-import { copyText } from '../../utils/clipboard.js'
+import { fileEntryContext } from '../../services/topic/context.js'
+import { copyText, readClipboardText } from '../../utils/clipboard.js'
 import {
   IconChevronLeftOutline20,
   IconCloseOutline16,
-  IconCopyOutline16,
   IconDownloadOutline16,
   IconEditOutline16,
   IconFolderOutline20,
-  IconLinkOutline16,
   IconTocOutline20,
 } from '../base/icons.js'
+import { openSelectionContextMenu } from './selectionContextMenu.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
 import { FileIcon } from './FileIcon.js'
@@ -210,6 +208,14 @@ const insertPlainText = (text: string) => {
   }
 }
 
+/** 编辑区通过该句柄响应选中内容菜单的剪切与粘贴 */
+type InplaceEditorActions = {
+  cut: () => void
+  paste: () => void
+}
+
+type EditorActionsRef = { current: InplaceEditorActions | null }
+
 /**
  * Markdown 可编辑预览：保持渲染后的样式，直接在预览 DOM 上编辑；
  * 每次输入由 DOM 还原出 Markdown 草稿交给外层保存。
@@ -220,6 +226,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   baseDir,
   onChange,
   onSave,
+  actionsRef,
 }: {
   initial: string
   label: string
@@ -227,10 +234,12 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
   baseDir: string[]
   onChange: (value: string) => void
   onSave: () => void
+  actionsRef?: EditorActionsRef
 }) {
   const t = useTranslate()
   const ref = useRef<HTMLDivElement>(null)
   const savedRangeRef = useRef<Range | null>(null)
+  const menuRangeRef = useRef<Range | null>(null)
   const insertedUrlsRef = useRef<string[]>([])
   const [insertMode, setInsertMode] = useState<InsertFileMode | null>(null)
   const [view, setView] = useState({ content: initial, revision: 0 })
@@ -271,6 +280,17 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
     }
     document.addEventListener('selectionchange', handleSelectionChange)
     return () => document.removeEventListener('selectionchange', handleSelectionChange)
+  }, [])
+  const handleContextMenu = useCallback(() => {
+    // 打开菜单前快照非空选区，避免点击菜单项时选区被折叠影响剪切与粘贴
+    const el = ref.current
+    const selection = window.getSelection()
+    const range =
+      selection && !selection.isCollapsed && selection.rangeCount > 0
+        ? selection.getRangeAt(0)
+        : null
+    menuRangeRef.current =
+      el && range && el.contains(range.commonAncestorContainer) ? range.cloneRange() : null
   }, [])
   const syncHistoryState = useCallback(() => {
     const history = historyRef.current
@@ -406,14 +426,8 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
     },
     [commitChange]
   )
-  const handlePaste = useCallback(
-    (event: ClipboardEvent<HTMLDivElement>) => {
-      event.preventDefault()
-      const text = event.clipboardData.getData('text/plain')
-      const el = ref.current
-      if (!text || !el) {
-        return
-      }
+  const insertText = useCallback(
+    (el: HTMLDivElement, text: string) => {
       if (!insertPlainText(text)) {
         const selection = window.getSelection()
         if (!selection || selection.rangeCount === 0) {
@@ -431,10 +445,105 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         selection.removeAllRanges()
         selection.addRange(range)
       }
+      const selection = window.getSelection()
+      if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0)
+        if (el.contains(range.commonAncestorContainer)) {
+          savedRangeRef.current = range.cloneRange()
+        }
+      }
       commitChange(el)
     },
     [commitChange]
   )
+  const handlePaste = useCallback(
+    (event: ClipboardEvent<HTMLDivElement>) => {
+      event.preventDefault()
+      const text = event.clipboardData.getData('text/plain')
+      const el = ref.current
+      if (!text || !el) {
+        return
+      }
+      insertText(el, text)
+    },
+    [insertText]
+  )
+  const selectionRange = useCallback((): Range | null => {
+    const el = ref.current
+    const range = menuRangeRef.current ?? savedRangeRef.current
+    if (!el || !range || range.collapsed || !el.contains(range.commonAncestorContainer)) {
+      return null
+    }
+    return range
+  }, [])
+  const cutSelection = useCallback(() => {
+    const el = ref.current
+    const range = selectionRange()
+    if (!el || !range) {
+      return
+    }
+    const text = range.toString()
+    if (!text) {
+      return
+    }
+    void copyText(text).then((copied) => {
+      if (ref.current !== el) {
+        return
+      }
+      if (!copied) {
+        showToast({ key: 'cutFailed', type: 'error' })
+        return
+      }
+      const next = range.cloneRange()
+      next.deleteContents()
+      next.collapse(true)
+      menuRangeRef.current = null
+      el.focus({ preventScroll: true })
+      const selection = window.getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(next)
+      savedRangeRef.current = next.cloneRange()
+      commitChange(el)
+      showToast({ key: 'cutDone' })
+    })
+  }, [commitChange, selectionRange])
+  const pasteSelection = useCallback(() => {
+    const el = ref.current
+    if (!el) {
+      return
+    }
+    void readClipboardText().then((text) => {
+      if (ref.current !== el) {
+        return
+      }
+      if (text === null) {
+        showToast({ key: 'pasteFailed', type: 'error' })
+        return
+      }
+      if (!text) {
+        return
+      }
+      const range = selectionRange()
+      menuRangeRef.current = null
+      el.focus({ preventScroll: true })
+      const selection = window.getSelection()
+      if (range && selection) {
+        selection.removeAllRanges()
+        selection.addRange(range)
+      }
+      insertText(el, text)
+      showToast({ key: 'pasteDone' })
+    })
+  }, [insertText, selectionRange])
+  useEffect(() => {
+    if (!actionsRef) {
+      return
+    }
+    actionsRef.current = { cut: cutSelection, paste: pasteSelection }
+    return () => {
+      actionsRef.current = null
+    }
+  }, [actionsRef, cutSelection, pasteSelection])
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -497,6 +606,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         aria-label={label}
         onInput={handleInput}
         onClick={handleClick}
+        onContextMenu={handleContextMenu}
         onPaste={handlePaste}
         onKeyDown={handleKeyDown}
         onDrop={(event) => event.preventDefault()}
@@ -531,12 +641,83 @@ const TextInplaceEditor = memo(function TextInplaceEditor({
   label,
   onChange,
   onSave,
+  actionsRef,
 }: {
   value: string
   label: string
   onChange: (value: string) => void
   onSave: () => void
+  actionsRef?: EditorActionsRef
 }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const pendingCaretRef = useRef<{ start: number; end: number } | null>(null)
+  useEffect(() => {
+    const caret = pendingCaretRef.current
+    const el = ref.current
+    if (!caret || !el) {
+      return
+    }
+    pendingCaretRef.current = null
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(caret.start, caret.end)
+  }, [value])
+  const cutSelection = useCallback(() => {
+    const el = ref.current
+    if (!el) {
+      return
+    }
+    const start = el.selectionStart ?? 0
+    const end = el.selectionEnd ?? 0
+    if (end <= start) {
+      return
+    }
+    const text = value.slice(start, end)
+    void copyText(text).then((copied) => {
+      if (ref.current !== el) {
+        return
+      }
+      if (!copied) {
+        showToast({ key: 'cutFailed', type: 'error' })
+        return
+      }
+      pendingCaretRef.current = { start, end: start }
+      onChange(value.slice(0, start) + value.slice(end))
+      showToast({ key: 'cutDone' })
+    })
+  }, [onChange, value])
+  const pasteSelection = useCallback(() => {
+    const el = ref.current
+    if (!el) {
+      return
+    }
+    const start = el.selectionStart ?? 0
+    const end = el.selectionEnd ?? 0
+    void readClipboardText().then((text) => {
+      if (ref.current !== el) {
+        return
+      }
+      if (text === null) {
+        showToast({ key: 'pasteFailed', type: 'error' })
+        return
+      }
+      if (!text) {
+        return
+      }
+      const caret = start + text.length
+      pendingCaretRef.current = { start: caret, end: caret }
+      onChange(value.slice(0, start) + text + value.slice(end))
+      showToast({ key: 'pasteDone' })
+    })
+  }, [onChange, value])
+  useEffect(() => {
+    if (!actionsRef) {
+      return
+    }
+    actionsRef.current = { cut: cutSelection, paste: pasteSelection }
+    return () => {
+      actionsRef.current = null
+    }
+  }, [actionsRef, cutSelection, pasteSelection])
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -549,6 +730,7 @@ const TextInplaceEditor = memo(function TextInplaceEditor({
   return (
     <div className={clsx(styles.codeArea, styles.codeAreaEditing)}>
       <textarea
+        ref={ref}
         className={styles.codeEditor}
         data-selection-context-menu="true"
         value={value}
@@ -589,6 +771,7 @@ export const FilePreview = ({
   const editingRef = useRef<EditState | null>(null)
   const [renderRevision, setRenderRevision] = useState(0)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const editorActionsRef = useRef<InplaceEditorActions | null>(null)
   const urlRef = useRef<string | null>(null)
   const mountedRef = useRef(true)
   const saveQueueRef = useRef<SaveQueue<SaveJob>>(createSaveQueue<SaveJob>())
@@ -1066,6 +1249,7 @@ export const FilePreview = ({
               baseDir={path}
               onChange={updateDraft}
               onSave={requestSave}
+              actionsRef={editorActionsRef}
             />
           ) : (
             <TextInplaceEditor
@@ -1073,6 +1257,7 @@ export const FilePreview = ({
               label={t('filesEditorLabel')}
               onChange={updateDraft}
               onSave={requestSave}
+              actionsRef={editorActionsRef}
             />
           )}
           {activeEdit.error ? (
@@ -1186,32 +1371,21 @@ export const FilePreview = ({
       onContextMenu={
         selected
           ? (event) => {
-              // 预览或编辑状态下选中了部分内容时，弹出复制与引用到话题菜单；否则引用整个文件
+              // 选中部分内容时：预览弹出复制与引用到话题，编辑时增加剪切与粘贴；否则引用整个文件
               const text = contextMenuSelection(event)
               if (text) {
                 event.preventDefault()
                 event.stopPropagation()
-                openContextMenu(event.clientX, event.clientY, [
-                  {
-                    key: 'copy',
-                    label: t('copy'),
-                    icon: <IconCopyOutline16 />,
-                    onSelect: () => {
-                      void copyText(text).then((copied) => {
-                        showToast({ key: copied ? 'copied' : 'copyFailed' })
-                      })
-                    },
-                  },
-                  {
-                    key: 'add-context',
-                    label: t('addToTopicContext'),
-                    icon: <IconLinkOutline16 />,
-                    onSelect: () =>
-                      addContextToTopic(() =>
-                        fileSelectionContext(selected.name, useLocalFiles.getState().path, text)
-                      ),
-                  },
-                ])
+                openSelectionContextMenu({
+                  x: event.clientX,
+                  y: event.clientY,
+                  fileName: selected.name,
+                  text,
+                  editing: activeEdit !== null,
+                  onCut: () => editorActionsRef.current?.cut(),
+                  onPaste: () => editorActionsRef.current?.paste(),
+                  t,
+                })
                 return
               }
               openAddContextMenu(event, () =>

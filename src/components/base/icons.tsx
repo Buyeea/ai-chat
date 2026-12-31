@@ -1014,7 +1014,7 @@ export const IconUndoOutline16 = () => (
   </svg>
 )
 
-/** 格式工具：重做 */
+/** 编辑操作：重做 */
 export const IconRedoOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -1030,6 +1030,47 @@ export const IconRedoOutline16 = () => (
       strokeWidth={1.4}
       strokeLinecap="round"
       strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 编辑操作：剪切 */
+export const IconCutOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="4.4" cy="11.6" r="2.1" stroke="currentColor" strokeWidth={1.3} />
+    <circle cx="11.6" cy="11.6" r="2.1" stroke="currentColor" strokeWidth={1.3} />
+    <path
+      d="M5.7 10.1 11.4 2.5M10.3 10.1 4.6 2.5"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 编辑操作：粘贴 */
+export const IconPasteOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect
+      x="3.2"
+      y="3.2"
+      width="9.6"
+      height="11"
+      rx="1.4"
+      stroke="currentColor"
+      strokeWidth={1.3}
+    />
+    <path
+      d="M6 3.2v-.8c0-.5.4-.9.9-.9h2.2c.5 0 .9.4.9.9v.8"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinejoin="round"
+    />
+    <path
+      d="M5.8 7.2h4.4M5.8 9.8h4.4"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinecap="round"
     />
   </svg>
 )
