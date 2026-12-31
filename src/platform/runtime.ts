@@ -6,6 +6,10 @@ let nativeProxyBase: Promise<string | null> | undefined
 export const isTauriRuntime = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
+/** 是否为桌面原生端（Windows / macOS / Linux），不含 Android 等移动原生端 */
+export const isDesktopTauriRuntime = (): boolean =>
+  isTauriRuntime() && !(typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent))
+
 /**
  * 原生端本机回环代理基地址（如 http://127.0.0.1:xxxxx）；
  * Web 端或获取失败返回 null，调用方回退到同源代理。

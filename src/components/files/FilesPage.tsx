@@ -38,6 +38,7 @@ import { FileTopicsDrawer, MobileTopicEntry } from './FileTopicsDrawer.js'
 import { FileTopicsPanel } from './FileTopicsPanel.js'
 import { FilesLocation } from './FilesLocation.js'
 import { getEntryMetaText } from './entryMetaText.js'
+import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import styles from './FilesPage.module.css'
 
 /**
@@ -64,9 +65,16 @@ export const FilesPage = () => {
 
 const UnsupportedFiles = () => {
   const t = useTranslate()
+  const isMobile = useIsMobile()
   return (
     <div className={styles.unsupportedPage}>
-      <div className={styles.pageTitle}>{t('tabFiles')}</div>
+      <div
+        className={styles.pageTitle}
+        data-tauri-drag-region={isMobile ? pageTitleBarDragRegion : undefined}
+      >
+        {t('tabFiles')}
+        <PageWindowControls />
+      </div>
       <div className={styles.unsupportedBody}>{t('filesUnsupportedBrowser')}</div>
     </div>
   )
@@ -114,9 +122,10 @@ const MobileFiles = () => {
   }
   return (
     <div className={styles.mobileListPage}>
-      <div className={styles.mobileHeader}>
+      <div className={styles.mobileHeader} data-tauri-drag-region={pageTitleBarDragRegion}>
         <div className={styles.pageTitle}>{t('tabFiles')}</div>
         <MobileLocationControl />
+        <PageWindowControls />
       </div>
       <MobileFilesBody />
       <MobileTopicEntry variant="floating" onOpen={openDrawer} />
@@ -132,7 +141,7 @@ const MobileLocationControl = () => {
   const permission = useLocalFiles((state) => state.permission)
   const writable = useLocalFiles((state) => state.writable)
   return (
-    <div className={styles.mobileLocation}>
+    <div className={styles.mobileLocation} data-tauri-drag-region="false">
       <span
         className={clsx(styles.mobileLocationName, !rootName && styles.mobileLocationNameEmpty)}
         title={rootName || undefined}

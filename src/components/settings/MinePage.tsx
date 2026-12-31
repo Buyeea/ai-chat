@@ -37,6 +37,7 @@ import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
 import { SettingCell, type Status } from './SettingCell.js'
 import { SettingsCards } from './SettingsCards.js'
+import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import { setMineSection, useMineSection, type MineSection } from './settingsPageState.js'
 import styles from './Settings.module.css'
 
@@ -145,7 +146,10 @@ const MobileMine = ({
   if (section === null) {
     return (
       <div className={styles.page}>
-        <div className={styles.header}>{t('tabMine')}</div>
+        <div className={styles.header} data-tauri-drag-region={pageTitleBarDragRegion}>
+          {t('tabMine')}
+          <PageWindowControls />
+        </div>
         <div className={styles.cards}>
           <SettingsCards
             items={sections.map((item) => ({
@@ -162,7 +166,7 @@ const MobileMine = ({
   const current = sections.find((item) => item.value === section)
   return (
     <div className={styles.page}>
-      <div className={styles.subHeader}>
+      <div className={styles.subHeader} data-tauri-drag-region={pageTitleBarDragRegion}>
         <IconButton
           size="xl"
           tone="primary"
@@ -171,6 +175,7 @@ const MobileMine = ({
           onClick={() => setMineSection(null)}
         />
         <div className={styles.subTitle}>{current ? t(current.label) : null}</div>
+        <PageWindowControls />
       </div>
       <div className={styles.subContent}>
         <SectionContent

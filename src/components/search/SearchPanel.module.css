@@ -31,6 +31,12 @@
   font-weight: 500;
 }
 
+/* 顶栏无上下内边距，窗口按钮垂直居中后与其它移动端顶栏按钮位置一致 */
+.header .windowControls {
+  align-self: center;
+  margin-left: 8px;
+}
+
 .content {
   --search-view-card-meta-font: var(--dsw-font-xs-13);
   --search-view-card-meta-padding-top: 2px;

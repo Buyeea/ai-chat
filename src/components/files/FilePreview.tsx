@@ -27,6 +27,7 @@ import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { showToast } from '../base/toastState.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
+import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import { fileEntryContext, fileSelectionContext } from '../../services/topic/context.js'
 import {
   IconChevronLeftOutline20,
@@ -1180,7 +1181,10 @@ export const FilePreview = ({
           : undefined
       }
     >
-      <div className={clsx(styles.previewHeader, onBack && styles.previewHeaderWithBack)}>
+      <div
+        className={clsx(styles.previewHeader, onBack && styles.previewHeaderWithBack)}
+        data-tauri-drag-region={isMobile ? pageTitleBarDragRegion : undefined}
+      >
         {onBack ? (
           <IconButton
             size="xl"
@@ -1251,6 +1255,7 @@ export const FilePreview = ({
             )}
           </div>
         ) : null}
+        <PageWindowControls />
       </div>
       <LocalMarkdownContext.Provider value={activeEdit ? editorResolver : localResolver}>
         <div

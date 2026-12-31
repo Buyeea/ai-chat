@@ -16,6 +16,7 @@ import {
 } from '../settings/settingsPageState.js'
 import { AssistantTemplateSettings } from './AssistantTemplateSettings.js'
 import { useAssistantName } from './assistantName.js'
+import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import pageStyles from '../settings/Settings.module.css'
 import styles from './AssistantSettings.module.css'
 
@@ -57,7 +58,7 @@ const MobileAssistant = () => {
   }))
   return (
     <div className={pageStyles.page}>
-      <div className={styles.header}>
+      <div className={styles.header} data-tauri-drag-region={pageTitleBarDragRegion}>
         <IconButton
           size="xl"
           tone="primary"
@@ -74,6 +75,7 @@ const MobileAssistant = () => {
         <div className={styles.title}>
           {current ? t(current.label) : t('assistantSettingsTitle')}
         </div>
+        <PageWindowControls />
       </div>
       {section === null ? (
         <div className={styles.cardsWrap}>

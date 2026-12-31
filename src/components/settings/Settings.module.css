@@ -912,6 +912,10 @@
   }
 
   .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
     height: 60px;
     padding: 12px 0 4px;
   }
