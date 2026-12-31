@@ -64,11 +64,11 @@ export const FileActionBar = ({ variant }: { variant: 'mobile' | 'desktop' }) =>
     return null
   }
 
-  const onPickFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) {
+  const onPickFiles = async (files: File[]) => {
+    if (files.length === 0) {
       return
     }
-    const result = await uploadLocalFiles(Array.from(files))
+    const result = await uploadLocalFiles(files)
     if (result) {
       showToast({ ...result, type: 'error' })
     }
@@ -95,7 +95,7 @@ export const FileActionBar = ({ variant }: { variant: 'mobile' | 'desktop' }) =>
         multiple
         hidden
         onChange={(event) => {
-          const files = event.target.files
+          const files = Array.from(event.target.files ?? [])
           event.target.value = ''
           void onPickFiles(files)
         }}
