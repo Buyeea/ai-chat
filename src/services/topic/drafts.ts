@@ -109,20 +109,27 @@ export const retryDraftAttachment = (
   }
 }
 
-/** 添加上下文标签并插入到当前草稿文本末尾，同一对象已存在时不重复添加 */
-export const addDraftContext = (topicId: string | null, context: MessageContext): boolean => {
+/** 为一次引用生成唯一实例 id，同一对象可在话题中重复引用 */
+const createContextRefId = () => `ref:${createId()}`
+
+/** 生成带独立实例 id 的上下文副本，原对象标识保存在 sourceId 供定位使用 */
+export const instantiateContext = (context: MessageContext): MessageContext => ({
+  ...context,
+  id: createContextRefId(),
+  sourceId: context.sourceId ?? context.id,
+})
+
+/** 添加上下文标签并插入到当前草稿文本末尾，同一对象可重复添加 */
+export const addDraftContext = (topicId: string | null, context: MessageContext) => {
   const draft = getDraft(topicId)
-  if (draft.contexts.some((item) => item.id === context.id)) {
-    return false
-  }
-  const marker = contextMarker(context.id)
+  const instance = instantiateContext(context)
+  const marker = contextMarker(instance.id)
   const before = draft.text && !/\s$/.test(draft.text) ? ' ' : ''
   updateDraft(topicId, (current) => ({
     ...current,
-    contexts: [...current.contexts, context],
+    contexts: [...current.contexts, instance],
     text: `${current.text}${before}${marker} `,
   }))
-  return true
 }
 
 /** 合并上下文（如粘贴带标签的文本时），不向文本追加标记，已存在的 id 跳过 */

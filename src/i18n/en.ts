@@ -262,7 +262,6 @@ export const en = {
   scrollToBottom: 'Scroll to bottom',
   addToTopicContext: 'Reference in topic',
   contextAdded: 'Referenced in topic',
-  contextAlreadyAdded: 'This content is already referenced in the topic',
   contextAddFailed: 'Failed to reference in topic. Please try again.',
   contextLocateFailed: 'Object not found; it may have been moved or deleted',
   contextRoleUser: 'User',

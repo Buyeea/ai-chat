@@ -248,7 +248,6 @@ export const zh = {
   scrollToBottom: '滚动到底部',
   addToTopicContext: '引用到话题',
   contextAdded: '已引用到话题',
-  contextAlreadyAdded: '该内容已在话题中引用',
   contextAddFailed: '引用到话题失败，请重试',
   contextLocateFailed: '未找到该对象，可能已移动或删除',
   contextRoleUser: '用户',

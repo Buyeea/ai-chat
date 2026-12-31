@@ -34,6 +34,7 @@ import {
   addDraftFiles,
   EMPTY_DRAFT,
   getDraft,
+  instantiateContext,
   prepareDraftMessage,
   removeDraftAttachment,
   removeDraftContext,
@@ -297,22 +298,19 @@ const Input = ({
     const offsets = getSelectionOffsets(editor)
     const start = offsets?.start ?? current.text.length
     const end = offsets?.end ?? current.text.length
-    const existingIds = new Set(extractContextIds(current.text))
-    const knownIds = new Set([
-      ...current.contexts.map((item) => item.id),
-      ...payload.contexts.map((item) => item.id),
-    ])
     let pasted = payload.text
     const contextsToAdd: MessageContext[] = []
     for (const context of payload.contexts) {
-      if (existingIds.has(context.id)) {
-        // 同一输入框内不重复出现同一对象的标签
-        pasted = removeContextMarkers(pasted, context.id)
-      } else {
-        contextsToAdd.push(context)
+      // 每次粘贴的引用都生成新的实例 id，可重复粘贴同一对象
+      const instance = instantiateContext(context)
+      const marker = contextMarker(context.id)
+      if (pasted.includes(marker)) {
+        pasted = pasted.split(marker).join(contextMarker(instance.id))
+        contextsToAdd.push(instance)
       }
     }
     // 缺少上下文数据的标记直接丢弃，避免输入框里出现原始占位文本
+    const knownIds = new Set(contextsToAdd.map((item) => item.id))
     for (const id of extractContextIds(pasted)) {
       if (!knownIds.has(id)) {
         pasted = removeContextMarkers(pasted, id)

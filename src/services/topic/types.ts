@@ -36,9 +36,11 @@ type MessageBranch = {
 /** 话题上下文来源类型：话题、文件、文件选中片段、文件夹、话题消息、发现页对象 */
 export type MessageContextKind = 'topic' | 'file' | 'selection' | 'folder' | 'message' | 'discover'
 
-/** 添加到输入框的上下文标签：content 在发送时随消息带给模型，id 用于去重与删除 */
+/** 添加到输入框的上下文标签：content 在发送时随消息带给模型，id 为引用实例标识 */
 export type MessageContext = {
   id: string
+  /** 原对象标识：同一对象重复引用时 id 各不相同，定位等场景按此还原对象 */
+  sourceId?: string
   kind: MessageContextKind
   title: string
   /** 副标题，如文件路径或消息角色 */

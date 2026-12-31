@@ -250,6 +250,7 @@ export const parseContextClipboard = (raw: string): ContextClipboardPayload | nu
         kind: record.kind as MessageContext['kind'],
         title: record.title,
         content: record.content,
+        ...(typeof record.sourceId === 'string' ? { sourceId: record.sourceId } : {}),
         ...(typeof record.detail === 'string' ? { detail: record.detail } : {}),
         ...(typeof record.quote === 'string' ? { quote: record.quote } : {}),
       })

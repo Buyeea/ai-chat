@@ -91,7 +91,7 @@ const locateTopic = async (topicId: string): Promise<boolean> => {
 const parseFileContextPath = (
   context: MessageContext
 ): { path: string[]; name: string; kind: 'file' | 'directory' } | null => {
-  const { id } = context
+  const id = context.sourceId ?? context.id
   let fullPath: string | null = null
   let kind: 'file' | 'directory' = 'file'
   if (id.startsWith('file:')) {
@@ -296,7 +296,7 @@ const locateFile = async (context: MessageContext): Promise<boolean> => {
   if (!parsed) {
     return false
   }
-  const isSelection = context.id.startsWith('file-selection:')
+  const isSelection = (context.sourceId ?? context.id).startsWith('file-selection:')
   setTab('files')
   const opened = await openFileDirectoryPath(parsed.path)
   if (!opened) {
@@ -347,16 +347,17 @@ const locateFile = async (context: MessageContext): Promise<boolean> => {
 /** 点击输入框中的对象标签：切换到对应页面并高亮定位到该对象 */
 export const locateContext = async (context: MessageContext): Promise<void> => {
   let found = false
+  const sourceId = context.sourceId ?? context.id
   try {
-    if (context.id.startsWith('message-selection:')) {
-      const raw = context.id.slice('message-selection:'.length)
+    if (sourceId.startsWith('message-selection:')) {
+      const raw = sourceId.slice('message-selection:'.length)
       const separator = raw.lastIndexOf(':')
       const messageId = separator === -1 ? raw : raw.slice(0, separator)
       found = await locateMessageSelection(messageId, context)
-    } else if (context.id.startsWith('message:')) {
-      found = await locateMessage(context.id.slice('message:'.length))
-    } else if (context.id.startsWith('topic:')) {
-      found = await locateTopic(context.id.slice('topic:'.length))
+    } else if (sourceId.startsWith('message:')) {
+      found = await locateMessage(sourceId.slice('message:'.length))
+    } else if (sourceId.startsWith('topic:')) {
+      found = await locateTopic(sourceId.slice('topic:'.length))
     } else if (context.kind === 'discover') {
       setTab('discover')
       const page = await waitForElement('[data-discover-page]', 1200)

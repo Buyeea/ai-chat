@@ -70,8 +70,8 @@ export const addContextToTopic = (build: () => MessageContext | Promise<MessageC
     .then(build)
     .then((context) => {
       const { topicId, reveal } = resolveAddContextTarget()
-      const added = addDraftContext(topicId, context)
-      showToast({ key: added ? 'contextAdded' : 'contextAlreadyAdded' })
+      addDraftContext(topicId, context)
+      showToast({ key: 'contextAdded' })
       reveal()
     })
     .catch(() => showToast({ key: 'contextAddFailed', type: 'error' }))
