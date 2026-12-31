@@ -164,15 +164,15 @@
 .panelItem {
   flex: 1;
   min-width: 0;
-  padding: 4px 6px;
+  padding: 5px 6px;
   overflow: hidden;
   border: none;
   border-radius: 6px;
   background-color: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 22px;
   text-align: left;
   white-space: nowrap;
   text-overflow: ellipsis;
