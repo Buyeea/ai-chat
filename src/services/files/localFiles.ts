@@ -1015,6 +1015,14 @@ export const closeLocalFilePreview = () => {
   persistLastView()
 }
 
+/** 确保当前浏览目录为指定路径：树形目录中操作或预览任意节点前先切换到其所在目录；失败返回 false */
+export const ensureFileDirectoryPath = async (path: string[]): Promise<boolean> => {
+  if (samePath(get().path, path)) {
+    return true
+  }
+  return openFileDirectoryPath(path)
+}
+
 /** 打开当前存储位置下指定路径的目录（供上下文定位使用）；路径不可访问时返回 false */
 export const openFileDirectoryPath = async (path: string[]): Promise<boolean> => {
   if (!get().initialized) {

@@ -12,6 +12,7 @@ import {
   useLocalFiles,
 } from '../../services/files/localFiles.js'
 import type { FileEntry } from '../../services/files/types.js'
+import { refreshFileTree } from '../../services/files/fileTree.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
@@ -24,6 +25,7 @@ import {
 } from '../base/icons.js'
 import { FileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
+import { FileTree } from './FileTree.js'
 import { getEntryMetaText } from './entryMetaText.js'
 import styles from './FilesPage.module.css'
 
@@ -108,7 +110,6 @@ export const FileBrowser = () => {
   const permission = useLocalFiles((state) => state.permission)
   const path = useLocalFiles((state) => state.path)
   const entries = useLocalFiles((state) => state.entries)
-  const loading = useLocalFiles((state) => state.loading)
   const error = useLocalFiles((state) => state.error)
   const selected = useLocalFiles((state) => state.selected)
   const selectionMode = useLocalFiles((state) => state.selectionMode)
@@ -118,6 +119,10 @@ export const FileBrowser = () => {
   // 根目录与移动端一致显示为「全部」，后续依次为各级子目录，点击某一级进入对应目录
   const crumbs = [t('filesAll'), ...path]
   const pathKey = path.join('/')
+  const refresh = () => {
+    refreshFileDirectory()
+    void refreshFileTree()
+  }
 
   useEffect(() => {
     const element = pathRef.current
@@ -129,14 +134,14 @@ export const FileBrowser = () => {
   let body: ReactNode
   if (remoteLocationId) {
     body = <div className={styles.browserHint}>{t('filesRemotePending')}</div>
-  } else if (!initialized || loading) {
+  } else if (!initialized) {
     body = <div className={styles.browserHint}>{t('filesLoading')}</div>
   } else if (error) {
     body = (
       <div className={styles.browserHint}>
         <span>{t(error.key, error.params)}</span>
         {canBrowse ? (
-          <Button variant="outlined" size="s" onClick={refreshFileDirectory}>
+          <Button variant="outlined" size="s" onClick={refresh}>
             {t('retry')}
           </Button>
         ) : null}
@@ -146,23 +151,26 @@ export const FileBrowser = () => {
     body = <div className={styles.browserHint}>{t('filesChooseHint')}</div>
   } else if (permission !== 'granted') {
     body = <div className={styles.browserHint}>{t('filesAuthorizeHint')}</div>
-  } else if (entries.length === 0) {
-    body = <div className={styles.browserHint}>{t('filesEmptyFolder')}</div>
+  } else if (selectionMode) {
+    // 多选沿用当前目录的平铺列表，选中的条目始终对应当前目录
+    body =
+      entries.length === 0 ? (
+        <div className={styles.browserHint}>{t('filesEmptyFolder')}</div>
+      ) : (
+        <div className={styles.entries}>
+          {entries.map((entry) => (
+            <EntryRow
+              key={entryKey(entry)}
+              entry={entry}
+              active={entry.kind === 'file' && selected?.name === entry.name}
+              selected={selectedKeys.includes(entryKey(entry))}
+              selectionMode
+            />
+          ))}
+        </div>
+      )
   } else {
-    const selectedSet = new Set(selectedKeys)
-    body = (
-      <div className={styles.entries}>
-        {entries.map((entry) => (
-          <EntryRow
-            key={entryKey(entry)}
-            entry={entry}
-            active={entry.kind === 'file' && selected?.name === entry.name}
-            selected={selectedSet.has(entryKey(entry))}
-            selectionMode={selectionMode}
-          />
-        ))}
-      </div>
-    )
+    body = <FileTree />
   }
 
   return (
@@ -203,7 +211,7 @@ export const FileBrowser = () => {
             icon={<IconRefreshOutline16 />}
             tooltip={t('filesRefresh')}
             tooltipPlacement="bottom"
-            onClick={refreshFileDirectory}
+            onClick={refresh}
           />
         </div>
       ) : null}
