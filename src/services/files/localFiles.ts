@@ -18,6 +18,11 @@ import {
   type LocationMode,
 } from './fileDb.js'
 import { createReadOnlyDirectoryHandle } from './legacyFs.js'
+import {
+  useFileLocations,
+  type FileLocationConfig,
+  type RemoteLocationKind,
+} from './remoteLocations.js'
 import { setFilesLastView, useSettings } from '../settings.js'
 import {
   copyHandleToDirectory,
@@ -78,6 +83,10 @@ type LocalFilesState = {
   rootName: string
   /** 当前存储位置的唯一标识，随位置切换重建；用于关联位置相关的记录 */
   locationId: string
+  /** 当前选中的远程存储 id；空字符串表示设备本地 */
+  remoteLocationId: string
+  /** 当前选中的远程存储类型；未选中远程存储时为 null */
+  remoteLocationKind: RemoteLocationKind | null
   permission: LocationPermission
   /** 是否拥有当前存储位置的读写权限；拖拽的本地文件夹可能只能读取 */
   writable: boolean
@@ -109,6 +118,8 @@ export const useLocalFiles = create<LocalFilesState>(() => ({
   initialized: false,
   rootName: '',
   locationId: '',
+  remoteLocationId: '',
+  remoteLocationKind: null,
   permission: 'none',
   writable: true,
   path: [],
@@ -139,6 +150,18 @@ let locationId = ''
 /** 本产品记录的目录修改时间：dirMetaKey → 时间戳 */
 let dirMeta = new Map<string, number>()
 
+/** 切换到远程存储前的本机位置状态：模块里的句柄与目录栈保持不变，切回设备本地时恢复 */
+type LocalLocationSnapshot = {
+  rootName: string
+  locationId: string
+  permission: LocationPermission
+  writable: boolean
+  path: string[]
+  selected: SelectedLocalFile | null
+  mobileView: FilesMobileView
+}
+let localSnapshot: LocalLocationSnapshot | null = null
+
 const errorName = (error: unknown) =>
   typeof error === 'object' && error !== null && 'name' in error
     ? String((error as { name?: unknown }).name)
@@ -151,7 +174,7 @@ const currentDirectory = (): DirectoryHandle | null =>
 /** 记录当前文件页位置；未授权读取目录时不覆盖上次位置 */
 const persistLastView = () => {
   const state = get()
-  if (!state.locationId || state.permission !== 'granted') {
+  if (!state.locationId || state.remoteLocationId || state.permission !== 'granted') {
     return
   }
   setFilesLastView({
@@ -390,12 +413,15 @@ const adoptLocation = async (
   directoryStack = [handle]
   locationId = createLocationId()
   dirMeta = new Map()
+  localSnapshot = null
   ++listRequest
   ++metaRequest
   set({
     initialized: true,
     rootName: displayRootName(handle, mode),
     locationId,
+    remoteLocationId: '',
+    remoteLocationKind: null,
     permission: 'granted',
     writable,
     path: [],
@@ -714,6 +740,139 @@ export const authorizeFileLocation = async () => {
     })
   }
 }
+
+/**
+ * 选中远程存储位置：保留本机位置的句柄与会话，界面显示存储名；
+ * 当前仅占位提示尚未接入文件操作，真实远程读写后续接入。
+ */
+export const selectRemoteFileLocation = (config: FileLocationConfig) => {
+  const state = get()
+  if (!state.remoteLocationId) {
+    localSnapshot = {
+      rootName: state.rootName,
+      locationId: state.locationId,
+      permission: state.permission,
+      writable: state.writable,
+      path: state.path,
+      selected: state.selected,
+      mobileView: state.mobileView,
+    }
+  }
+  ++listRequest
+  ++metaRequest
+  set({
+    remoteLocationId: config.id,
+    remoteLocationKind: config.kind,
+    rootName: config.name,
+    locationId: '',
+    permission: 'none',
+    writable: false,
+    path: [],
+    entries: [],
+    loading: false,
+    error: null,
+    selected: null,
+    mobileView: 'list',
+    selectionMode: false,
+    selectedKeys: [],
+    dialog: null,
+    busy: false,
+  })
+}
+
+/** 从远程存储切回设备本地，恢复切换前的本机位置状态并按需重新读取当前目录 */
+export const returnToLocalFileLocation = async () => {
+  if (!get().remoteLocationId) {
+    return
+  }
+  const snapshot = localSnapshot
+  localSnapshot = null
+  ++listRequest
+  ++metaRequest
+  if (!snapshot) {
+    set({
+      remoteLocationId: '',
+      remoteLocationKind: null,
+      rootName: '',
+      locationId: '',
+      permission: 'none',
+      writable: true,
+      path: [],
+      entries: [],
+      loading: false,
+      error: null,
+      selected: null,
+      mobileView: 'list',
+      selectionMode: false,
+      selectedKeys: [],
+      dialog: null,
+      busy: false,
+    })
+    return
+  }
+  set({
+    remoteLocationId: '',
+    remoteLocationKind: null,
+    rootName: snapshot.rootName,
+    locationId: snapshot.locationId,
+    permission: snapshot.permission,
+    writable: snapshot.writable,
+    path: snapshot.path,
+    entries: [],
+    loading: false,
+    error: null,
+    selected: snapshot.selected,
+    mobileView: snapshot.selected ? snapshot.mobileView : 'list',
+    selectionMode: false,
+    selectedKeys: [],
+    dialog: null,
+    busy: false,
+  })
+  const directory = currentDirectory()
+  if (snapshot.permission === 'granted' && directory) {
+    await loadDirectory(directory, true)
+  }
+}
+
+/** 点击「设备本地」：从远程切回本机并进入现有流程，已在本机时按现有状态选择位置或授权 */
+export const chooseLocalFileLocation = async () => {
+  if (get().remoteLocationId) {
+    await returnToLocalFileLocation()
+    const state = get()
+    if (!state.rootName) {
+      await chooseFileLocation()
+    } else if (state.permission !== 'granted') {
+      await authorizeFileLocation()
+    }
+    return
+  }
+  const state = get()
+  if (!state.rootName) {
+    await chooseFileLocation()
+    return
+  }
+  if (state.permission !== 'granted') {
+    await authorizeFileLocation()
+    return
+  }
+  await chooseFileLocation()
+}
+
+/** 远程存储被编辑或删除时同步当前选中项：改名更新显示名，删除后切回设备本地 */
+useFileLocations.subscribe((state) => {
+  const currentId = get().remoteLocationId
+  if (!currentId) {
+    return
+  }
+  const config = state.locations.find((item) => item.id === currentId)
+  if (!config) {
+    void returnToLocalFileLocation()
+    return
+  }
+  if (config.name !== get().rootName || config.kind !== get().remoteLocationKind) {
+    set({ rootName: config.name, remoteLocationKind: config.kind })
+  }
+})
 
 /** 使用浏览器内置存储（OPFS）作为存储位置：无需授权且完全读写，用于兼容无法弹出授权框的环境 */
 export const chooseBrowserStorageLocation = async (): Promise<TranslationMessage | null> => {

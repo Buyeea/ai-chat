@@ -25,7 +25,7 @@ import {
 } from '../../services/files/localFiles.js'
 import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
-import { IconCheckOutline16, IconFolderFill20 } from '../base/icons.js'
+import { IconCheckOutline16, IconChevronDownOutline14, IconFolderFill20 } from '../base/icons.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
 import { fileEntryContext } from '../../services/topic/context.js'
 import { FileActionBar } from './FileActionBar.js'
@@ -34,6 +34,9 @@ import { FileDialogs } from './FileDialogs.js'
 import { FileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
 import { FilePreview } from './FilePreview.js'
+import { FileLocationKindIcon } from './FileLocationKindIcon.js'
+import { FileLocationMenu } from './FileLocationMenu.js'
+import menuStyles from './FileLocationMenu.module.css'
 import { FileTopicsDrawer, MobileTopicEntry } from './FileTopicsDrawer.js'
 import { FileTopicsPanel } from './FileTopicsPanel.js'
 import { FilesLocation } from './FilesLocation.js'
@@ -134,24 +137,32 @@ const MobileFiles = () => {
   )
 }
 
-/** 标题右侧的紧凑存储位置：显示位置名与切换位置按钮，未授权时提供授权入口 */
+/** 标题右侧的紧凑存储位置：显示位置名与切换位置菜单，设备本地未授权时提供授权入口 */
 const MobileLocationControl = () => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
   const permission = useLocalFiles((state) => state.permission)
   const writable = useLocalFiles((state) => state.writable)
+  const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
+  const remoteLocationKind = useLocalFiles((state) => state.remoteLocationKind)
+  const showReadOnly = !remoteLocationId && rootName !== '' && permission === 'granted' && !writable
   return (
     <div className={styles.mobileLocation} data-tauri-drag-region="false">
+      {remoteLocationKind ? (
+        <span className={menuStyles.mobileLocationIcon}>
+          <FileLocationKindIcon kind={remoteLocationKind} />
+        </span>
+      ) : null}
       <span
         className={clsx(styles.mobileLocationName, !rootName && styles.mobileLocationNameEmpty)}
         title={rootName || undefined}
       >
         {rootName || t('filesNoLocation')}
       </span>
-      {rootName && permission === 'granted' && !writable ? (
+      {showReadOnly ? (
         <span className={styles.mobileLocationReadOnly}>{t('filesReadOnly')}</span>
       ) : null}
-      {rootName && permission !== 'granted' ? (
+      {!remoteLocationId && rootName && permission !== 'granted' ? (
         <button
           type="button"
           className={styles.mobileLocationButton}
@@ -160,16 +171,24 @@ const MobileLocationControl = () => {
           {t('filesAuthorizeLocation')}
         </button>
       ) : null}
-      <button
-        type="button"
-        className={clsx(
-          styles.mobileLocationButton,
-          !rootName && styles.mobileLocationButtonPrimary
+      <FileLocationMenu>
+        {({ open, toggle }) => (
+          <button
+            type="button"
+            className={clsx(
+              styles.mobileLocationButton,
+              menuStyles.mobileTrigger,
+              !rootName && styles.mobileLocationButtonPrimary
+            )}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={toggle}
+          >
+            {rootName ? t('filesChangeLocation') : t('filesChooseLocation')}
+            <IconChevronDownOutline14 />
+          </button>
         )}
-        onClick={() => void chooseFileLocation()}
-      >
-        {rootName ? t('filesChangeLocation') : t('filesChooseLocation')}
-      </button>
+      </FileLocationMenu>
     </div>
   )
 }
@@ -179,10 +198,18 @@ const MobileFilesBody = () => {
   const t = useTranslate()
   const initialized = useLocalFiles((state) => state.initialized)
   const rootName = useLocalFiles((state) => state.rootName)
+  const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
   const permission = useLocalFiles((state) => state.permission)
   const error = useLocalFiles((state) => state.error)
   if (!initialized) {
     return <div className={styles.mobileHint}>{t('filesLoading')}</div>
+  }
+  if (remoteLocationId) {
+    return (
+      <div className={styles.mobileHint}>
+        <span>{t('filesRemotePending')}</span>
+      </div>
+    )
   }
   if (!rootName) {
     return (

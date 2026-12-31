@@ -3,6 +3,10 @@ import { initSecrets } from './secrets.js'
 import { isTauriRuntime } from './runtime.js'
 import { installNativeSystemIntegration } from './system.js'
 import { installAndroidBackButton } from './backButton.js'
+import {
+  hydrateFileLocations,
+  readFileLocationSecretIds,
+} from '../services/files/remoteLocations.js'
 import { hydrateSettings } from '../services/settings.js'
 
 /** 从设置里已存的服务商记录读取 id，用于启动时加载系统凭据库中的 API Key */
@@ -33,8 +37,9 @@ export const bootstrapPlatform = async (): Promise<void> => {
   }
   try {
     await initKv()
-    await initSecrets(readProviderIds())
+    await initSecrets([...readProviderIds(), ...readFileLocationSecretIds()])
     hydrateSettings()
+    hydrateFileLocations()
     installNativeSystemIntegration()
     installAndroidBackButton()
   } catch (error) {

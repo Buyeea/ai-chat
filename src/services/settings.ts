@@ -2,7 +2,13 @@ import { create } from 'zustand'
 import { createId } from '../utils/id.js'
 import { kvGet, kvSet } from '../platform/kv.js'
 import { isTauriRuntime } from '../platform/runtime.js'
-import { deleteSecret, getSecret, secretIds, setSecret } from '../platform/secrets.js'
+import {
+  deleteSecret,
+  FILE_LOCATION_SECRET_PREFIX,
+  getSecret,
+  secretIds,
+  setSecret,
+} from '../platform/secrets.js'
 import type { ModelProtocol } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
@@ -650,7 +656,8 @@ export const getTitleBackend = (modelId: string | null | undefined): ModelBacken
 const syncProviderSecrets = (providers: Provider[]) => {
   const nextIds = new Set(providers.map((provider) => provider.id))
   for (const id of secretIds()) {
-    if (!nextIds.has(id)) {
+    // 文件页远程存储的凭据与 API Key 共用凭据库，只清理服务商自己的 Key
+    if (!id.startsWith(FILE_LOCATION_SECRET_PREFIX) && !nextIds.has(id)) {
       deleteSecret(id)
     }
   }

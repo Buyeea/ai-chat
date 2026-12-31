@@ -7,6 +7,9 @@ import { isTauriRuntime } from './runtime.js'
  * - 原生端保存到系统凭据库（Windows 凭据管理器），内存缓存同步可读，写入按顺序异步落库。
  */
 
+/** 文件页远程存储凭据 id 前缀：与服务商 id 区分，清理服务商凭据时保留 */
+export const FILE_LOCATION_SECRET_PREFIX = 'file-location:'
+
 const cache = new Map<string, string>()
 let chain: Promise<void> = Promise.resolve()
 
