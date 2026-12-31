@@ -476,7 +476,7 @@
   align-items: baseline;
   gap: 12px;
   margin-top: 6px;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
 }
 
@@ -897,7 +897,7 @@
   background: none;
   color: var(--dsw-alias-brand-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 22px;
   cursor: pointer;
 
