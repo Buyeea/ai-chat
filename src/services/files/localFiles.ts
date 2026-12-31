@@ -21,7 +21,9 @@ import { isInvalidFileDestination, samePath } from './filePath.js'
 import { createReadOnlyDirectoryHandle } from './legacyFs.js'
 import {
   loadLocalLocationEntries,
-  localLocationDisplayName,
+  findSameLocalEntry,
+  isElectronBrowser,
+  localEntryName,
   persistLocalLocationEntry,
   readActiveLocalLocationKey,
   removeLocalLocationEntry,
@@ -30,11 +32,14 @@ import {
   type LocalLocationEntry,
 } from './localLocations.js'
 import {
+  hydrateFileLocations,
+  remoteConfigFingerprint,
   useFileLocations,
   type FileLocationConfig,
   type RemoteLocationKind,
 } from './remoteLocations.js'
-import { setFilesLastView, useSettings } from '../settings.js'
+import { getFilesScope, setFilesScope, type FilesScope } from './scope.js'
+import { readFilesLastView, writeFilesLastView } from './lastView.js'
 import {
   copyHandleToDirectory,
   countDirectoryEntries,
@@ -87,6 +92,8 @@ export type FileDialog =
   | { type: 'location' }
 
 type LocalFilesState = {
+  /** 当前界面使用的范围：知识库或工作区，两者数据独立 */
+  scope: FilesScope
   /** 浏览器是否支持 File System Access API */
   supported: boolean
   /** 是否已完成上次存储位置的恢复检查 */
@@ -127,6 +134,7 @@ const isSupported = () => isTauriRuntime() || typeof getShowDirectoryPicker() ==
 export const entryKey = (entry: Pick<FileEntry, 'kind' | 'name'>) => `${entry.kind}:${entry.name}`
 
 export const useLocalFiles = create<LocalFilesState>(() => ({
+  scope: getFilesScope(),
   supported: isSupported(),
   initialized: false,
   rootName: '',
@@ -161,8 +169,6 @@ let listRequest = 0
 let metaRequest = 0
 /** 设备本地位置切换请求序号；连续切换时丢弃旧请求的结果 */
 let locationRequest = 0
-/** 当前存储位置唯一标识，用于关联本产品记录的目录元信息 */
-let locationId = ''
 
 /** 切换到远程存储前的本机位置状态：句柄、目录栈、目录元信息与视图切回设备本地时恢复 */
 type LocalLocationSnapshot = {
@@ -182,37 +188,6 @@ let localSnapshot: LocalLocationSnapshot | null = null
 
 /** 当前选中的远程存储配置指纹（不含名称）：配置变化时重建驱动并重新读取根目录 */
 let activeRemoteConfigKey = ''
-
-const remoteConfigFingerprint = (config: FileLocationConfig): string => {
-  const rest = { ...config, name: '' }
-  if (rest.kind === 's3') {
-    return JSON.stringify([
-      rest.kind,
-      rest.endpoint,
-      rest.region,
-      rest.bucket,
-      rest.prefix,
-      rest.accessKeyId,
-      rest.secretAccessKey,
-      rest.sessionToken,
-      rest.pathStyle,
-    ])
-  }
-  if (rest.kind === 'ssh') {
-    return JSON.stringify([
-      rest.kind,
-      rest.host,
-      rest.port,
-      rest.username,
-      rest.authType,
-      rest.password,
-      rest.privateKey,
-      rest.passphrase,
-      rest.rootPath,
-    ])
-  }
-  return JSON.stringify([rest.kind, rest.url, rest.username, rest.password, rest.rootPath])
-}
 
 /** 整理目录列表时需要清空的状态，用于统一重置位置切换后的视图 */
 const emptyLocalView = () => ({
@@ -235,7 +210,6 @@ const clearLocalSession = () => {
   ++locationRequest
   rootHandle = null
   directoryStack = []
-  locationId = ''
   clearDirMeta()
 }
 
@@ -270,7 +244,7 @@ const persistLastView = () => {
   if (!state.locationId || state.remoteLocationId || state.permission !== 'granted') {
     return
   }
-  setFilesLastView({
+  writeFilesLastView(getFilesScope(), {
     locationId: state.locationId,
     path: state.path,
     file: state.selected?.name ?? '',
@@ -395,47 +369,6 @@ const loadDirectory = async (directory: DirectoryHandle, silent = false) => {
   }
 }
 
-/** 当前运行环境是否为 Electron（IDE 内置浏览器等），其无法显示文件夹授权确认框 */
-const isElectronBrowser = () =>
-  typeof navigator !== 'undefined' && /Electron\//i.test(navigator.userAgent)
-
-/** 本地位置显示名称：浏览器内置存储使用本地化名称，本地文件夹优先使用文件夹名 */
-const localEntryName = (entry: LocalLocationEntry, handle: DirectoryHandle | null) =>
-  entry.mode === 'opfs'
-    ? localLocationDisplayName(entry)
-    : entry.name || handle?.name || localLocationDisplayName(entry)
-
-/** 查找与新选择文件夹相同的已有本地位置：浏览器内置存储与原生路径、Web 句柄相同即复用 */
-const findSameLocalEntry = async (
-  entries: LocalLocationEntry[],
-  handle: DirectoryHandle,
-  mode: LocationMode
-): Promise<LocalLocationEntry | null> => {
-  if (mode === 'opfs') {
-    return entries.find((entry) => entry.mode === 'opfs') ?? null
-  }
-  const isSame = (handle as { isSameEntry?: (other: DirectoryHandle) => Promise<boolean> })
-    .isSameEntry
-  for (const entry of entries) {
-    if (entry.mode !== 'disk' || !entry.handle) {
-      continue
-    }
-    if (handle.nativePath && entry.handle.nativePath === handle.nativePath) {
-      return entry
-    }
-    if (isSame) {
-      try {
-        if (await isSame.call(handle, entry.handle)) {
-          return entry
-        }
-      } catch {
-        // 无法比较时按新位置处理
-      }
-    }
-  }
-  return null
-}
-
 /** 获取本地位置当前可用的目录句柄：浏览器内置存储每次重新获取，其余使用已保存句柄 */
 const resolveLocalHandle = async (entry: LocalLocationEntry): Promise<DirectoryHandle | null> => {
   if (entry.mode !== 'opfs') {
@@ -481,7 +414,6 @@ const activateLocalLocation = async (entry: LocalLocationEntry): Promise<boolean
   }
   rootHandle = handle
   directoryStack = [handle]
-  locationId = entry.locationId
   setDirMetaSession(entry.locationId, loadedMeta)
   ++listRequest
   ++metaRequest
@@ -545,7 +477,7 @@ const adoptLocation = async (handle: DirectoryHandle, mode: LocationMode) => {
  * 位置不属于当前存储位置、目录或文件已不存在时回退根目录。
  */
 const restoreLastView = async (root: DirectoryHandle) => {
-  const saved = useSettings.getState().filesLastView
+  const saved = readFilesLastView(getFilesScope())
   if (!saved || saved.locationId !== get().locationId) {
     directoryStack = [root]
     set({
@@ -634,6 +566,54 @@ export const initLocalFiles = (): Promise<void> => {
     }
   })()
   return initPromise
+}
+
+/**
+ * 确保文件页服务当前处于指定范围（知识库或工作区）：范围变化时丢弃旧内存会话，
+ * 重新加载该范围独立的本地/远程位置配置并恢复上次浏览位置；同一范围重复调用直接复用。
+ */
+export const ensureFilesScope = async (scope: FilesScope): Promise<void> => {
+  if (getFilesScope() === scope && get().scope === scope && get().initialized) {
+    return
+  }
+  if (getFilesScope() !== scope || get().scope !== scope) {
+    ++listRequest
+    ++metaRequest
+    ++locationRequest
+    setFilesScope(scope)
+    initPromise = undefined
+    rootHandle = null
+    directoryStack = []
+    localSnapshot = null
+    activeRemoteConfigKey = ''
+    clearDirMeta()
+    useLocalLocations.setState({ locations: [], loaded: false })
+    useLocalFiles.setState({
+      scope,
+      supported: isSupported(),
+      initialized: false,
+      rootName: '',
+      activeLocalKey: '',
+      locationId: '',
+      remoteLocationId: '',
+      remoteLocationKind: null,
+      permission: 'none',
+      writable: true,
+      path: [],
+      entries: [],
+      loading: false,
+      error: null,
+      selected: null,
+      mobileView: 'list',
+      selectionMode: false,
+      selectedKeys: [],
+      dialog: null,
+      busy: false,
+    })
+    hydrateFileLocations()
+  }
+  set({ scope })
+  await initLocalFiles()
 }
 
 /** 选择（或切换）设备存储位置：原生端走系统文件夹选择框；Web 端在 Electron 等无法显示授权框的环境打开兼容弹窗 */
@@ -746,7 +726,6 @@ export const selectRemoteFileLocation = async (config: FileLocationConfig) => {
   }
   rootHandle = remoteRoot
   directoryStack = remoteRoot ? [remoteRoot] : []
-  locationId = remoteLocationId
   setDirMetaSession(remoteLocationId, new Map(), false)
   set({
     ...emptyLocalView(),
@@ -790,7 +769,6 @@ export const returnToLocalFileLocation = async () => {
   }
   rootHandle = snapshot.rootHandle
   directoryStack = snapshot.directoryStack
-  locationId = snapshot.locationId
   setDirMetaSession(snapshot.dirMeta.locationId, snapshot.dirMeta.dirMeta, snapshot.dirMeta.persist)
   set({
     ...emptyLocalView(),
@@ -1474,19 +1452,27 @@ export const openLocalFileAtPath = async (path: string[]): Promise<boolean> => {
   return true
 }
 
-/**
- * 解析话题关联存储位置对应的根目录句柄，供话题时自动携带工作区内容。
- * 当前存储位置与关联不一致、或未授权访问时返回 null。
- */
-export const resolveLinkedFileSource = async (
-  link: TopicFileLink
-): Promise<DirectoryHandle | null> => {
-  if (!get().initialized) {
-    await initLocalFiles()
-  }
-  const root = rootHandle
-  if (!root || get().permission !== 'granted' || locationId !== link.locationId) {
+/** 当前已授权会话是否正指向该话题关联范围与位置；是则返回根目录句柄，供外部分辨并快速读取 */
+export const getActiveFileSource = (link: TopicFileLink): DirectoryHandle | null => {
+  const scope = link.scope ?? 'knowledge'
+  if (getFilesScope() !== scope || !get().initialized || get().locationId !== link.locationId) {
     return null
   }
-  return root
+  const root = rootHandle
+  return root && get().permission === 'granted' ? root : null
+}
+
+/** 保存产物后，如果当前正在浏览对应范围的同一目录则静默刷新列表 */
+export const refreshFileDirectoryForScope = async (
+  scope: FilesScope,
+  path: string[]
+): Promise<void> => {
+  if (getFilesScope() !== scope || !get().initialized) {
+    return
+  }
+  const directory = currentDirectory()
+  if (!directory || !samePath(currentPath(), path)) {
+    return
+  }
+  await loadDirectory(directory, true)
 }

@@ -1074,3 +1074,41 @@ export const IconPasteOutline16 = () => (
     />
   </svg>
 )
+
+/** 保存到工作区：向下写入托盘 */
+export const IconSaveOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8 2.2v7.4M4.9 6.6 8 9.7l3.1-3.1"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M3 10.7v1.5c0 .8.6 1.4 1.4 1.4h7.2c.8 0 1.4-.6 1.4-1.4v-1.5"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 发现页知识库应用：数据库圆柱 */
+export const IconDatabaseOutline24 = () => (
+  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="12" cy="5.6" rx="7.2" ry="3.1" stroke="currentColor" strokeWidth={1.7} />
+    <path
+      d="M4.8 5.6v6.2c0 1.7 3.2 3.1 7.2 3.1s7.2-1.4 7.2-3.1V5.6"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+    />
+    <path
+      d="M4.8 11.8v6.2c0 1.7 3.2 3.1 7.2 3.1s7.2-1.4 7.2-3.1v-6.2"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+    />
+  </svg>
+)

@@ -24,7 +24,7 @@ import {
 import { AssistantSettings } from '../components/assistant/AssistantSettings.js'
 import { MinePage } from '../components/settings/MinePage.js'
 import { FilesPage } from '../components/files/FilesPage.js'
-import { PlaceholderPage } from '../components/pages/PlaceholderPage.js'
+import { DiscoverPage } from '../components/discover/DiscoverPage.js'
 import { TabBar } from '../components/tabbar/TabBar.js'
 import { Toast } from '../components/base/Toast.js'
 import { ContextMenuHost } from '../components/contextMenu/ContextMenu.js'
@@ -184,11 +184,11 @@ export const App = () => {
                 {isMobile && mobileView === 'list' ? <MobileTopicList /> : topicScreen}
               </>
             ) : tab === 'files' ? (
-              <FilesPage />
+              <FilesPage scope="workspace" />
             ) : tab === 'mine' ? (
               <MinePage />
             ) : (
-              <PlaceholderPage />
+              <DiscoverPage />
             )}
             <SearchPanel />
           </div>

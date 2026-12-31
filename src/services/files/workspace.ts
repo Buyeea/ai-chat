@@ -12,8 +12,18 @@ import {
 } from '../attachments.js'
 import type { FileAttachment, TopicFileLink } from '../topic/types.js'
 import type { ModelBackend } from '../settings.js'
-import { fileLinkKey } from './fileLink.js'
-import { resolveLinkedFileSource } from './localFiles.js'
+import {
+  MAX_AGENT_FILE_BYTES,
+  MAX_AGENT_FILE_CHARS,
+  MAX_AGENT_INCLUDE_BYTES,
+  MAX_AGENT_INCLUDE_CHARS,
+  MAX_AGENT_TOTAL_CHARS,
+  parseAgentIncludes,
+  pickAgentFileName,
+} from './agentInstructions.js'
+import { getDirectoryByPath } from './fileOps.js'
+import { fileLinkKey, fileLinkScope } from './fileLink.js'
+import { resolveLinkedFileSource } from './linkedSource.js'
 import { getPreviewKind } from './preview.js'
 import type { DirectoryHandle, EntryHandle } from './types.js'
 
@@ -271,9 +281,195 @@ const buildWorkspaceText = (
   return sections.join('\n\n')
 }
 
+type AgentTextItem = {
+  path: string
+  content: string
+  truncated: boolean
+}
+
+/** 读取工作区根目录下的 AGENTS 指令文件（找不到返回 null），按字节与字符上限截断 */
+const readAgentRootFile = async (
+  root: DirectoryHandle,
+  signal: AbortSignal
+): Promise<AgentTextItem | null> => {
+  const names: string[] = []
+  for await (const entry of root.values()) {
+    throwIfAborted(signal)
+    if (entry.kind === 'file') {
+      names.push(entry.name)
+    }
+  }
+  const fileName = pickAgentFileName(names)
+  if (!fileName) {
+    return null
+  }
+  const file = await (await root.getFileHandle(fileName)).getFile()
+  const source = file.size > MAX_AGENT_FILE_BYTES ? file.slice(0, MAX_AGENT_FILE_BYTES) : file
+  let content = stripBom(await source.text())
+  let truncated = file.size > MAX_AGENT_FILE_BYTES
+  if (content.length > MAX_AGENT_FILE_CHARS) {
+    content = content.slice(0, MAX_AGENT_FILE_CHARS)
+    truncated = true
+  }
+  return { path: fileName, content, truncated }
+}
+
+/** 读取 @include 引用的工作区文本文件；不存在、类型不支持或越界时返回 null */
+const readAgentIncludedFile = async (
+  root: DirectoryHandle,
+  relativePath: string,
+  signal: AbortSignal
+): Promise<AgentTextItem | null> => {
+  throwIfAborted(signal)
+  const segments = relativePath.split('/')
+  const name = segments[segments.length - 1]
+  const kind = getPreviewKind(name)
+  if (kind !== 'text' && kind !== 'markdown') {
+    return null
+  }
+  try {
+    const directory = await getDirectoryByPath(root, segments.slice(0, -1))
+    const file = await (await directory.getFileHandle(name)).getFile()
+    const source =
+      file.size > MAX_AGENT_INCLUDE_BYTES ? file.slice(0, MAX_AGENT_INCLUDE_BYTES) : file
+    let content = stripBom(await source.text())
+    let truncated = file.size > MAX_AGENT_INCLUDE_BYTES
+    if (content.length > MAX_AGENT_INCLUDE_CHARS) {
+      content = content.slice(0, MAX_AGENT_INCLUDE_CHARS)
+      truncated = true
+    }
+    return { path: relativePath, content, truncated }
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    return null
+  }
+}
+
+const buildAgentWorkspaceText = (items: AgentTextItem[]): string => {
+  const sections = [translate('workspaceAgentIntro')]
+  for (const item of items) {
+    const header = translate('workspaceFileHeader', { path: item.path })
+    const suffix = item.truncated ? `\n${translate('workspaceFileTruncated')}` : ''
+    sections.push(`${header}\n${item.content}${suffix}`)
+  }
+  return sections.join('\n\n')
+}
+
 /**
- * 按话题关联的存储位置准备本轮要携带的工作区内容：存储位置根目录下的文本类文件内容拼入 system 上下文，
- * 受支持的 PDF/Word/PPT/图片等自动上传后作为文档/图片附件随本轮提问发送。
+ * 工作区话题：只读取根目录 AGENTS.md（兼容 AGENT.MD）及其 `@include` 显式引用的文本文件，
+ * 作为工作区指令拼入 system；不扫描其他文件、不上传附件。
+ */
+const prepareAgentWorkspace = async (
+  link: TopicFileLink,
+  signal: AbortSignal
+): Promise<PreparedWorkspace> => {
+  const key = fileLinkKey(link)
+  const unavailable = (): PreparedWorkspace => {
+    setWorkspaceStatus(key, {
+      state: 'unavailable',
+      included: 0,
+      skipped: 0,
+      truncated: false,
+      updatedAt: Date.now(),
+    })
+    return {
+      available: false,
+      text: '',
+      files: [],
+      includedCount: 0,
+      skipped: 0,
+      uploadFailures: 0,
+      truncated: false,
+    }
+  }
+  const source = await resolveLinkedFileSource(link)
+  if (!source) {
+    return unavailable()
+  }
+  let agent: AgentTextItem | null
+  try {
+    agent = await readAgentRootFile(source, signal)
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    return unavailable()
+  }
+  if (!agent) {
+    setWorkspaceStatus(key, {
+      state: 'empty',
+      included: 0,
+      skipped: 0,
+      truncated: false,
+      updatedAt: Date.now(),
+    })
+    return {
+      available: true,
+      text: '',
+      files: [],
+      includedCount: 0,
+      skipped: 0,
+      uploadFailures: 0,
+      truncated: false,
+    }
+  }
+  const items: AgentTextItem[] = [agent]
+  let totalChars = agent.content.length
+  let truncated = agent.truncated
+  let skipped = 0
+  const parsed = parseAgentIncludes(agent.content)
+  skipped += parsed.skipped
+  let includedFiles = 0
+  for (const relativePath of parsed.paths) {
+    throwIfAborted(signal)
+    if (totalChars >= MAX_AGENT_TOTAL_CHARS) {
+      skipped += 1
+      truncated = true
+      continue
+    }
+    const item = await readAgentIncludedFile(source, relativePath, signal)
+    if (!item || !item.content.trim()) {
+      skipped += 1
+      continue
+    }
+    const remaining = MAX_AGENT_TOTAL_CHARS - totalChars
+    if (item.content.length > remaining) {
+      item.content = item.content.slice(0, remaining)
+      item.truncated = true
+    }
+    if (item.truncated) {
+      truncated = true
+    }
+    totalChars += item.content.length
+    includedFiles += 1
+    items.push(item)
+  }
+  const state: WorkspaceStatus['state'] = skipped > 0 || truncated ? 'partial' : 'ready'
+  setWorkspaceStatus(key, {
+    state,
+    included: includedFiles,
+    skipped,
+    truncated,
+    updatedAt: Date.now(),
+  })
+  return {
+    available: true,
+    text: buildAgentWorkspaceText(items),
+    files: [],
+    includedCount: includedFiles,
+    skipped,
+    uploadFailures: 0,
+    truncated,
+  }
+}
+
+/**
+ * 按话题关联的存储位置准备本轮要携带的工作区内容：
+ * - 知识库：存储位置根目录下的文本类文件内容拼入 system 上下文，
+ *   受支持的 PDF/Word/PPT/图片等自动上传后作为文档/图片附件随本轮提问发送；
+ * - 工作区：仅读取根目录 AGENTS 指令与 `@include` 引用文件拼入 system，不携带目录内容。
  * 读取或上传失败只跳过对应文件并记录状态，不打断话题；用户停止时抛出中止错误。
  */
 export const prepareWorkspace = async (
@@ -281,6 +477,9 @@ export const prepareWorkspace = async (
   backend: ModelBackend,
   signal: AbortSignal
 ): Promise<PreparedWorkspace> => {
+  if (fileLinkScope(link) === 'workspace') {
+    return prepareAgentWorkspace(link, signal)
+  }
   const key = fileLinkKey(link)
   const source = await resolveLinkedFileSource(link)
   if (!source) {

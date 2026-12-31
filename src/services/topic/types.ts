@@ -1,5 +1,6 @@
 import type { TranslationMessage } from '../../i18n/index.js'
 import type { ApiErrorKind } from '../api/client.js'
+import type { FilesScope } from '../files/scope.js'
 import type {
   MessageUsage,
   ServerToolBlock,
@@ -130,11 +131,12 @@ export type AssistantMessage = MessageBranch & {
 export type Message = UserMessage | AssistantMessage
 
 /**
- * 话题关联的本地存储位置：在文件页新建话题时记录当前存储位置。
- * 话题按存储位置归集，不区分目录或打开的文件。
+ * 话题关联的存储位置：在文件页（工作区）或知识库页新建话题时记录当前存储位置。
+ * scope 区分知识库与工作区，旧话题缺少该字段时按知识库处理。
  */
 export type TopicFileLink = {
   locationId: string
+  scope?: FilesScope
 }
 
 export type Topic = {

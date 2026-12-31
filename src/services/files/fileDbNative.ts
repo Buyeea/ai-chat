@@ -9,6 +9,7 @@ import {
   type LocationMode,
 } from './fileDbTypes.js'
 import type { DirectoryHandle } from './types.js'
+import { scopeStorageKey, type FilesScope } from './scope.js'
 
 export { createLocationId, dirMetaKey }
 export type { LocalLocationRecord, LocationMeta, LocationMode }
@@ -16,7 +17,7 @@ export type { LocalLocationRecord, LocationMeta, LocationMode }
 /**
  * 原生端文件页配置存储：
  * 本地位置列表（含路径）存 SQLite settings；目录句柄按路径重建，目录修改时间存 dir_meta。
- * 旧版本的单位置记录（root）首次加载时迁移进列表。
+ * 旧版本的单位置记录（root）首次加载时迁移进列表。工作区使用独立的位置列表键。
  */
 
 const LIST_KEY = 'topic-demo:files-local-locations'
@@ -43,9 +44,11 @@ type LegacyMetaRow = {
   name: string
 }
 
-const readList = (): StoredNativeLocation[] => {
+const listKey = (scope: FilesScope) => scopeStorageKey(LIST_KEY, scope)
+
+const readList = (scope: FilesScope): StoredNativeLocation[] => {
   try {
-    const raw = kvGet(LIST_KEY)
+    const raw = kvGet(listKey(scope))
     if (!raw) {
       return []
     }
@@ -78,10 +81,11 @@ const readList = (): StoredNativeLocation[] => {
   }
 }
 
-const writeList = (list: StoredNativeLocation[]) => kvSet(LIST_KEY, JSON.stringify(list))
+const writeList = (list: StoredNativeLocation[], scope: FilesScope) =>
+  kvSet(listKey(scope), JSON.stringify(list))
 
-/** 旧版本只保存单个根目录：首次加载时读取并迁移为第一条本地位置记录 */
-const migrateLegacyList = async (): Promise<StoredNativeLocation[]> => {
+/** 旧版本只保存单个根目录：首次加载时读取并迁移为第一条本地位置记录（仅知识库沿用旧数据） */
+const migrateLegacyList = async (scope: FilesScope): Promise<StoredNativeLocation[]> => {
   const list: StoredNativeLocation[] = []
   try {
     const record = await invoke<LegacyLocationRow | null>('file_location_load', {
@@ -113,19 +117,22 @@ const migrateLegacyList = async (): Promise<StoredNativeLocation[]> => {
   } catch {
     // 没有旧记录时按空列表处理
   }
-  writeList(list)
+  writeList(list, scope)
   return list
 }
 
-const loadStoredList = async (): Promise<StoredNativeLocation[]> => {
-  const raw = kvGet(LIST_KEY)
+const loadStoredList = async (scope: FilesScope): Promise<StoredNativeLocation[]> => {
+  const raw = kvGet(listKey(scope))
+  if (raw !== null) {
+    return readList(scope)
+  }
   // 键不存在才需要迁移；迁移后即使为空也会写入 []，避免删除旧记录后被重新迁移
-  return raw === null ? migrateLegacyList() : readList()
+  return scope === 'knowledge' ? migrateLegacyList(scope) : []
 }
 
 /** 读取全部设备本地位置；路径已不存在时返回无句柄记录，等待用户删除或重新选择 */
-export const loadLocalLocations = async (): Promise<LocalLocationRecord[]> => {
-  const list = await loadStoredList()
+export const loadLocalLocations = async (scope: FilesScope): Promise<LocalLocationRecord[]> => {
+  const list = await loadStoredList(scope)
   return Promise.all(
     list.map(async (item): Promise<LocalLocationRecord> => {
       let handle: DirectoryHandle | null = null
@@ -151,8 +158,11 @@ export const loadLocalLocations = async (): Promise<LocalLocationRecord[]> => {
 }
 
 /** 新增或更新设备本地位置：列表写入设置，路径随记录保存在 SQLite 中 */
-export const saveLocalLocation = async (record: LocalLocationRecord): Promise<void> => {
-  const list = await loadStoredList()
+export const saveLocalLocation = async (
+  record: LocalLocationRecord,
+  scope: FilesScope
+): Promise<void> => {
+  const list = await loadStoredList(scope)
   const entry: StoredNativeLocation = {
     key: record.key,
     locationId: record.locationId,
@@ -163,16 +173,19 @@ export const saveLocalLocation = async (record: LocalLocationRecord): Promise<vo
   const next = list.some((item) => item.key === record.key)
     ? list.map((item) => (item.key === record.key ? entry : item))
     : [...list, entry]
-  writeList(next)
+  writeList(next, scope)
 }
 
 /** 删除设备本地位置记录，并清理旧版单位置记录与关联目录修改时间 */
-export const deleteLocalLocation = async ({
-  key,
-  locationId,
-}: Pick<LocalLocationRecord, 'key' | 'locationId'>): Promise<void> => {
-  const list = await loadStoredList()
-  writeList(list.filter((item) => item.key !== key))
+export const deleteLocalLocation = async (
+  { key, locationId }: Pick<LocalLocationRecord, 'key' | 'locationId'>,
+  scope: FilesScope
+): Promise<void> => {
+  const list = await loadStoredList(scope)
+  writeList(
+    list.filter((item) => item.key !== key),
+    scope
+  )
   try {
     await invoke('file_location_delete', { id: key })
   } catch {
@@ -190,7 +203,11 @@ export const deleteLocalLocation = async ({
   }
 }
 
-export const loadDirMeta = async (locationId: string): Promise<Map<string, number>> => {
+export const loadDirMeta = async (
+  locationId: string,
+  _scope: FilesScope
+): Promise<Map<string, number>> => {
+  void _scope
   const map = new Map<string, number>()
   try {
     const records = await invoke<{ key: string; modifiedAt: number }[]>('dir_meta_load', {
@@ -206,8 +223,10 @@ export const loadDirMeta = async (locationId: string): Promise<Map<string, numbe
 }
 
 export const saveDirMeta = async (
-  records: { key: string; modifiedAt: number }[]
+  records: { key: string; modifiedAt: number }[],
+  _scope: FilesScope
 ): Promise<void> => {
+  void _scope
   if (records.length === 0) {
     return
   }
@@ -218,7 +237,8 @@ export const saveDirMeta = async (
   }
 }
 
-export const deleteDirMeta = async (keys: string[]): Promise<void> => {
+export const deleteDirMeta = async (keys: string[], _scope: FilesScope): Promise<void> => {
+  void _scope
   if (keys.length === 0) {
     return
   }

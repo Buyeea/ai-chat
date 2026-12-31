@@ -1,4 +1,5 @@
 import { exit, onBackButtonPress } from '@tauri-apps/api/app'
+import { getDiscoverRoute, setDiscoverRoute } from '../app/discoverState.js'
 import { getTab, setTab } from '../app/tabState.js'
 import { getMobileView, showMobileList } from '../app/mobileView.js'
 import {
@@ -59,6 +60,36 @@ const navigateBack = (): boolean => {
     }
     if (files.path.length > 0) {
       goUpFileDirectory()
+      return true
+    }
+  }
+  if (tab === 'discover') {
+    const route = getDiscoverRoute()
+    if (route === 'knowledge') {
+      const files = useLocalFiles.getState()
+      if (files.scope === 'knowledge') {
+        if (files.dialog !== null) {
+          closeFileDialog()
+          return true
+        }
+        if (files.mobileView === 'preview' && files.selected !== null) {
+          closeLocalFilePreview()
+          return true
+        }
+        if (files.selectionMode) {
+          exitFileSelectionMode()
+          return true
+        }
+        if (files.path.length > 0) {
+          goUpFileDirectory()
+          return true
+        }
+      }
+      setDiscoverRoute('enabled')
+      return true
+    }
+    if (route === 'all') {
+      setDiscoverRoute('enabled')
       return true
     }
   }

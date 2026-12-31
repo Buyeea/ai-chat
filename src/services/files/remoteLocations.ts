@@ -11,6 +11,7 @@ import {
 } from '../../platform/secrets.js'
 import { createId } from '../../utils/id.js'
 import { isWebUrl } from '../../utils/url.js'
+import { getFilesScope, scopeStorageKey, type FilesScope } from './scope.js'
 
 /** 远程存储类型：S3 对象存储、SSH 服务器、WebDAV */
 export type RemoteLocationKind = 's3' | 'ssh' | 'webdav'
@@ -91,6 +92,38 @@ export type FileLocationDraft = {
   url: string
 }
 
+/** 配置指纹（不含名称）：用于判断已选中远程存储的配置是否变更，需重建驱动 */
+export const remoteConfigFingerprint = (config: FileLocationConfig): string => {
+  const rest = { ...config, name: '' }
+  if (rest.kind === 's3') {
+    return JSON.stringify([
+      rest.kind,
+      rest.endpoint,
+      rest.region,
+      rest.bucket,
+      rest.prefix,
+      rest.accessKeyId,
+      rest.secretAccessKey,
+      rest.sessionToken,
+      rest.pathStyle,
+    ])
+  }
+  if (rest.kind === 'ssh') {
+    return JSON.stringify([
+      rest.kind,
+      rest.host,
+      rest.port,
+      rest.username,
+      rest.authType,
+      rest.password,
+      rest.privateKey,
+      rest.passphrase,
+      rest.rootPath,
+    ])
+  }
+  return JSON.stringify([rest.kind, rest.url, rest.username, rest.password, rest.rootPath])
+}
+
 /** 存储类型对应的文案 key */
 export const FILE_LOCATION_KIND_LABEL_KEYS: Record<RemoteLocationKind, TranslationKey> = {
   s3: 'filesStorageKindS3',
@@ -100,7 +133,11 @@ export const FILE_LOCATION_KIND_LABEL_KEYS: Record<RemoteLocationKind, Translati
 
 const STORAGE_KEY = 'topic-demo:file-locations'
 
-const fileLocationSecretId = (id: string) => `${FILE_LOCATION_SECRET_PREFIX}${id}`
+const fileLocationSecretId = (id: string, scope: FilesScope = getFilesScope()) =>
+  `${scope === 'knowledge' ? FILE_LOCATION_SECRET_PREFIX : `${FILE_LOCATION_SECRET_PREFIX}workspace:`}${id}`
+
+const secretPrefix = (scope: FilesScope) =>
+  scope === 'knowledge' ? FILE_LOCATION_SECRET_PREFIX : `${FILE_LOCATION_SECRET_PREFIX}workspace:`
 
 const isKind = (value: unknown): value is RemoteLocationKind =>
   value === 's3' || value === 'ssh' || value === 'webdav'
@@ -108,10 +145,10 @@ const isKind = (value: unknown): value is RemoteLocationKind =>
 const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /** 解析设置中保存的原始记录数组；损坏的条目直接丢弃 */
-const parseStored = (): unknown[] => {
+const parseStored = (scope: FilesScope = getFilesScope()): unknown[] => {
   let stored: unknown
   try {
-    stored = JSON.parse(kvGet(STORAGE_KEY) ?? '[]')
+    stored = JSON.parse(kvGet(scopeStorageKey(STORAGE_KEY, scope)) ?? '[]')
   } catch {
     return []
   }
@@ -209,8 +246,11 @@ const applySecrets = (
   return { ...config, password: pick('password', config.password) }
 }
 
-const withStoredSecrets = (config: FileLocationConfig): FileLocationConfig => {
-  const raw = getSecret(fileLocationSecretId(config.id))
+const withStoredSecrets = (
+  config: FileLocationConfig,
+  scope: FilesScope = getFilesScope()
+): FileLocationConfig => {
+  const raw = getSecret(fileLocationSecretId(config.id, scope))
   if (!raw) {
     return config
   }
@@ -226,53 +266,65 @@ const withStoredSecrets = (config: FileLocationConfig): FileLocationConfig => {
 }
 
 /** 启动时读取已保存存储的凭据 id，供原生端初始化系统凭据缓存 */
-export const readFileLocationSecretIds = (): string[] =>
-  parseStored().flatMap((item) => {
-    if (typeof item === 'object' && item !== null) {
-      const { id } = item as { id?: unknown }
-      if (typeof id === 'string' && id) {
-        return [fileLocationSecretId(id)]
-      }
-    }
-    return []
-  })
+export const readFileLocationSecretIds = (): string[] => {
+  const scopes: FilesScope[] = ['knowledge', 'workspace']
+  return scopes.flatMap((scope) =>
+    parseStored(scope)
+      .filter((item) => typeof item === 'object' && item !== null)
+      .flatMap((item) => {
+        const { id } = item as { id?: unknown }
+        return typeof id === 'string' && id ? [fileLocationSecretId(id, scope)] : []
+      })
+  )
+}
 
-const readLocations = (): FileLocationConfig[] => {
+const readLocations = (scope: FilesScope = getFilesScope()): FileLocationConfig[] => {
   const ids = new Set<string>()
   const locations: FileLocationConfig[] = []
-  for (const item of parseStored()) {
+  for (const item of parseStored(scope)) {
     const config = normalizeConfig(item)
     if (!config || ids.has(config.id)) {
       continue
     }
     ids.add(config.id)
-    locations.push(isTauriRuntime() ? withStoredSecrets(config) : config)
+    locations.push(isTauriRuntime() ? withStoredSecrets(config, scope) : config)
   }
   return locations
 }
+
+/** 读取指定范围已保存的远程存储配置（纯读取，不修改界面状态），供话题解析关联位置 */
+export const readFileLocations = (scope: FilesScope = getFilesScope()): FileLocationConfig[] =>
+  readLocations(scope)
 
 type FileLocationsState = { locations: FileLocationConfig[] }
 
 /** 文件页已添加的远程存储配置；原生端敏感字段从系统凭据库读取 */
 export const useFileLocations = create<FileLocationsState>(() => ({ locations: readLocations() }))
 
-/** 原生端启动完成 SQLite 设置与凭据加载后回填远程存储配置 */
+/** 原生端启动完成 SQLite 设置与凭据加载后回填远程存储配置；切换使用范围时也用它重新加载 */
 export const hydrateFileLocations = () => {
   useFileLocations.setState({ locations: readLocations() })
 }
 
 const persistLocations = (locations: FileLocationConfig[]) => {
+  const scope = getFilesScope()
+  const prefix = secretPrefix(scope)
   if (isTauriRuntime()) {
-    const nextIds = new Set(locations.map((item) => fileLocationSecretId(item.id)))
+    const nextIds = new Set(locations.map((item) => fileLocationSecretId(item.id, scope)))
+    const workspacePrefix = secretPrefix('workspace')
     for (const id of secretIds()) {
-      if (id.startsWith(FILE_LOCATION_SECRET_PREFIX) && !nextIds.has(id)) {
+      const belongs =
+        scope === 'knowledge'
+          ? id.startsWith(prefix) && !id.startsWith(workspacePrefix)
+          : id.startsWith(prefix)
+      if (belongs && !nextIds.has(id)) {
         deleteSecret(id)
       }
     }
     for (const location of locations) {
       const secrets = extractSecrets(location)
       const hasValue = Object.values(secrets).some((value) => value !== '')
-      setSecret(fileLocationSecretId(location.id), hasValue ? JSON.stringify(secrets) : '')
+      setSecret(fileLocationSecretId(location.id, scope), hasValue ? JSON.stringify(secrets) : '')
     }
     // 设置 JSON 中不落敏感凭据，只保存普通配置
     const stripped = locations.map((location) => {
@@ -284,9 +336,15 @@ const persistLocations = (locations: FileLocationConfig[]) => {
       }
       return { ...location, password: '' }
     })
-    kvSet(STORAGE_KEY, stripped.length > 0 ? JSON.stringify(stripped) : null)
+    kvSet(
+      scopeStorageKey(STORAGE_KEY, scope),
+      stripped.length > 0 ? JSON.stringify(stripped) : null
+    )
   } else {
-    kvSet(STORAGE_KEY, locations.length > 0 ? JSON.stringify(locations) : null)
+    kvSet(
+      scopeStorageKey(STORAGE_KEY, scope),
+      locations.length > 0 ? JSON.stringify(locations) : null
+    )
   }
   useFileLocations.setState({ locations })
 }

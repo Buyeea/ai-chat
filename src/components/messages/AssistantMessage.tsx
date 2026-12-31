@@ -22,6 +22,7 @@ import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
+import { SaveToWorkspaceButton } from './SaveToWorkspaceButton.js'
 import { ReplyArea } from './ReplyArea.js'
 import { useReplyView } from './useReplyView.js'
 import {
@@ -173,6 +174,9 @@ export const AssistantMessage = memo(function AssistantMessage({
           <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
+            {responseText && !refused ? (
+              <SaveToWorkspaceButton topicId={topicId} text={responseText} />
+            ) : null}
             {responseText && !refused ? (
               <ReadAloudButton
                 messageId={message.id}

@@ -6,7 +6,10 @@ import {
   loadLocalLocations,
   saveLocalLocation,
   type LocalLocationRecord,
+  type LocationMode,
 } from './fileDb.js'
+import type { DirectoryHandle } from './types.js'
+import { getFilesScope, scopeStorageKey } from './scope.js'
 
 /** 已保存的设备本地位置条目 */
 export type LocalLocationEntry = LocalLocationRecord
@@ -24,14 +27,16 @@ export const useLocalLocations = create<LocalLocationsState>(() => ({
   loaded: false,
 }))
 
-const ACTIVE_KEY = 'topic-demo:files-active-local'
+const ACTIVE_KEY = scopeStorageKey('topic-demo:files-active-local', 'knowledge')
+
+const activeKey = () => scopeStorageKey(ACTIVE_KEY, getFilesScope())
 
 /** 当前选中的设备本地位置记录键；空字符串表示没有记录 */
-export const readActiveLocalLocationKey = (): string => kvGet(ACTIVE_KEY) ?? ''
+export const readActiveLocalLocationKey = (): string => kvGet(activeKey()) ?? ''
 
 /** 记住当前选中的设备本地位置记录键 */
 export const saveActiveLocalLocationKey = (key: string) => {
-  kvSet(ACTIVE_KEY, key || null)
+  kvSet(activeKey(), key || null)
 }
 
 /** 设备本地位置的显示名称：浏览器内置存储使用本地化名称，本地文件夹优先使用已保存名称或句柄名 */
@@ -41,6 +46,47 @@ export const localLocationDisplayName = (
   entry.mode === 'opfs'
     ? translate('filesBrowserStorageName')
     : entry.name || entry.handle?.name || translate('filesDeviceLocal')
+
+/** 当前运行环境是否为 Electron（IDE 内置浏览器等），其无法显示文件夹授权确认框 */
+export const isElectronBrowser = () =>
+  typeof navigator !== 'undefined' && /Electron\//i.test(navigator.userAgent)
+
+/** 本地位置显示名称：浏览器内置存储使用本地化名称，本地文件夹优先使用文件夹名 */
+export const localEntryName = (entry: LocalLocationEntry, handle: DirectoryHandle | null) =>
+  entry.mode === 'opfs'
+    ? localLocationDisplayName(entry)
+    : entry.name || handle?.name || localLocationDisplayName(entry)
+
+/** 查找与新选择文件夹相同的已有本地位置：浏览器内置存储与原生路径、Web 句柄相同即复用 */
+export const findSameLocalEntry = async (
+  entries: LocalLocationEntry[],
+  handle: DirectoryHandle,
+  mode: LocationMode
+): Promise<LocalLocationEntry | null> => {
+  if (mode === 'opfs') {
+    return entries.find((entry) => entry.mode === 'opfs') ?? null
+  }
+  const isSame = (handle as { isSameEntry?: (other: DirectoryHandle) => Promise<boolean> })
+    .isSameEntry
+  for (const entry of entries) {
+    if (entry.mode !== 'disk' || !entry.handle) {
+      continue
+    }
+    if (handle.nativePath && entry.handle.nativePath === handle.nativePath) {
+      return entry
+    }
+    if (isSame) {
+      try {
+        if (await isSame.call(handle, entry.handle)) {
+          return entry
+        }
+      } catch {
+        // 无法比较时按新位置处理
+      }
+    }
+  }
+  return null
+}
 
 const compareByName = (a: string, b: string) =>
   a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
@@ -52,8 +98,12 @@ const sortEntries = (entries: LocalLocationEntry[]): LocalLocationEntry[] =>
 
 /** 读取已保存的设备本地位置列表并写入状态 */
 export const loadLocalLocationEntries = async (): Promise<LocalLocationEntry[]> => {
-  const locations = sortEntries(await loadLocalLocations())
-  useLocalLocations.setState({ locations, loaded: true })
+  const scope = getFilesScope()
+  const locations = sortEntries(await loadLocalLocations(scope))
+  // 读取期间已切换到其他范围时丢弃旧结果，避免覆盖新范围的位置列表
+  if (scope === getFilesScope()) {
+    useLocalLocations.setState({ locations, loaded: true })
+  }
   return locations
 }
 
@@ -64,7 +114,7 @@ export const persistLocalLocationEntry = async (entry: LocalLocationEntry): Prom
     loaded: true,
   }))
   try {
-    await saveLocalLocation(entry)
+    await saveLocalLocation(entry, getFilesScope())
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('[files] 保存设备本地位置失败', error)
@@ -80,7 +130,7 @@ export const removeLocalLocationEntry = async (
     loaded: true,
   }))
   try {
-    await deleteLocalLocation(entry)
+    await deleteLocalLocation(entry, getFilesScope())
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('[files] 删除设备本地位置失败', error)

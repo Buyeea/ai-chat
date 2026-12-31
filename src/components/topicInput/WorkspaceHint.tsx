@@ -31,13 +31,25 @@ export const WorkspaceHint = ({ scope }: { scope: TopicFileLink | null }) => {
     return null
   }
   const name = location ? localLocationDisplayName(location) : rootName
-  const label = t('filesWorkspaceFolder', {
+  const agentMode = scope.scope === 'workspace'
+  const label = t(agentMode ? 'filesAgentWorkspaceFolder' : 'filesWorkspaceFolder', {
     name: name || t('filesNoLocation'),
   })
   let detail = ''
   if (status) {
     if (status.state === 'unavailable') {
       detail = t('filesWorkspaceUnavailable')
+    } else if (agentMode) {
+      if (status.state === 'empty') {
+        detail = t('filesAgentEmpty')
+      } else if (status.state === 'partial') {
+        detail = t('filesAgentPartial', { count: status.included, skipped: status.skipped })
+      } else {
+        detail =
+          status.included > 0
+            ? t('filesAgentReadyFiles', { count: status.included })
+            : t('filesAgentReady')
+      }
     } else if (status.state === 'empty') {
       detail = t('filesWorkspaceEmpty')
     } else if (status.state === 'partial') {

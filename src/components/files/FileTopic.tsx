@@ -22,7 +22,8 @@ import styles from './FileTopics.module.css'
 /** 当前存储位置对应的话题关联目标，与所在目录和选中文件无关 */
 export const useFileScopeLink = (): TopicFileLink | null => {
   const locationId = useLocalFiles((state) => state.locationId)
-  return useMemo(() => createFileLink(locationId), [locationId])
+  const scope = useLocalFiles((state) => state.scope)
+  return useMemo(() => createFileLink(locationId, scope), [locationId, scope])
 }
 
 /** 与当前上下文关联的话题摘要，按最近更新排序（沿用话题列表顺序） */

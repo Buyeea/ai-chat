@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import {
   closeFileTopicDrawer,
@@ -12,9 +12,9 @@ import {
   authorizeFileLocation,
   chooseFileLocation,
   closeLocalFilePreview,
+  ensureFilesScope,
   entryKey,
   goToFileDirectoryLevel,
-  initLocalFiles,
   openFileDirectory,
   refreshFileDirectory,
   selectLocalFile,
@@ -23,9 +23,15 @@ import {
   useLocalFiles,
   type FileSortKey,
 } from '../../services/files/localFiles.js'
+import type { FilesScope } from '../../services/files/scope.js'
 import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
-import { IconCheckOutline16, IconChevronDownOutline14, IconFolderFill20 } from '../base/icons.js'
+import {
+  IconCheckOutline16,
+  IconChevronDownOutline14,
+  IconChevronLeftOutline20,
+  IconFolderFill20,
+} from '../base/icons.js'
 import { FileActionBar } from './FileActionBar.js'
 import { FileBrowser } from './FileBrowser.js'
 import { FileDialogs } from './FileDialogs.js'
@@ -47,18 +53,62 @@ import styles from './FilesPage.module.css'
  * 移动端首屏按参考图显示目录标签、排序栏与文件清单，底部操作栏在主导航上方，
  * 点文件进入全屏预览页，返回回到清单；话题以底部抽屉弹出。
  */
-export const FilesPage = () => {
+/** 文件页外框：按范围（工作区/知识库）加载独立的位置与目录数据，支持返回入口 */
+export const FilesPage = ({
+  scope = 'workspace',
+  onBack,
+}: {
+  scope?: FilesScope
+  onBack?: () => void
+} = {}) => {
+  const t = useTranslate()
+  const [ready, setReady] = useState(() => {
+    const state = useLocalFiles.getState()
+    return state.scope === scope && state.initialized
+  })
   useEffect(() => {
-    void initLocalFiles()
-  }, [])
+    const state = useLocalFiles.getState()
+    if (state.scope === scope && state.initialized) {
+      setReady(true)
+      return
+    }
+    let active = true
+    setReady(false)
+    void ensureFilesScope(scope).then(() => {
+      if (active) {
+        setReady(true)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [scope])
   const supported = useLocalFiles((state) => state.supported)
   const isMobile = useIsMobile()
+  if (!ready) {
+    return (
+      <div className={styles.unsupportedPage}>
+        <div
+          className={styles.pageTitle}
+          data-tauri-drag-region={isMobile ? pageTitleBarDragRegion : undefined}
+        >
+          {scope === 'knowledge' ? t('discoverKnowledgeBase') : t('tabFiles')}
+          <PageWindowControls />
+        </div>
+        <div className={styles.unsupportedBody}>{t('filesLoading')}</div>
+      </div>
+    )
+  }
   if (!supported) {
     return <UnsupportedFiles />
   }
   return (
     <>
-      {isMobile ? <MobileFiles /> : <DesktopFiles />}
+      {isMobile ? (
+        <MobileFiles scope={scope} onBack={onBack} />
+      ) : (
+        <DesktopFiles scope={scope} onBack={onBack} />
+      )}
       <FileDialogs />
     </>
   )
@@ -81,13 +131,25 @@ const UnsupportedFiles = () => {
   )
 }
 
-const DesktopFiles = () => {
+const DesktopFiles = ({ scope, onBack }: { scope: FilesScope; onBack?: () => void }) => {
   const t = useTranslate()
+  const title = scope === 'knowledge' ? t('discoverKnowledgeBase') : t('tabFiles')
   return (
     <div className={styles.desktopPage}>
       <aside className={styles.sider}>
         <div className={styles.siderTop}>
-          <div className={styles.siderTitle}>{t('tabFiles')}</div>
+          {onBack ? (
+            <button
+              type="button"
+              className={styles.backButton}
+              aria-label={t('back')}
+              title={t('back')}
+              onClick={onBack}
+            >
+              <IconChevronLeftOutline20 />
+            </button>
+          ) : null}
+          <div className={styles.siderTitle}>{title}</div>
         </div>
         <FilesLocation />
         <FileBrowser />
@@ -101,13 +163,14 @@ const DesktopFiles = () => {
   )
 }
 
-const MobileFiles = () => {
+const MobileFiles = ({ scope, onBack }: { scope: FilesScope; onBack?: () => void }) => {
   const t = useTranslate()
   const mobileView = useLocalFiles((state) => state.mobileView)
   const selected = useLocalFiles((state) => state.selected)
   const drawerOpen = useFileTopicDrawerOpen()
   const openDrawer = openFileTopicDrawer
   const closeDrawer = closeFileTopicDrawer
+  const title = scope === 'knowledge' ? t('discoverKnowledgeBase') : t('tabFiles')
   // 离开文件页时收起话题抽屉，避免再次进入文件页时自动弹出
   useEffect(() => closeFileTopicDrawer, [])
   if (mobileView === 'preview' && selected) {
@@ -124,7 +187,17 @@ const MobileFiles = () => {
   return (
     <div className={styles.mobileListPage}>
       <div className={styles.mobileHeader} data-tauri-drag-region={pageTitleBarDragRegion}>
-        <div className={styles.pageTitle}>{t('tabFiles')}</div>
+        {onBack ? (
+          <button
+            type="button"
+            className={styles.backButton}
+            aria-label={t('back')}
+            onClick={onBack}
+          >
+            <IconChevronLeftOutline20 />
+          </button>
+        ) : null}
+        <div className={styles.pageTitle}>{title}</div>
         <MobileLocationControl />
         <PageWindowControls />
       </div>

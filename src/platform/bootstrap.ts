@@ -7,6 +7,7 @@ import {
   hydrateFileLocations,
   readFileLocationSecretIds,
 } from '../services/files/remoteLocations.js'
+import { hydrateEnabledFeatures } from '../services/discover/enabled.js'
 import { hydrateSettings } from '../services/settings.js'
 
 /** 从设置里已存的服务商记录读取 id，用于启动时加载系统凭据库中的 API Key */
@@ -40,6 +41,7 @@ export const bootstrapPlatform = async (): Promise<void> => {
     await initSecrets([...readProviderIds(), ...readFileLocationSecretIds()])
     hydrateSettings()
     hydrateFileLocations()
+    hydrateEnabledFeatures()
     installNativeSystemIntegration()
     installAndroidBackButton()
   } catch (error) {

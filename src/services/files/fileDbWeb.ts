@@ -1,5 +1,6 @@
 import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { LEGACY_FILE_DB, isLegacyFilesMigrated, markLegacyFilesMigrated } from '../legacyData.js'
+import { scopeStorageKey, type FilesScope } from './scope.js'
 import {
   createLocationId,
   dirMetaKey,
@@ -12,8 +13,8 @@ import type { DirectoryHandle } from './types.js'
 export { createLocationId, dirMetaKey }
 export type { LocalLocationRecord, LocationMeta, LocationMode }
 
-/** 文件页的本地配置单独存库，避免与话题数据的事务和版本升级耦合 */
-const DB_NAME = 'topic-demo-files'
+/** 文件页的本地配置单独存库，避免与话题数据的事务和版本升级耦合；工作区使用独立数据库 */
+const DB_NAME = scopeStorageKey('topic-demo-files', 'knowledge')
 const DB_VERSION = 3
 
 /** locations 表记录用户授权的根目录句柄；id 为本地位置记录键，旧版单记录为 root */
@@ -41,10 +42,10 @@ interface FilesDB extends DBSchema {
   dirMeta: { key: string; value: StoredDirMeta }
 }
 
-let dbPromise: Promise<IDBPDatabase<FilesDB>> | null = null
+const dbPromises = new Map<string, Promise<IDBPDatabase<FilesDB>>>()
 
-const openFilesDB = () =>
-  openDB<FilesDB>(DB_NAME, DB_VERSION, {
+const openFilesDB = (scope: FilesScope) =>
+  openDB<FilesDB>(scopeStorageKey(DB_NAME, scope), DB_VERSION, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('locations')) {
         db.createObjectStore('locations', { keyPath: 'id' })
@@ -93,27 +94,36 @@ const migrateLegacyFiles = async (db: IDBPDatabase<FilesDB>): Promise<void> => {
   void deleteDB(LEGACY_FILE_DB).catch(() => {})
 }
 
-const getDB = () =>
-  (dbPromise ??= (async () => {
-    const db = await openFilesDB()
-    try {
-      await migrateLegacyFiles(db)
-    } catch (error) {
-      // 迁移失败保留旧库，下次启动重试；不阻塞文件页使用新库。
-      // eslint-disable-next-line no-console
-      console.error('[storage] migrate legacy files failed', error)
-    }
-    return db
-  })().catch((error: unknown) => {
-    // 打开失败时允许后续重试，避免一直复用已拒绝的 Promise。
-    dbPromise = null
-    throw error
-  }))
+const getDB = (scope: FilesScope) => {
+  const name = scopeStorageKey(DB_NAME, scope)
+  let promise = dbPromises.get(name)
+  if (!promise) {
+    promise = (async () => {
+      const db = await openFilesDB(scope)
+      if (scope === 'knowledge') {
+        try {
+          await migrateLegacyFiles(db)
+        } catch (error) {
+          // 迁移失败保留旧库，下次启动重试；不阻塞文件页使用新库。
+          // eslint-disable-next-line no-console
+          console.error('[storage] migrate legacy files failed', error)
+        }
+      }
+      return db
+    })().catch((error: unknown) => {
+      // 打开失败时允许后续重试，避免一直复用已拒绝的 Promise。
+      dbPromises.delete(name)
+      throw error
+    })
+    dbPromises.set(name, promise)
+  }
+  return promise
+}
 
 /** 读取全部设备本地位置；旧版只有句柄或缺少位置 ID 的记录在读取时补齐 */
-export const loadLocalLocations = async (): Promise<LocalLocationRecord[]> => {
+export const loadLocalLocations = async (scope: FilesScope): Promise<LocalLocationRecord[]> => {
   try {
-    const db = await getDB()
+    const db = await getDB(scope)
     const [metas, handles] = await Promise.all([db.getAll('locationMeta'), db.getAll('locations')])
     const handleMap = new Map(handles.map((item) => [item.id, item]))
     const seen = new Set<string>()
@@ -161,8 +171,11 @@ export const loadLocalLocations = async (): Promise<LocalLocationRecord[]> => {
 }
 
 /** 新增或更新设备本地位置：同时保存基础信息与目录句柄 */
-export const saveLocalLocation = async (record: LocalLocationRecord): Promise<void> => {
-  const db = await getDB()
+export const saveLocalLocation = async (
+  record: LocalLocationRecord,
+  scope: FilesScope
+): Promise<void> => {
+  const db = await getDB(scope)
   const meta: StoredLocationMeta = {
     id: record.key,
     locationId: record.locationId,
@@ -195,12 +208,12 @@ export const saveLocalLocation = async (record: LocalLocationRecord): Promise<vo
 }
 
 /** 删除设备本地位置记录、基础信息以及关联的目录修改时间 */
-export const deleteLocalLocation = async ({
-  key,
-  locationId,
-}: Pick<LocalLocationRecord, 'key' | 'locationId'>): Promise<void> => {
+export const deleteLocalLocation = async (
+  { key, locationId }: Pick<LocalLocationRecord, 'key' | 'locationId'>,
+  scope: FilesScope
+): Promise<void> => {
   try {
-    const db = await getDB()
+    const db = await getDB(scope)
     const tx = db.transaction(['locations', 'locationMeta'], 'readwrite')
     void tx.objectStore('locations').delete(key)
     void tx.objectStore('locationMeta').delete(key)
@@ -220,10 +233,13 @@ export const deleteLocalLocation = async ({
 }
 
 /** 读取某个存储位置的全部目录元信息，返回 dirMetaKey → modifiedAt */
-export const loadDirMeta = async (locationId: string): Promise<Map<string, number>> => {
+export const loadDirMeta = async (
+  locationId: string,
+  scope: FilesScope
+): Promise<Map<string, number>> => {
   const map = new Map<string, number>()
   try {
-    const records = await (await getDB()).getAll('dirMeta')
+    const records = await (await getDB(scope)).getAll('dirMeta')
     const prefix = `${locationId}|`
     for (const record of records) {
       if (record.key.startsWith(prefix)) {
@@ -238,13 +254,14 @@ export const loadDirMeta = async (locationId: string): Promise<Map<string, numbe
 
 /** 批量保存目录元信息 */
 export const saveDirMeta = async (
-  records: { key: string; modifiedAt: number }[]
+  records: { key: string; modifiedAt: number }[],
+  scope: FilesScope
 ): Promise<void> => {
   if (records.length === 0) {
     return
   }
   try {
-    const db = await getDB()
+    const db = await getDB(scope)
     const tx = db.transaction('dirMeta', 'readwrite')
     for (const record of records) {
       void tx.store.put(record)
@@ -256,12 +273,12 @@ export const saveDirMeta = async (
 }
 
 /** 批量删除目录元信息（移动、删除或重命名目录后清理旧路径记录） */
-export const deleteDirMeta = async (keys: string[]): Promise<void> => {
+export const deleteDirMeta = async (keys: string[], scope: FilesScope): Promise<void> => {
   if (keys.length === 0) {
     return
   }
   try {
-    const db = await getDB()
+    const db = await getDB(scope)
     const tx = db.transaction('dirMeta', 'readwrite')
     for (const key of keys) {
       void tx.store.delete(key)

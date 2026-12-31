@@ -51,6 +51,7 @@ import {
   toRequestMessages,
 } from './reply.js'
 import { requestTitle } from './titleRequest.js'
+import { fileLinkScope } from '../files/fileLink.js'
 import {
   clearWorkspaceUploads,
   prepareWorkspace,
@@ -1185,11 +1186,13 @@ const streamReply = async (topicId: string, initial: AssistantMessage, request: 
         const notice: TranslationMessage | undefined =
           workspace && !workspace.available
             ? { key: 'workspaceUnavailable' }
-            : workspace && workspace.uploadFailures > 0
-              ? { key: 'workspaceUploadFailed', params: { count: workspace.uploadFailures } }
-              : skipped > 0
-                ? { key: 'replyOpenAIFilesSkipped', params: { count: skipped } }
-                : undefined
+            : workspace && link && fileLinkScope(link) === 'workspace' && workspace.skipped > 0
+              ? { key: 'workspaceAgentSkipped', params: { count: workspace.skipped } }
+              : workspace && workspace.uploadFailures > 0
+                ? { key: 'workspaceUploadFailed', params: { count: workspace.uploadFailures } }
+                : skipped > 0
+                  ? { key: 'replyOpenAIFilesSkipped', params: { count: skipped } }
+                  : undefined
         reply = { ...reply, latestReminder, ...(notice ? { notice } : {}) }
         updateReply(topicId, reply)
         persist(topicId)
