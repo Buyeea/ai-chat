@@ -9,10 +9,11 @@
     "dev": "rspack serve -c rspack.config.ts",
     "build": "rspack build -c rspack.config.ts",
     "start": "node server/static.js",
+    "artifacts": "node scripts/collect-artifacts.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "type": "tsc -p tsconfig.json",
-    "lint": "oxlint src rspack.config.ts server",
+    "lint": "oxlint src rspack.config.ts server scripts",
     "format": "oxfmt --write ."
   },
   "dependencies": {

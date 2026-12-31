@@ -58,11 +58,14 @@ API Key 和设置保存在浏览器 localStorage，话题及附件原件保存�
 | `pnpm dev`    | 启动开发服务器      |
 | `pnpm build`  | 构建到 `dist/`      |
 | `pnpm start`  | 用代理预览 `dist/`  |
+| `pnpm artifacts` | 收集各端构建物到 `release/` |
 | `pnpm type`   | TypeScript 类型检查 |
 | `pnpm lint`   | oxlint 检查         |
 | `pnpm format` | oxfmt 格式化        |
 
 [rspack.config.ts](rspack.config.ts) 通过 `createConfig({ devServer })` 支持自定义开发服务器选项。`pnpm dev` 与 `pnpm start` 都会挂载 [server/proxy.js](server/proxy.js) 里的同源代理：浏览器把跨源请求发到 `/__proxy/<scheme>/<host>/<path>`，服务器按路径中的目标地址转发。新增服务商无需白名单、配置文件或重启。客户端只会探测一次 `/__proxy/__health`，没有代理时（如纯静态托管）回退为直连；这类部署仍需支持 CORS 的网关。代理默认接受本机与局域网设备连接，手机等同一局域网设备可直接访问开发服务器；`pnpm start` 监听局域网还需设置 `HOST=0.0.0.0`，需要接受公网来源连接时再设置 `PROXY_ALLOW_REMOTE=1`。
+
+`pnpm artifacts` 把已打包的各端构建物统一复制到 `release/`（不纳入版本库）：`release/web/` 为 Web 端静态站（桌面与移动 Web 共用），`release/windows/` 为可执行文件、MSI 与 NSIS 安装包，`release/android/` 为正式签名的 APK 与 AAB。执行前需先完成对应端构建（`pnpm build`、`pnpm tauri build` 与 Android release 构建）；某端源产物不存在时跳过并保留该端旧目录。
 
 发送消息使用输入区选择的模型（未选择时使用标记为默认的模型），模型在设置的「模型服务商」「模型管理」中配置，不再内置任何接口地址。模型卡片可设置系统提示，留空则不发送 `system`；「DeepSeek 扩展」控制 `latest_reminder`、`safety_check`、标题生成与 `deepseek_*` 工具，其他服务商请关闭。语音使用由服务商 Base URL 推导的 ASR / TTS 接口。附件实际支持的格式以服务端校验为准。
 
@@ -80,6 +83,8 @@ src/
 server/
   proxy.js             同源 API 代理（开发与本地预览共用）
   static.js            本地预览 dist/
+scripts/
+  collect-artifacts.mjs 收集各端构建物到 release/
 ```
 
 ## 许可证

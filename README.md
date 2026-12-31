@@ -52,11 +52,14 @@ Settings → Data → Delete all topics clears all local topics, original attach
 | `pnpm dev`    | Start the development server |
 | `pnpm build`  | Build into `dist/`           |
 | `pnpm start`  | Serve `dist/` with the proxy |
+| `pnpm artifacts` | Collect build artifacts into `release/` |
 | `pnpm type`   | Run TypeScript type checks   |
 | `pnpm lint`   | Lint with oxlint             |
 | `pnpm format` | Format with oxfmt            |
 
 [rspack.config.ts](rspack.config.ts) takes `createConfig({ devServer })` for development server options. Both `pnpm dev` and `pnpm start` mount the same-origin proxy in [server/proxy.js](server/proxy.js): the browser sends cross-origin API requests to `/__proxy/<scheme>/<host>/<path>` and the server forwards them from the target in the path. Adding a provider therefore needs no whitelist, configuration file, or restart. The client probes `/__proxy/__health` once and falls back to direct requests when no proxy is available, such as on plain static hosting; deploying without the proxy still requires a CORS-enabled gateway for those providers. The proxy accepts local and private-network connections by default, so devices on the same LAN (such as a phone) can reach it through `pnpm dev`; `pnpm start` also needs `HOST=0.0.0.0` to listen on the LAN, and set `PROXY_ALLOW_REMOTE=1` only when connections from public addresses must be accepted.
+
+`pnpm artifacts` copies built outputs from every target into `release/` (not tracked by git): `release/web/` holds the shared desktop/mobile web static site, `release/windows/` holds the executable, MSI, and NSIS installer, and `release/android/` holds the signed release APK and AAB. Build each target first (`pnpm build`, `pnpm tauri build`, and the Android release build); a target whose source output is missing is skipped and its previous directory is kept.
 
 Topic uses the model selected in the composer (falling back to the model marked as default), configured in Settings → Providers / Models; there is no built-in endpoint. Each model card can set a system prompt; leave it empty to send no `system` field. The DeepSeek extensions switch controls `latest_reminder`, `safety_check`, title generation, and `deepseek_*` tools, so turn it off for other providers. Speech features use ASR / TTS endpoints derived from the provider Base URL. Supported attachment formats are determined by server-side validation.
 
@@ -74,6 +77,8 @@ src/
 server/
   proxy.js             Same-origin API proxy shared by dev and local preview
   static.js            Serve dist/ locally
+scripts/
+  collect-artifacts.mjs Collect build artifacts into release/
 ```
 
 ## License
