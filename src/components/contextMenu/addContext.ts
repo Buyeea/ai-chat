@@ -64,6 +64,19 @@ export const selectedTextWithin = (container: Element | null): string | null => 
   return text || null
 }
 
+/** 把对象整理成引用标签加入当前活动话题输入框，并提示结果、展开对应输入框 */
+export const addContextToTopic = (build: () => MessageContext | Promise<MessageContext>) => {
+  void Promise.resolve()
+    .then(build)
+    .then((context) => {
+      const { topicId, reveal } = resolveAddContextTarget()
+      const added = addDraftContext(topicId, context)
+      showToast({ key: added ? 'contextAdded' : 'contextAlreadyAdded' })
+      reveal()
+    })
+    .catch(() => showToast({ key: 'contextAddFailed', type: 'error' }))
+}
+
 /**
  * 在对象上右键（移动端长按）时弹出菜单，点击后把该对象整理成上下文标签加入当前话题输入框的草稿。
  * 输入框与文本域保留浏览器原生右键菜单。
@@ -85,17 +98,7 @@ export const openAddContextMenu = (
     {
       key: 'add-context',
       label: translate('addToTopicContext'),
-      onSelect: () => {
-        void Promise.resolve()
-          .then(build)
-          .then((context) => {
-            const { topicId, reveal } = resolveAddContextTarget()
-            const added = addDraftContext(topicId, context)
-            showToast({ key: added ? 'contextAdded' : 'contextAlreadyAdded' })
-            reveal()
-          })
-          .catch(() => showToast({ key: 'contextAddFailed', type: 'error' }))
-      },
+      onSelect: () => addContextToTopic(build),
     },
   ])
 }

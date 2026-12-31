@@ -8,9 +8,11 @@ import {
   useLocalFiles,
 } from '../../services/files/localFiles.js'
 import type { FileEntry } from '../../services/files/types.js'
+import { fileEntryContext } from '../../services/topic/context.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu, type MenuOption } from '../base/Menu.js'
 import { showToast } from '../base/toastState.js'
+import { addContextToTopic } from '../contextMenu/addContext.js'
 import {
   IconBrowseOutline16,
   IconCopyOutline16,
@@ -18,6 +20,7 @@ import {
   IconEditOutline16,
   IconEllipsisOutline16,
   IconFolderOutline20,
+  IconLinkOutline16,
   IconMoveOutline16,
   IconPlayMediaOutline16,
   IconTrashOutline16,
@@ -27,10 +30,13 @@ import {
 export const FileEntryMenu = ({
   entry,
   parentPath,
+  showReference,
 }: {
   entry: FileEntry
   /** 树形目录中节点所在目录的相对路径；提供时先切换到该目录再执行操作 */
   parentPath?: string[]
+  /** 文件栏目录的三点菜单中提供「引用到话题」 */
+  showReference?: boolean
 }) => {
   const t = useTranslate()
   const writable = useLocalFiles((state) => state.writable)
@@ -92,6 +98,19 @@ export const FileEntryMenu = ({
           }
         }),
     },
+    ...(showReference && entry.kind === 'directory'
+      ? [
+          {
+            key: 'reference',
+            label: t('addToTopicContext'),
+            icon: <IconLinkOutline16 />,
+            onSelect: () =>
+              addContextToTopic(() =>
+                fileEntryContext(entry, parentPath ?? useLocalFiles.getState().path)
+              ),
+          },
+        ]
+      : []),
     ...(entry.kind === 'file'
       ? [
           {
