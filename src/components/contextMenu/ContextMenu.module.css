@@ -2,8 +2,7 @@
   position: fixed;
   z-index: 1000;
   box-sizing: border-box;
-  min-width: 180px;
-  max-width: 280px;
+  min-width: 124px;
   padding: 4px;
   border-radius: 12px;
   background-color: var(--dsw-specific-menu);
@@ -14,6 +13,9 @@
 }
 
 .option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px;
   border-radius: 8px;
   font-size: 14px;
@@ -24,5 +26,18 @@
 
   &:hover {
     background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.icon {
+  display: flex;
+  font-size: 16px;
+}
+
+.danger {
+  color: var(--dsw-alias-state-error-primary);
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover-danger);
   }
 }

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { getExtension } from '../../services/attachments.js'
 import {
@@ -18,10 +18,8 @@ import {
   useFileTree,
 } from '../../services/files/fileTree.js'
 import type { FileEntry } from '../../services/files/types.js'
-import { fileEntryContext } from '../../services/topic/context.js'
 import { IconChevronRightOutline14, IconFolderOutline20 } from '../base/icons.js'
-import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { FileEntryMenu } from './FileEntryMenu.js'
+import { FileEntryMenu, openFileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
 import styles from './FileTree.module.css'
 
@@ -83,14 +81,12 @@ export const FileTree = () => {
     }
   }
 
-  const onEntryContextMenu = (
-    event: Parameters<typeof openAddContextMenu>[0],
-    entry: FileEntry,
-    parentPath: string[]
-  ) => {
-    openAddContextMenu(event, async () => {
-      await ensureFileDirectoryPath(parentPath)
-      return fileEntryContext(entry, parentPath)
+  const onEntryContextMenu = (event: ReactMouseEvent, entry: FileEntry, parentPath: string[]) => {
+    event.preventDefault()
+    event.stopPropagation()
+    openFileEntryMenu(event.clientX, event.clientY, entry, {
+      parentPath,
+      showReference: entry.kind === 'directory',
     })
   }
 

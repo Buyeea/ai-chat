@@ -26,12 +26,10 @@ import {
 import type { FileEntry } from '../../services/files/types.js'
 import { Button } from '../base/Button.js'
 import { IconCheckOutline16, IconChevronDownOutline14, IconFolderFill20 } from '../base/icons.js'
-import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { fileEntryContext } from '../../services/topic/context.js'
 import { FileActionBar } from './FileActionBar.js'
 import { FileBrowser } from './FileBrowser.js'
 import { FileDialogs } from './FileDialogs.js'
-import { FileEntryMenu } from './FileEntryMenu.js'
+import { FileEntryMenu, openFileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
 import { FilePreview } from './FilePreview.js'
 import { FileLocationKindIcon } from './FileLocationKindIcon.js'
@@ -366,9 +364,13 @@ const MobileEntryRow = ({
       className={clsx(styles.mobileRow, selected && styles.mobileRowSelected)}
       data-entry-kind={entry.kind}
       data-entry-name={entry.name}
-      onContextMenu={(event) =>
-        openAddContextMenu(event, () => fileEntryContext(entry, useLocalFiles.getState().path))
-      }
+      onContextMenu={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        openFileEntryMenu(event.clientX, event.clientY, entry, {
+          showReference: entry.kind === 'directory',
+        })
+      }}
     >
       <button type="button" className={styles.mobileRowMain} onClick={open}>
         <span

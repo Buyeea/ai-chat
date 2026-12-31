@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import { create } from 'zustand'
 
 export type ContextMenuItem = {
   key: string
   label: string
+  icon?: ReactNode
+  danger?: boolean
   onSelect: () => void
 }
 

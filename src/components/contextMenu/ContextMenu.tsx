@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import styles from './ContextMenu.module.css'
@@ -82,13 +83,14 @@ export const ContextMenuHost = () => {
         <div
           key={item.key}
           role="menuitem"
-          className={styles.option}
+          className={clsx(styles.option, item.danger && styles.danger)}
           onClick={(event) => {
             event.stopPropagation()
             closeContextMenu()
             item.onSelect()
           }}
         >
+          {item.icon ? <span className={styles.icon}>{item.icon}</span> : null}
           {item.label}
         </div>
       ))}

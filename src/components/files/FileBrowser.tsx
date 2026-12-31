@@ -15,15 +15,13 @@ import type { FileEntry } from '../../services/files/types.js'
 import { refreshFileTree } from '../../services/files/fileTree.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
-import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { fileEntryContext } from '../../services/topic/context.js'
 import {
   IconCheckOutline16,
   IconChevronRightOutline14,
   IconFolderOutline20,
   IconRefreshOutline16,
 } from '../base/icons.js'
-import { FileEntryMenu } from './FileEntryMenu.js'
+import { FileEntryMenu, openFileEntryMenu } from './FileEntryMenu.js'
 import { FileIcon } from './FileIcon.js'
 import { FileTree } from './FileTree.js'
 import { getEntryMetaText } from './entryMetaText.js'
@@ -58,9 +56,13 @@ const EntryRow = ({
       className={styles.entryRow}
       data-entry-kind={entry.kind}
       data-entry-name={entry.name}
-      onContextMenu={(event) =>
-        openAddContextMenu(event, () => fileEntryContext(entry, useLocalFiles.getState().path))
-      }
+      onContextMenu={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        openFileEntryMenu(event.clientX, event.clientY, entry, {
+          showReference: entry.kind === 'directory',
+        })
+      }}
     >
       <button
         type="button"
