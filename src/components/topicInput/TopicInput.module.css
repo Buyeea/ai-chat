@@ -206,30 +206,37 @@
   user-select: none;
 }
 
-/* 输入文本中的内联上下文标签：与正文同处一行 */
+/* 输入文本中的内联上下文气泡：与正文同处一行 */
 .chip {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   box-sizing: border-box;
   max-width: 200px;
   height: var(--line-height);
-  margin: 0 1px;
-  padding: 0 2px;
-  color: var(--dsw-alias-brand-primary);
+  margin: 0 2px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
   font-size: inherit;
   line-height: inherit;
   vertical-align: top;
   user-select: text;
   cursor: text;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background-color: var(--dsw-alias-button-ghost-active-hover);
+  }
 }
 
 .chipIcon {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  color: var(--dsw-alias-brand-primary);
+  color: inherit;
 
   svg {
     display: block;
@@ -247,8 +254,8 @@
 
 .chipRemove {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: -5px;
+  right: -5px;
   z-index: 2;
   display: flex;
   flex-shrink: 0;
