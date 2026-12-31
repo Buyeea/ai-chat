@@ -60,6 +60,16 @@
 
 .icon {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+
+  svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
 }
 
 /* 桌面端「我的」贴底，移动端保持横向顺序 */
