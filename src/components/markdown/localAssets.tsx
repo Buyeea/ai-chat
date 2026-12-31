@@ -8,6 +8,7 @@ import {
 } from '../../services/files/localFiles.js'
 import { getPreviewKind, getPreviewMime } from '../../services/files/preview.js'
 import { decodeLocalPath, resolveRelativePath } from '../../services/files/relativePath.js'
+import { useTranslate } from '../../i18n/index.js'
 import { showToast } from '../base/toastState.js'
 import { FileIcon } from '../files/FileIcon.js'
 import { ImageAsLink, Link } from './Link.js'
@@ -90,14 +91,31 @@ export const createLocalMarkdownResolver = (
   }
 }
 
+/** 编辑状态下图片与文件岛右上角的删除按钮，点击由编辑区委托处理 */
+const AssetDeleteButton = memo(function AssetDeleteButton() {
+  const t = useTranslate()
+  return (
+    <button
+      type="button"
+      className="ds-markdown-asset-delete"
+      data-island-delete="true"
+      contentEditable={false}
+      aria-label={t('delete')}
+      title={t('delete')}
+    />
+  )
+})
+
 const FileTag = memo(function FileTag({
   name,
   title,
   onClick,
+  deletable,
 }: {
   name: string
   title?: string
   onClick?: () => void
+  deletable?: boolean
 }) {
   const content = (
     <>
@@ -105,6 +123,7 @@ const FileTag = memo(function FileTag({
         <FileIcon ext={getExtension(name)} />
       </span>
       <span className="ds-markdown-file-tag-name">{name}</span>
+      {deletable ? <AssetDeleteButton /> : null}
     </>
   )
   if (!onClick) {
@@ -127,7 +146,14 @@ const FileTag = memo(function FileTag({
 })
 
 /** Markdown 图片节点：本地相对路径图片真实显示，未解析或不支持时降级为普通链接 */
-export const LocalMarkdownImage = memo(function LocalMarkdownImage({ node }: { node: Image }) {
+export const LocalMarkdownImage = memo(function LocalMarkdownImage({
+  node,
+  editable,
+}: {
+  node: Image
+  /** 可编辑预览下在图片右上角显示删除按钮 */
+  editable?: boolean
+}) {
   const resolver = useContext(LocalMarkdownContext)
   const [asset, setAsset] = useState<Extract<LocalMarkdownAsset, { kind: 'image' }> | null>(null)
   const [failed, setFailed] = useState(false)
@@ -167,7 +193,7 @@ export const LocalMarkdownImage = memo(function LocalMarkdownImage({ node }: { n
   if (!resolver || !asset || failed || !src) {
     return <ImageAsLink node={node} />
   }
-  return (
+  const image = (
     <img
       className="ds-markdown-local-image"
       src={src}
@@ -177,15 +203,27 @@ export const LocalMarkdownImage = memo(function LocalMarkdownImage({ node }: { n
       onError={() => setFailed(true)}
     />
   )
+  if (!editable) {
+    return image
+  }
+  return (
+    <span className="ds-markdown-image-wrap">
+      {image}
+      <AssetDeleteButton />
+    </span>
+  )
 })
 
 /** Markdown 链接节点：解析到本地文件时显示对象标签，点击定位并打开文件预览 */
 export const LocalMarkdownLink = memo(function LocalMarkdownLink({
   node,
   children,
+  editable,
 }: {
   node: LinkNode
   children: ReactNode
+  /** 可编辑预览下在本地文件标签右上角显示删除按钮 */
+  editable?: boolean
 }) {
   const resolver = useContext(LocalMarkdownContext)
   const [asset, setAsset] = useState<LocalMarkdownAsset | null>(null)
@@ -219,6 +257,7 @@ export const LocalMarkdownLink = memo(function LocalMarkdownLink({
       name={asset.name}
       title={node.title || asset.path.join('/')}
       onClick={openFile ? () => openFile(asset.path) : undefined}
+      deletable={editable && !openFile}
     />
   )
 })

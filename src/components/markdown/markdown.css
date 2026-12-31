@@ -399,7 +399,21 @@
   margin: 0 2px;
 }
 
+/* 编辑状态下本地图片容器与插入岛：为右上角删除按钮提供定位上下文 */
+.ds-markdown-image-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.ds-markdown-image-island {
+  position: relative;
+  display: inline-block;
+}
+
 .ds-markdown-file-tag {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -453,5 +467,61 @@
 
   &:focus-visible {
     box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* 编辑状态下图片与文件岛右上角的删除按钮：仅桌面端悬停显示 */
+.ds-markdown-asset-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: rgb(0 0 0 / 56%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.ds-markdown-file-tag > .ds-markdown-asset-delete {
+  top: -8px;
+  right: -8px;
+}
+
+.ds-markdown-asset-delete::before,
+.ds-markdown-asset-delete::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 1.5px;
+  border-radius: 1px;
+  background-color: currentColor;
+}
+
+.ds-markdown-asset-delete::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.ds-markdown-asset-delete::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+@media (hover: hover) {
+  [data-markdown-editing='true'] .ds-markdown-image-wrap:hover > .ds-markdown-asset-delete,
+  [data-markdown-editing='true'] .ds-markdown-image-island:hover > .ds-markdown-asset-delete,
+  [data-markdown-editing='true'] .ds-markdown-file-tag:hover > .ds-markdown-asset-delete,
+  [data-markdown-editing='true'] .ds-markdown-asset-delete:hover {
+    display: block;
+  }
+
+  .ds-markdown-asset-delete:hover {
+    background-color: rgb(0 0 0 / 76%);
   }
 }

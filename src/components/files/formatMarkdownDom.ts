@@ -6,6 +6,7 @@
 
 import { getExtension } from '../../services/attachments.js'
 import { markdownAssetSyntax } from '../../services/files/relativePath.js'
+import { translate } from '../../i18n/index.js'
 import { fileIconMarkup } from './FileIcon.js'
 
 export type MarkdownFormatCommand =
@@ -583,6 +584,19 @@ const insertInlineIsland = (
   return true
 }
 
+/** 创建图片/文件岛右上角的删除按钮，点击由编辑区委托处理 */
+const createAssetDeleteButton = () => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'ds-markdown-asset-delete'
+  button.setAttribute('data-island-delete', 'true')
+  button.setAttribute('contenteditable', 'false')
+  const label = translate('delete')
+  button.setAttribute('aria-label', label)
+  button.title = label
+  return button
+}
+
 /** 在选区处插入本地图片岛节点：立即显示图片，Markdown 源码由 data-md-src 保留 */
 export const insertMarkdownImage = (
   root: HTMLElement,
@@ -601,7 +615,7 @@ export const insertMarkdownImage = (
   image.src = src
   image.alt = name
   image.draggable = false
-  island.appendChild(image)
+  island.append(image, createAssetDeleteButton())
   return insertInlineIsland(root, island, savedRange)
 }
 
@@ -623,6 +637,6 @@ export const insertMarkdownFile = (
   const label = document.createElement('span')
   label.className = 'ds-markdown-file-tag-name'
   label.textContent = name
-  island.append(icon, label)
+  island.append(icon, label, createAssetDeleteButton())
   return insertInlineIsland(root, island, savedRange)
 }

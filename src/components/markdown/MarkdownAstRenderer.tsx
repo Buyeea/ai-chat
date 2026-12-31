@@ -181,6 +181,7 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
 }: {
   node: PhrasingContent
 }) {
+  const editable = useContext(MarkdownSourceContext) !== undefined
   switch (node.type) {
     case 'inlineMath':
       return (
@@ -199,7 +200,7 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'image':
       return (
         <Island node={node}>
-          <LocalMarkdownImage node={node} />
+          <LocalMarkdownImage node={node} editable={editable} />
         </Island>
       )
     case 'html':
@@ -213,7 +214,7 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'link':
       return (
         <Island node={node}>
-          <LocalMarkdownLink node={node}>
+          <LocalMarkdownLink node={node} editable={editable}>
             <MarkdownPhrasingContent nodes={node.children} />
           </LocalMarkdownLink>
         </Island>

@@ -39,6 +39,7 @@ import {
   IconTocOutline20,
 } from '../base/icons.js'
 import { openSelectionContextMenu } from './selectionContextMenu.js'
+import { useMarkdownIslandDelete } from './useMarkdownIslandDelete.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
 import { FileIcon } from './FileIcon.js'
@@ -315,6 +316,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
     },
     [onChange, recordHistory]
   )
+  useMarkdownIslandDelete(ref, commitChange)
   const applyHistoryContent = useCallback(
     (content: string) => {
       // 重新挂载渲染组件以恢复快照对应的 DOM
@@ -598,6 +600,7 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
         className={clsx(styles.markdownArea, styles.markdownAreaEditing)}
         data-markdown-scroll="true"
         data-selection-context-menu="true"
+        data-markdown-editing="true"
         contentEditable
         suppressContentEditableWarning
         spellCheck={false}
