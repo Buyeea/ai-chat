@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import {
   chooseLocalFileLocation,
+  getLocalFileLocationName,
   selectRemoteFileLocation,
   useLocalFiles,
 } from '../../services/files/localFiles.js'
@@ -30,11 +31,13 @@ import { FileLocationKindIcon } from './FileLocationKindIcon.js'
 import { StorageConfigDialog } from './StorageConfigDialog.js'
 import styles from './FileLocationMenu.module.css'
 
-const REMOTE_KINDS: RemoteLocationKind[] = ['s3', 'ssh', 'webdav']
+/** 新增存储子菜单的选项：设备本地与三种远程存储 */
+type AddStorageKind = 'local' | RemoteLocationKind
+const ADD_STORAGE_KINDS: AddStorageKind[] = ['local', 's3', 'ssh', 'webdav']
 
 type EditorState = { kind: RemoteLocationKind; config?: FileLocationConfig }
 
-/** 文件存储位置切换菜单：设备本地、已添加的远程存储、新增存储（S3 / SSH / WebDAV）与编辑删除 */
+/** 文件存储位置切换菜单：设备本地与已添加的远程存储统一展示，新增存储含设备本地与 S3 / SSH / WebDAV */
 export const FileLocationMenu = ({
   children,
   align = 'end',
@@ -45,6 +48,8 @@ export const FileLocationMenu = ({
   const t = useTranslate()
   const locations = useFileLocations((state) => state.locations)
   const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
+  const rootName = useLocalFiles((state) => state.rootName)
+  const localName = remoteLocationId ? getLocalFileLocationName() : rootName
   const [open, setOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -73,8 +78,12 @@ export const FileLocationMenu = ({
     selectRemoteFileLocation(config)
   }
 
-  const addStorage = (kind: RemoteLocationKind) => {
+  const addStorage = (kind: AddStorageKind) => {
     close()
+    if (kind === 'local') {
+      void chooseLocalFileLocation()
+      return
+    }
     setEditor({ kind })
   }
 
@@ -112,22 +121,27 @@ export const FileLocationMenu = ({
               onClick={(event) => event.stopPropagation()}
             >
               <div className={styles.sectionLabel}>{t('filesStorageLocation')}</div>
-              <button
-                type="button"
-                role="menuitem"
-                className={clsx(styles.item, !remoteLocationId && styles.itemActive)}
-                onClick={selectLocal}
-              >
-                <span className={styles.itemIcon}>
-                  <IconFolderOutline20 />
-                </span>
-                <span className={styles.itemLabel}>{t('filesDeviceLocal')}</span>
-                {!remoteLocationId ? (
-                  <span className={styles.check}>
-                    <IconCheckOutline16 />
+              <div className={clsx(styles.storageRow, !remoteLocationId && styles.itemActive)}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.storageMain}
+                  onClick={selectLocal}
+                >
+                  <span className={styles.itemIcon}>
+                    <IconFolderOutline20 />
                   </span>
-                ) : null}
-              </button>
+                  <span className={styles.storageText}>
+                    <span className={styles.storageName}>{localName || t('filesNoLocation')}</span>
+                    <span className={styles.storageKind}>{t('filesDeviceLocal')}</span>
+                  </span>
+                  {!remoteLocationId ? (
+                    <span className={styles.check}>
+                      <IconCheckOutline16 />
+                    </span>
+                  ) : null}
+                </button>
+              </div>
 
               {locations.map((config) => {
                 const active = remoteLocationId === config.id
@@ -198,7 +212,7 @@ export const FileLocationMenu = ({
               </button>
               {addOpen ? (
                 <div className={styles.submenu}>
-                  {REMOTE_KINDS.map((kind) => (
+                  {ADD_STORAGE_KINDS.map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -207,10 +221,16 @@ export const FileLocationMenu = ({
                       onClick={() => addStorage(kind)}
                     >
                       <span className={styles.itemIcon}>
-                        <FileLocationKindIcon kind={kind} />
+                        {kind === 'local' ? (
+                          <IconFolderOutline20 />
+                        ) : (
+                          <FileLocationKindIcon kind={kind} />
+                        )}
                       </span>
                       <span className={styles.itemLabel}>
-                        {t(FILE_LOCATION_KIND_LABEL_KEYS[kind])}
+                        {kind === 'local'
+                          ? t('filesDeviceLocal')
+                          : t(FILE_LOCATION_KIND_LABEL_KEYS[kind])}
                       </span>
                     </button>
                   ))}

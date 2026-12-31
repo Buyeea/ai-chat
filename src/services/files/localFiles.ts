@@ -162,6 +162,10 @@ type LocalLocationSnapshot = {
 }
 let localSnapshot: LocalLocationSnapshot | null = null
 
+/** 当前设备本地的位置名称：选中远程存储时取切换前保存的本机名称 */
+export const getLocalFileLocationName = () =>
+  localSnapshot ? localSnapshot.rootName : get().rootName
+
 const errorName = (error: unknown) =>
   typeof error === 'object' && error !== null && 'name' in error
     ? String((error as { name?: unknown }).name)
