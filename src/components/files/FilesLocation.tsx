@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
 import { authorizeFileLocation, useLocalFiles } from '../../services/files/localFiles.js'
+import type { FilesScope } from '../../services/files/scope.js'
 import { Button } from '../base/Button.js'
 import { IconChevronDownOutline14, IconFolderOutline20 } from '../base/icons.js'
 import { FileLocationKindIcon } from './FileLocationKindIcon.js'
@@ -9,7 +10,7 @@ import menuStyles from './FileLocationMenu.module.css'
 import styles from './FilesPage.module.css'
 
 /** 存储位置卡片：显示当前位置，点击切换位置展开菜单；设备本地未授权时提供授权入口 */
-export const FilesLocation = () => {
+export const FilesLocation = ({ scope }: { scope: FilesScope }) => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
   const permission = useLocalFiles((state) => state.permission)
@@ -17,10 +18,13 @@ export const FilesLocation = () => {
   const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
   const remoteLocationKind = useLocalFiles((state) => state.remoteLocationKind)
   const showReadOnly = !remoteLocationId && rootName !== '' && permission === 'granted' && !writable
+  // 知识库小应用沿用「知识库」称呼，文件模块使用「存储位置」
+  const locationLabel =
+    scope === 'knowledge' ? t('discoverKnowledgeBase') : t('filesStorageLocation')
   return (
     <div className={styles.location}>
       <div className={styles.locationLabel}>
-        {t('filesStorageLocation')}
+        {locationLabel}
         {showReadOnly ? ` · ${t('filesReadOnly')}` : ''}
       </div>
       <div className={styles.locationRow}>
@@ -37,7 +41,7 @@ export const FilesLocation = () => {
         >
           {rootName || t('filesNoLocation')}
         </span>
-        <FileLocationMenu>
+        <FileLocationMenu scope={scope}>
           {({ open, toggle }) => (
             <Button
               variant={rootName ? 'outlined' : 'primary'}

@@ -196,7 +196,7 @@ const DesktopFiles = ({ scope, onBack }: { scope: FilesScope; onBack?: () => voi
               onClick={() => setFilesSiderCollapsed(true)}
             />
           </div>
-          <FilesLocation />
+          <FilesLocation scope={scope} />
           <FileBrowser />
           <FileActionBar variant="desktop" />
         </aside>
@@ -244,7 +244,7 @@ const MobileFiles = ({ scope, onBack }: { scope: FilesScope; onBack?: () => void
           </button>
         ) : null}
         <div className={styles.pageTitle}>{title}</div>
-        <MobileLocationControl />
+        <MobileLocationControl scope={scope} />
         <PageWindowControls />
       </div>
       <MobileFilesBody />
@@ -255,7 +255,7 @@ const MobileFiles = ({ scope, onBack }: { scope: FilesScope; onBack?: () => void
 }
 
 /** 标题右侧的紧凑存储位置：显示位置名与切换位置菜单，设备本地未授权时提供授权入口 */
-const MobileLocationControl = () => {
+const MobileLocationControl = ({ scope }: { scope: FilesScope }) => {
   const t = useTranslate()
   const rootName = useLocalFiles((state) => state.rootName)
   const permission = useLocalFiles((state) => state.permission)
@@ -288,7 +288,7 @@ const MobileLocationControl = () => {
           {t('filesAuthorizeLocation')}
         </button>
       ) : null}
-      <FileLocationMenu>
+      <FileLocationMenu scope={scope}>
         {({ open, toggle }) => (
           <button
             type="button"

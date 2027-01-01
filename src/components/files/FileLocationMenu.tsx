@@ -21,6 +21,7 @@ import {
   type FileLocationConfig,
   type RemoteLocationKind,
 } from '../../services/files/remoteLocations.js'
+import type { FilesScope } from '../../services/files/scope.js'
 import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import { Button } from '../base/Button.js'
 import {
@@ -45,13 +46,18 @@ type EditorState = { kind: RemoteLocationKind; config?: FileLocationConfig }
 
 /** 文件存储位置切换菜单：设备本地与已添加的远程存储统一展示，新增存储含设备本地与 S3 / SSH / WebDAV */
 export const FileLocationMenu = ({
+  scope,
   children,
   align = 'end',
 }: {
+  scope: FilesScope
   children: (props: { open: boolean; toggle: () => void }) => ReactNode
   align?: 'start' | 'end'
 }) => {
   const t = useTranslate()
+  // 知识库小应用沿用「知识库」称呼，文件模块使用「存储位置」
+  const sectionLabel =
+    scope === 'knowledge' ? t('discoverKnowledgeBase') : t('filesStorageLocation')
   const locations = useFileLocations((state) => state.locations)
   const localLocations = useLocalLocations((state) => state.locations)
   const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
@@ -141,7 +147,7 @@ export const FileLocationMenu = ({
               role="menu"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className={styles.sectionLabel}>{t('filesStorageLocation')}</div>
+              <div className={styles.sectionLabel}>{sectionLabel}</div>
               {localLocations.map((entry) => {
                 const active = !remoteLocationId && activeLocalKey === entry.key
                 return (
