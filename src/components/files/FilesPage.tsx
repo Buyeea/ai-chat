@@ -25,12 +25,16 @@ import {
 } from '../../services/files/localFiles.js'
 import type { FilesScope } from '../../services/files/scope.js'
 import type { FileEntry } from '../../services/files/types.js'
+import { setFilesSiderCollapsed, useSettings } from '../../services/settings.js'
 import { Button } from '../base/Button.js'
+import { IconButton } from '../base/IconButton.js'
 import {
   IconCheckOutline16,
   IconChevronDownOutline14,
   IconChevronLeftOutline20,
   IconFolderFill20,
+  IconFolderOutline20,
+  IconPanelLeftOutline16,
 } from '../base/icons.js'
 import { FileActionBar } from './FileActionBar.js'
 import { FileBrowser } from './FileBrowser.js'
@@ -134,27 +138,69 @@ const UnsupportedFiles = () => {
 const DesktopFiles = ({ scope, onBack }: { scope: FilesScope; onBack?: () => void }) => {
   const t = useTranslate()
   const title = scope === 'knowledge' ? t('discoverKnowledgeBase') : t('tabFiles')
+  const collapsed = useSettings((state) => state.filesSiderCollapsed)
   return (
     <div className={styles.desktopPage}>
-      <aside className={styles.sider}>
-        <div className={styles.siderTop}>
-          {onBack ? (
-            <button
-              type="button"
-              className={styles.backButton}
-              aria-label={t('back')}
-              title={t('back')}
-              onClick={onBack}
-            >
-              <IconChevronLeftOutline20 />
-            </button>
-          ) : null}
-          <div className={styles.siderTitle}>{title}</div>
+      {collapsed ? (
+        <div className={styles.collapsedSider}>
+          <div className={styles.collapsedGroup}>
+            {onBack ? (
+              <button
+                type="button"
+                className={styles.backButton}
+                aria-label={t('back')}
+                title={t('back')}
+                onClick={onBack}
+              >
+                <IconChevronLeftOutline20 />
+              </button>
+            ) : null}
+            <IconButton
+              size="m"
+              tone="primary"
+              icon={<IconPanelLeftOutline16 />}
+              tooltip={t('expandSiderbarButton')}
+              tooltipPlacement="bottom"
+              onClick={() => setFilesSiderCollapsed(false)}
+            />
+            <IconButton
+              size="m"
+              tone="primary"
+              icon={<IconFolderOutline20 />}
+              tooltip={t('filesChooseLocation')}
+              tooltipPlacement="bottom"
+              onClick={() => void chooseFileLocation()}
+            />
+          </div>
         </div>
-        <FilesLocation />
-        <FileBrowser />
-        <FileActionBar variant="desktop" />
-      </aside>
+      ) : (
+        <aside className={styles.sider}>
+          <div className={styles.siderTop}>
+            {onBack ? (
+              <button
+                type="button"
+                className={styles.backButton}
+                aria-label={t('back')}
+                title={t('back')}
+                onClick={onBack}
+              >
+                <IconChevronLeftOutline20 />
+              </button>
+            ) : null}
+            <div className={styles.siderTitle}>{title}</div>
+            <IconButton
+              size="m"
+              icon={<IconPanelLeftOutline16 />}
+              tooltip={t('collapseSiderbarButton')}
+              tooltipPlacement="bottom"
+              onClick={() => setFilesSiderCollapsed(true)}
+            />
+          </div>
+          <FilesLocation />
+          <FileBrowser />
+          <FileActionBar variant="desktop" />
+        </aside>
+      )}
       <section className={styles.previewPane}>
         <FilePreview onClose={closeLocalFilePreview} />
       </section>

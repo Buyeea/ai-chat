@@ -72,7 +72,7 @@ export type FilesLastView = {
   mobileView: 'list' | 'preview'
 }
 
-/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型、文件页上次位置与话题侧边栏宽度/收起状态 */
+/** 本机设置，存 localStorage：语言、主题、位置、朗读音色、系统提示词、深度思考与智能搜索开关、侧边栏收起状态、模型服务商与模型配置、各话题选用的模型、文件页上次位置与左右侧边栏宽度/收起状态 */
 type Settings = {
   locale: Locale
   themePreference: ThemePreference
@@ -89,6 +89,8 @@ type Settings = {
   thinking: boolean
   search: boolean
   siderCollapsed: boolean
+  /** 文件页左侧存储位置与目录侧边栏是否收起 */
+  filesSiderCollapsed: boolean
   /** 文件页右侧话题侧边栏宽度；0 表示使用默认自适应宽度 */
   filesPanelWidth: number
   /** 文件页右侧话题侧边栏是否收起 */
@@ -113,6 +115,7 @@ const KEYS = {
   thinking: 'topic-demo:thinking',
   search: 'topic-demo:search',
   siderCollapsed: 'topic-demo:sider-collapsed',
+  filesSiderCollapsed: 'topic-demo:files-sider-collapsed',
   filesPanelWidth: 'topic-demo:files-panel-width',
   filesTopicCollapsed: 'topic-demo:files-topic-collapsed',
   filesLastView: 'topic-demo:files-last-view',
@@ -444,6 +447,7 @@ const readSettingsState = (): Settings => {
     thinking: read(KEYS.thinking) === 'true',
     search: read(KEYS.search) === 'true',
     siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+    filesSiderCollapsed: read(KEYS.filesSiderCollapsed) === 'true',
     filesPanelWidth: initialFilesPanelWidth(),
     filesTopicCollapsed: read(KEYS.filesTopicCollapsed) === 'true',
     providers,
@@ -518,6 +522,12 @@ export const setSearch = (search: boolean) => {
 export const setSiderCollapsed = (siderCollapsed: boolean) => {
   write(KEYS.siderCollapsed, String(siderCollapsed))
   useSettings.setState({ siderCollapsed })
+}
+
+/** 收起或展开文件页左侧存储位置与目录侧边栏 */
+export const setFilesSiderCollapsed = (filesSiderCollapsed: boolean) => {
+  write(KEYS.filesSiderCollapsed, String(filesSiderCollapsed))
+  useSettings.setState({ filesSiderCollapsed })
 }
 
 export const setFilesPanelWidth = (filesPanelWidth: number) => {

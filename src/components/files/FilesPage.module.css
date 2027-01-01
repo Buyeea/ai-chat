@@ -1,5 +1,6 @@
 /* 桌面端：左侧文件侧边栏 + 右侧预览区 */
 .desktopPage {
+  position: relative;
   display: flex;
   flex: 1;
   box-sizing: border-box;
@@ -95,7 +96,33 @@
   }
 }
 
+/* 收起目录侧边栏后左上角的浮动按钮组，参照话题清单侧边栏 */
+.collapsedSider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0 0 16px;
+}
+
+.collapsedGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 2px;
+  border-radius: 100px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
 .siderTitle {
+  flex: 1;
   min-width: 0;
   padding-left: 4px;
   overflow: hidden;
