@@ -26,7 +26,7 @@ export type LocalMarkdownAsset =
 export type LocalMarkdownResolver = {
   /** 把相对地址解析为本地文件；非本地地址、越界或不存在返回 null */
   resolve: (url: string) => Promise<LocalMarkdownAsset | null>
-  /** 点击文件对象标签时在文件页定位并打开；编辑态不提供以避免中断编辑 */
+  /** 点击文件对象标签时在文件页定位并打开；编辑态点击会先保存当前草稿再切换 */
   openFile?: (path: string[]) => void
 }
 
@@ -102,6 +102,7 @@ const AssetDeleteButton = memo(function AssetDeleteButton() {
       contentEditable={false}
       aria-label={t('delete')}
       title={t('delete')}
+      onClick={(event) => event.stopPropagation()}
     />
   )
 })
@@ -134,14 +135,21 @@ const FileTag = memo(function FileTag({
     )
   }
   return (
-    <button
-      type="button"
+    <span
+      role="button"
+      tabIndex={0}
       className="ds-markdown-file-tag ds-markdown-file-tag-button"
       title={title}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onClick()
+        }
+      }}
     >
       {content}
-    </button>
+    </span>
   )
 })
 
@@ -257,7 +265,7 @@ export const LocalMarkdownLink = memo(function LocalMarkdownLink({
       name={asset.name}
       title={node.title || asset.path.join('/')}
       onClick={openFile ? () => openFile(asset.path) : undefined}
-      deletable={editable && !openFile}
+      deletable={editable}
     />
   )
 })

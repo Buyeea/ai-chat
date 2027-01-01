@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { isMobileViewport, useIsMobile } from '../../app/viewport.js'
 import { useTranslate, type TranslationMessage } from '../../i18n/index.js'
-import { openUrlOrBlob, saveBlobFile } from '../../platform/system.js'
+import { openExternal, openUrlOrBlob, saveBlobFile } from '../../platform/system.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import {
   saveLocalFile,
@@ -416,6 +416,15 @@ const MarkdownInplaceEditor = memo(function MarkdownInplaceEditor({
       if (!(target instanceof Element)) {
         return
       }
+      // 编辑态下链接位于不可编辑岛内，主动拦截点击用外部打开，避免 contenteditable 吞掉跳转
+      const anchor = target.closest<HTMLAnchorElement>('a[href]')
+      if (anchor && el.contains(anchor)) {
+        event.preventDefault()
+        if (anchor.href) {
+          openExternal(anchor.href)
+        }
+        return
+      }
       const checkbox = target.closest('.ds-markdown-task-checkbox')
       if (!checkbox || !el.contains(checkbox) || !checkbox.closest('.ds-markdown-task-list-item')) {
         return
@@ -784,12 +793,12 @@ export const FilePreview = ({
       mountedRef.current = false
     }
   }, [])
-  // 文件预览页内 Markdown 的本地相对路径解析器：预览态可点击文件标签打开，编辑态只负责显示
+  // 文件预览页内 Markdown 的本地路径解析器：预览态与编辑态都可点击文件标签打开目标文件；
+  // 编辑态打开前会先由切换文件的清理逻辑保存当前草稿
   const localResolver = useMemo(
     () => createLocalMarkdownResolver(path, locationId),
     [locationId, path]
   )
-  const editorResolver = useMemo(() => ({ resolve: localResolver.resolve }), [localResolver])
 
   /** 同步更新编辑状态与最新引用，供异步保存与事件回调始终读到最新草稿 */
   const applyEditing = useCallback((updater: (prev: EditState | null) => EditState | null) => {
@@ -1433,7 +1442,7 @@ export const FilePreview = ({
         ) : null}
         <PageWindowControls />
       </div>
-      <LocalMarkdownContext.Provider value={activeEdit ? editorResolver : localResolver}>
+      <LocalMarkdownContext.Provider value={localResolver}>
         <div
           ref={bodyRef}
           className={clsx(styles.previewBody, markdownBody && styles.previewBodyDocument)}
