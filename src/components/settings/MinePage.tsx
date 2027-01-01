@@ -39,6 +39,7 @@ import { SettingCell, type Status } from './SettingCell.js'
 import { SettingsCards } from './SettingsCards.js'
 import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import { setMineSection, useMineSection, type MineSection } from './settingsPageState.js'
+import layoutStyles from './DesktopSettingsLayout.module.css'
 import styles from './Settings.module.css'
 
 /**
@@ -85,7 +86,7 @@ const sections: { value: MineSection; label: TranslationKey; icon: ReactNode }[]
 type HistoryImport = ReturnType<typeof useHistoryImport>
 type HistoryDelete = ReturnType<typeof useHistoryDelete>
 
-/** 桌面端：左侧分组导航 + 右侧内容 */
+/** 桌面端：左侧与首页/智能助理设置同款侧边栏 + 右侧内容 */
 const DesktopMine = ({
   historyImport,
   historyDelete,
@@ -98,17 +99,22 @@ const DesktopMine = ({
   const t = useTranslate()
   const section = useMineSection() ?? 'general'
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>{t('tabMine')}</div>
-      <div className={styles.body}>
-        <div role="tablist" className={styles.navigation}>
+    <div className={layoutStyles.page}>
+      <aside className={layoutStyles.sidebar}>
+        <div className={layoutStyles.sidebarTop}>
+          <div className={layoutStyles.sidebarTitle}>{t('tabMine')}</div>
+        </div>
+        <div role="tablist" className={layoutStyles.navigation}>
           {sections.map((item) => (
             <button
               key={item.value}
               type="button"
               role="tab"
               aria-selected={section === item.value}
-              className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
+              className={clsx(
+                layoutStyles.navItem,
+                section === item.value && layoutStyles.navItemActive
+              )}
               onClick={() => setMineSection(item.value)}
             >
               {item.icon}
@@ -116,14 +122,14 @@ const DesktopMine = ({
             </button>
           ))}
         </div>
-        <div role="tabpanel" className={styles.content}>
-          <SectionContent
-            section={section}
-            historyImport={historyImport}
-            historyDelete={historyDelete}
-            historyBusy={historyBusy}
-          />
-        </div>
+      </aside>
+      <div role="tabpanel" className={layoutStyles.content}>
+        <SectionContent
+          section={section}
+          historyImport={historyImport}
+          historyDelete={historyDelete}
+          historyBusy={historyBusy}
+        />
       </div>
     </div>
   )

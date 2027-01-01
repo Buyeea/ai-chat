@@ -18,6 +18,7 @@ import { AssistantTemplateSettings } from './AssistantTemplateSettings.js'
 import { useAssistantName } from './assistantName.js'
 import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import pageStyles from '../settings/Settings.module.css'
+import layoutStyles from '../settings/DesktopSettingsLayout.module.css'
 import styles from './AssistantSettings.module.css'
 
 // 模板卡片显示助理头像与昵称，因此不需要图标
@@ -97,19 +98,22 @@ const DesktopAssistant = () => {
   const assistantName = useAssistantName()
   const assistantAvatar = useSettings((state) => state.assistantAvatar)
   return (
-    <div className={styles.desktopPage}>
-      <aside className={styles.sidebar}>
-        <div className={styles.sidebarTop}>
-          <div className={styles.sidebarTitle}>{t('assistantSettingsTitle')}</div>
+    <div className={layoutStyles.page}>
+      <aside className={layoutStyles.sidebar}>
+        <div className={layoutStyles.sidebarTop}>
+          <div className={layoutStyles.sidebarTitle}>{t('assistantSettingsTitle')}</div>
         </div>
-        <div role="tablist" className={styles.navigation}>
+        <div role="tablist" className={layoutStyles.navigation}>
           {sections.map((item) => (
             <button
               key={item.value}
               type="button"
               role="tab"
               aria-selected={section === item.value}
-              className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
+              className={clsx(
+                layoutStyles.navItem,
+                section === item.value && layoutStyles.navItemActive
+              )}
               onClick={() => setAssistantSection(item.value)}
             >
               {item.value === 'template' ? (
@@ -122,7 +126,7 @@ const DesktopAssistant = () => {
           ))}
         </div>
       </aside>
-      <div role="tabpanel" className={styles.desktopContent}>
+      <div role="tabpanel" className={layoutStyles.content}>
         <SectionContent section={section} />
       </div>
     </div>
