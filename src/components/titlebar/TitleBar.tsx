@@ -11,12 +11,13 @@ export const showNativeTitleBar = (isMobile: boolean) => isTauriRuntime() && !is
  * 窄屏隐藏后由内容页面顶栏承担同样功能（拖动区域与 PageWindowControls）。
  * 拖动区域内双击最大化或还原由 Tauri 拖拽脚本处理。
  */
-export const TitleBar = () => {
+/** 桌面端自绘标题栏：显示当前窗口标题并提供拖动区域与最小化 / 最大化 / 关闭按钮，默认显示应用名 */
+export const TitleBar = ({ title }: { title?: string } = {}) => {
   const t = useTranslate()
   return (
     <header className={styles.bar} data-tauri-drag-region="deep">
       <div className={styles.dragArea}>
-        <span className={styles.title}>{t('appName')}</span>
+        <span className={styles.title}>{title ?? t('appName')}</span>
       </div>
       <WindowControlButtons />
     </header>

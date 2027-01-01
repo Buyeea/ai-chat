@@ -274,6 +274,8 @@ export const en = {
   discoverDisable: 'Disable',
   discoverEnabledBadge: 'Enabled',
   discoverOpen: 'Open',
+  discoverAppOpenFailed: 'Unable to open "{name}". Please try again later.',
+  discoverAppNotFound: 'App not found',
   discoverFeatureEnabled: 'Enabled "{name}"',
   discoverFeatureDisabled: 'Disabled "{name}"',
   discoverKnowledgeBase: 'Knowledge Base',

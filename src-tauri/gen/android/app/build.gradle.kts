@@ -97,6 +97,9 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    // 发现应用独立窗口：Activity Embedding 分屏规则与启动初始化
+    implementation("androidx.window:window:1.5.0")
+    implementation("androidx.startup:startup-runtime:1.2.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

@@ -25,6 +25,8 @@ import { AssistantSettings } from '../components/assistant/AssistantSettings.js'
 import { MinePage } from '../components/settings/MinePage.js'
 import { FilesPage } from '../components/files/FilesPage.js'
 import { DiscoverPage } from '../components/discover/DiscoverPage.js'
+import { DiscoverAppWindow } from '../components/discover/DiscoverAppWindow.js'
+import { getCurrentAppWindowId } from './appWindow.js'
 import { TabBar } from '../components/tabbar/TabBar.js'
 import { Toast } from '../components/base/Toast.js'
 import { ContextMenuHost } from '../components/contextMenu/ContextMenu.js'
@@ -40,7 +42,7 @@ import { Sider } from '../components/sider/Sider.js'
 import { TitleBar, showNativeTitleBar } from '../components/titlebar/TitleBar.js'
 import styles from './App.module.css'
 
-export const App = () => {
+const MainApp = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const locale = useSettings((state) => state.locale)
@@ -198,4 +200,10 @@ export const App = () => {
       <ContextMenuHost />
     </>
   )
+}
+
+/** 发现模块的独立应用窗口只渲染对应小应用，其余窗口渲染主界面 */
+export const App = () => {
+  const appWindowId = getCurrentAppWindowId()
+  return appWindowId ? <DiscoverAppWindow featureId={appWindowId} /> : <MainApp />
 }

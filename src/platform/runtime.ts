@@ -10,6 +10,10 @@ export const isTauriRuntime = (): boolean =>
 export const isDesktopTauriRuntime = (): boolean =>
   isTauriRuntime() && !(typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent))
 
+/** 是否为 Android 原生端 */
+export const isAndroidTauriRuntime = (): boolean =>
+  isTauriRuntime() && typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+
 /**
  * 原生端本机回环代理基地址（如 http://127.0.0.1:xxxxx）；
  * Web 端或获取失败返回 null，调用方回退到同源代理。

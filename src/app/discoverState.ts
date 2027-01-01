@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-/** 发现页当前子视图：我启用的功能、全部功能或打开的知识库小应用 */
-export type DiscoverRoute = 'enabled' | 'all' | 'knowledge'
+/** 发现页当前子视图：我启用的功能或全部功能 */
+export type DiscoverRoute = 'enabled' | 'all'
 
 type DiscoverRouteState = {
   route: DiscoverRoute

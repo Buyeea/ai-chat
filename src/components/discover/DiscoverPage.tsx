@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { openDiscoverApp } from '../../app/appWindow.js'
 import { setDiscoverRoute, useDiscoverRoute } from '../../app/discoverState.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
@@ -21,7 +22,6 @@ import {
 import { Modal } from '../base/Modal.js'
 import { showToast } from '../base/toastState.js'
 import { openAddContextMenu } from '../contextMenu/addContext.js'
-import { FilesPage } from '../files/FilesPage.js'
 import { PageWindowControls, pageTitleBarDragRegion } from '../titlebar/WindowControls.js'
 import styles from './DiscoverPage.module.css'
 
@@ -68,7 +68,7 @@ const CategoryTabs = ({
   )
 }
 
-/** 发现页：默认展示“我启用的功能”，“更多”进入“全部功能”，知识库作为小应用在页内打开 */
+/** 发现页：默认展示“我启用的功能”，“更多”进入“全部功能”，已启用的应用以独立窗口打开 */
 export const DiscoverPage = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
@@ -101,9 +101,9 @@ export const DiscoverPage = () => {
   const keyword = query.trim().toLowerCase()
 
   const openFeature = (feature: DiscoverFeature) => {
-    if (feature.category === 'app' && feature.id === 'knowledge-base' && isEnabled(feature)) {
+    if (feature.category === 'app' && isEnabled(feature)) {
       setSelected(null)
-      setView('knowledge')
+      openDiscoverApp(feature.id)
       return
     }
     setSelected(feature)
@@ -127,14 +127,6 @@ export const DiscoverPage = () => {
       key: next ? 'discoverFeatureEnabled' : 'discoverFeatureDisabled',
       params: { name: t(feature.nameKey) },
     })
-  }
-
-  if (view === 'knowledge') {
-    return (
-      <div className={styles.knowledgeHost} data-discover-page="true">
-        <FilesPage scope="knowledge" onBack={backToEnabled} />
-      </div>
-    )
   }
 
   const pageDrag = isMobile ? pageTitleBarDragRegion : undefined

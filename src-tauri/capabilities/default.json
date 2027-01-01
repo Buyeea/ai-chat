@@ -1,15 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "ais 桌面端默认权限",
-  "windows": ["main"],
+  "description": "ais 主窗口与发现应用独立窗口的默认权限",
+  "windows": ["main", "main-*", "app-*"],
   "permissions": [
     "core:default",
     "core:app:allow-exit",
+    "core:webview:allow-create-webview-window",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
+    "core:window:allow-unminimize",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
     "dialog:default",
     "opener:default"
   ]

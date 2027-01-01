@@ -14,7 +14,8 @@ const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::
  * 系统集成命令：
  * - 临时预览文件写入缓存/临时目录后交给系统默认程序打开；Android 端经 FileProvider
  *   生成 content:// 地址，避免 file:// 外传被系统拒绝；
- * - 同步 Android 状态栏/导航栏的图标明暗与背景色，桌面端为空操作。
+ * - 同步 Android 状态栏/导航栏的图标明暗与背景色，桌面端为空操作；
+ * - 独立应用窗口到达最底层时结束当前 Android Activity，保留主程序与其他窗口。
  */
 
 /** 把传入的文件名清理为安全的单段文件名 */
@@ -101,6 +102,25 @@ pub async fn set_system_bars(webview: tauri::Webview, dark: bool, color: String)
     #[cfg(not(target_os = "android"))]
     {
         let _ = (&webview, dark, color);
+        Ok(())
+    }
+}
+
+/// 关闭当前 Android Activity（独立应用窗口按返回键到达最底层时使用）；桌面端为空操作
+#[tauri::command]
+pub async fn finish_activity(webview: tauri::Webview) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::dispatch(webview, move |env, activity| {
+            env.call_method(activity, "finish", "()V", &[])
+                .map(|_| ())
+                .map_err(|error| crate::android::to_error(env, error))
+        })
+        .await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = webview;
         Ok(())
     }
 }

@@ -42,7 +42,7 @@ pub fn run() {
                 )
                 .build(),
         );
-    builder
+    let app = builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -97,6 +97,7 @@ pub fn run() {
             files::open_external,
             system::open_temp_file,
             system::set_system_bars,
+            system::finish_activity,
             proxy::proxy_base_url,
             remote::ssh_list,
             remote::ssh_stat,
@@ -105,6 +106,26 @@ pub fn run() {
             remote::ssh_mkdir,
             remote::ssh_remove,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("ais 启动失败");
+    // iOS 端系统请求新场景（如 iPad 长按应用图标新建窗口）时为每个场景创建默认窗口
+    #[cfg(target_os = "ios")]
+    let mut scene_counter: u32 = 0;
+    app.run(move |app_handle, event| {
+        #[cfg(target_os = "ios")]
+        if let tauri::RunEvent::SceneRequested { .. } = event {
+            scene_counter += 1;
+            let label = format!("main-{scene_counter}");
+            if let Err(error) =
+                tauri::WebviewWindowBuilder::new(app_handle, label, tauri::WebviewUrl::default())
+                    .title("ais")
+                    .build()
+            {
+                // 新场景窗口创建失败时保留已有窗口，不影响主流程
+                eprintln!("创建 iOS 场景窗口失败：{error}");
+            }
+        }
+        #[cfg(not(target_os = "ios"))]
+        let _ = (app_handle, event);
+    });
 }

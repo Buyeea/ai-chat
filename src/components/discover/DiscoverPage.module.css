@@ -1,14 +1,4 @@
 /* 发现页：我启用的功能与全部功能 */
-.knowledgeHost {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-}
-
 .page {
   display: flex;
   flex: 1;

@@ -257,6 +257,8 @@ export const zh = {
   discoverDisable: '停用',
   discoverEnabledBadge: '已启用',
   discoverOpen: '打开',
+  discoverAppOpenFailed: '无法打开「{name}」，请稍后重试',
+  discoverAppNotFound: '未找到该应用',
   discoverFeatureEnabled: '已启用「{name}」',
   discoverFeatureDisabled: '已停用「{name}」',
   discoverKnowledgeBase: '知识库',
