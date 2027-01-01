@@ -98,6 +98,8 @@ pub fn run() {
             system::open_temp_file,
             system::set_system_bars,
             system::finish_activity,
+            system::register_app_window,
+            system::focus_app_task,
             proxy::proxy_base_url,
             remote::ssh_list,
             remote::ssh_stat,

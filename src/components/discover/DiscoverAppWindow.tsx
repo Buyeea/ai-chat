@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import styles from '../../app/App.module.css'
-import { findDiscoverApp } from '../../app/appWindow.js'
+import { findDiscoverApp, registerAndroidAppWindow } from '../../app/appWindow.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { onUploadNotice } from '../../services/attachments.js'
@@ -38,6 +38,7 @@ export const DiscoverAppWindow = ({ featureId }: { featureId: string }) => {
 
   // 文件页的相关话题面板依赖话题列表与上传提示，这里补齐基础初始化（不主动弹出模型设置）
   useEffect(() => {
+    registerAndroidAppWindow()
     void initTopic()
   }, [])
   useEffect(bindTopicPersistence, [])

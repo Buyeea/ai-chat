@@ -15,7 +15,7 @@ const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::
  * - 临时预览文件写入缓存/临时目录后交给系统默认程序打开；Android 端经 FileProvider
  *   生成 content:// 地址，避免 file:// 外传被系统拒绝；
  * - 同步 Android 状态栏/导航栏的图标明暗与背景色，桌面端为空操作；
- * - 独立应用窗口到达最底层时结束当前 Android Activity，保留主程序与其他窗口。
+ * - 独立应用窗口到达最底层时结束当前 Android 任务并切回主窗口，同时支持登记与前置已有应用任务。
  */
 
 /** 把传入的文件名清理为安全的单段文件名 */
@@ -106,13 +106,13 @@ pub async fn set_system_bars(webview: tauri::Webview, dark: bool, color: String)
     }
 }
 
-/// 关闭当前 Android Activity（独立应用窗口按返回键到达最底层时使用）；桌面端为空操作
+/// 关闭当前 Android 独立应用窗口（按返回键到达最底层时使用），关闭后切回主窗口任务；桌面端为空操作
 #[tauri::command]
 pub async fn finish_activity(webview: tauri::Webview) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
         crate::android::dispatch(webview, move |env, activity| {
-            env.call_method(activity, "finish", "()V", &[])
+            env.call_method(activity, "finishAppWindow", "()V", &[])
                 .map(|_| ())
                 .map_err(|error| crate::android::to_error(env, error))
         })
@@ -121,6 +121,41 @@ pub async fn finish_activity(webview: tauri::Webview) -> Result<(), String> {
     #[cfg(not(target_os = "android"))]
     {
         let _ = webview;
+        Ok(())
+    }
+}
+
+/// 记录当前 Android 独立应用窗口与系统任务的对应关系，便于再次打开时前置已有任务；桌面端为空操作
+#[tauri::command]
+pub async fn register_app_window(webview: tauri::Webview) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        let label = webview.label().to_string();
+        crate::android::dispatch(webview, move |env, activity| {
+            crate::android::call_activity_void_string(env, activity, "registerDiscoverTask", &label)
+        })
+        .await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = webview;
+        Ok(())
+    }
+}
+
+/// 把已打开的 Android 独立应用窗口所在任务移到前台；桌面端为空操作
+#[tauri::command]
+pub async fn focus_app_task(webview: tauri::Webview, label: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::dispatch(webview, move |env, activity| {
+            crate::android::call_activity_void_string(env, activity, "focusDiscoverTask", &label)
+        })
+        .await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (webview, label);
         Ok(())
     }
 }

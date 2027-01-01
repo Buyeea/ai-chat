@@ -133,6 +133,26 @@ pub fn call_void_string(
     inner(env, activity, class_name, method, value).map_err(|error| bridge_error(env, error))
 }
 
+/// 调用当前 Activity 的无返回值实例方法，参数为单个字符串
+pub fn call_activity_void_string(
+    env: &mut JNIEnv<'_>,
+    activity: &JObject<'_>,
+    method: &str,
+    value: &str,
+) -> Result<(), String> {
+    fn inner(
+        env: &mut JNIEnv<'_>,
+        activity: &JObject<'_>,
+        method: &str,
+        value: &str,
+    ) -> BridgeResult<()> {
+        let value = env.new_string(value)?;
+        env.call_method(activity, method, "(Ljava/lang/String;)V", &[JValue::Object(&value)])?;
+        Ok(())
+    }
+    inner(env, activity, method, value).map_err(|error| bridge_error(env, error))
+}
+
 /// 调用 SystemBridge.setSystemBars(Activity, boolean, String) 同步系统栏图标与背景
 pub fn call_set_system_bars(
     env: &mut JNIEnv<'_>,

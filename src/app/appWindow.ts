@@ -62,6 +62,11 @@ const openTauriAppWindow = async (featureId: string, title: string) => {
   try {
     const existing = await Window.getByLabel(label)
     if (existing) {
+      if (isAndroidTauriRuntime()) {
+        // Android 端 show/setFocus 为空实现，直接把该应用所在的系统任务移到前台
+        await invoke('focus_app_task', { label }).catch(() => undefined)
+        return
+      }
       // 移动端或部分平台不支持最小化/聚焦操作，忽略失败
       await existing.unminimize().catch(() => undefined)
       await existing.show().catch(() => undefined)
@@ -77,7 +82,7 @@ const openTauriAppWindow = async (featureId: string, title: string) => {
       minHeight: 480,
       center: true,
       dragDropEnabled: false,
-      // 与主窗口一致使用自绘标题栏；Android 端由独立 Activity 承载，便于分屏与返回栈
+      // 与主窗口一致使用自绘标题栏；Android 端由独立任务承载，出现在最近任务列表中
       decorations: false,
       ...(isAndroidTauriRuntime() ? { activityName: ANDROID_APP_ACTIVITY } : {}),
     })
@@ -103,11 +108,22 @@ export const openDiscoverApp = (featureId: string): void => {
   void openTauriAppWindow(featureId, title)
 }
 
-/** 关闭当前独立应用窗口：Android 只结束当前 Activity，保留主程序与其他窗口 */
+/** 关闭当前独立应用窗口：Android 结束当前任务并切回主窗口任务 */
 export const closeCurrentAppWindow = async (): Promise<void> => {
   if (isAndroidTauriRuntime()) {
     await invoke('finish_activity')
     return
   }
   await getCurrentWindow().close()
+}
+
+/** Android 端登记当前应用窗口与系统任务的对应关系，便于从主窗口再次打开时前置已有任务 */
+export const registerAndroidAppWindow = (): void => {
+  if (!isAndroidTauriRuntime()) {
+    return
+  }
+  void invoke('register_app_window').catch((error: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('[appWindow] 登记应用窗口任务失败', error)
+  })
 }
