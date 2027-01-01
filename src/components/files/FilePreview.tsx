@@ -1291,15 +1291,13 @@ export const FilePreview = ({
       case 'markdown':
         return renderDocumentLayout(
           <div className={styles.markdownArea} data-markdown-scroll="true">
-            <div className={styles.documentColumn}>
-              <Markdown
-                key={`view-${renderRevision}-${selected.name}`}
-                content={text ?? ''}
-                loading={false}
-                cacheKey={selected.name}
-                disableLink={false}
-              />
-            </div>
+            <Markdown
+              key={`view-${renderRevision}-${selected.name}`}
+              content={text ?? ''}
+              loading={false}
+              cacheKey={selected.name}
+              disableLink={false}
+            />
           </div>
         )
       case 'audio':
