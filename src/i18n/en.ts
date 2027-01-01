@@ -33,7 +33,7 @@ export const en = {
     'Leave empty to use "Assistant". Shown under the avatar in the desktop nav and in the home header',
   assistantTemplateOption: 'Assistant template',
   assistantModelOption: 'Custom models',
-  filesStorageLocation: 'Device storage location',
+  filesStorageLocation: 'Storage location',
   filesNoLocation: 'No location selected',
   filesChooseLocation: 'Choose location',
   filesChangeLocation: 'Change',

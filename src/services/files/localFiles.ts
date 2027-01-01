@@ -616,7 +616,7 @@ export const ensureFilesScope = async (scope: FilesScope): Promise<void> => {
   await initLocalFiles()
 }
 
-/** 选择（或切换）设备存储位置：原生端走系统文件夹选择框；Web 端在 Electron 等无法显示授权框的环境打开兼容弹窗 */
+/** 选择（或切换）存储位置：原生端走系统文件夹选择框；Web 端在 Electron 等无法显示授权框的环境打开兼容弹窗 */
 export const chooseFileLocation = async () => {
   if (isTauriRuntime()) {
     try {

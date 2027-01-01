@@ -28,7 +28,7 @@ export const zh = {
   assistantNameHint: '留空时使用默认名称「智能助理」，显示在桌面主导航头像下方与首页标题栏',
   assistantTemplateOption: '智能助理模板',
   assistantModelOption: '自定义模型',
-  filesStorageLocation: '设备存储位置',
+  filesStorageLocation: '存储位置',
   filesNoLocation: '未选择存储位置',
   filesChooseLocation: '选择存储位置',
   filesChangeLocation: '切换',
