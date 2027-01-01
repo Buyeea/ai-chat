@@ -528,8 +528,13 @@
   gap: 8px;
 }
 
-/* 文本 / Markdown 在预览样式下直接编辑 */
+/* 文本 / Markdown 在预览样式下直接编辑：编辑态居中列宽与聊天页一致 */
 .markdownAreaEditing {
+  box-sizing: border-box;
+  width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
+  max-width: calc(100% - 40px);
+  margin: 0 auto;
+  padding: 16px 0 24px;
   cursor: text;
   outline: none;
 }
@@ -591,7 +596,7 @@
   padding: 16px 24px 24px;
 }
 
-/* Markdown 文档正文：右侧浮动刻度目录不占正文宽度，与聊天页一致 */
+/* Markdown 文档正文：居中列宽与滚动条与聊天页一致，右侧浮动刻度目录不占正文宽度 */
 .previewBodyDocument {
   padding: 0;
 }
@@ -612,7 +617,13 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
-  padding: 16px 48px 24px 32px;
+}
+
+.documentColumn {
+  width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
+  max-width: calc(100% - 40px);
+  margin: 0 auto;
+  padding-bottom: 24px;
 }
 
 .previewHint {
@@ -701,8 +712,11 @@
 .markdownArea {
   flex: 1;
   min-height: 0;
-  padding: 4px 4px 24px;
-  overflow: auto;
+  padding: 16px 0 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: var(--scroll-color) transparent;
 }
 
 .audio {
@@ -861,8 +875,13 @@
     padding: 12px 16px 16px;
   }
 
-  .documentMain {
-    padding: 12px 40px 16px;
+  .markdownArea {
+    padding-top: 12px;
+    scrollbar-gutter: auto;
+  }
+
+  .markdownAreaEditing {
+    padding-top: 12px;
   }
 
   .previewHint,
