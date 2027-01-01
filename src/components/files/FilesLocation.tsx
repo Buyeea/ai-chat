@@ -18,15 +18,16 @@ export const FilesLocation = ({ scope }: { scope: FilesScope }) => {
   const remoteLocationId = useLocalFiles((state) => state.remoteLocationId)
   const remoteLocationKind = useLocalFiles((state) => state.remoteLocationKind)
   const showReadOnly = !remoteLocationId && rootName !== '' && permission === 'granted' && !writable
-  // 知识库小应用沿用「知识库」称呼，文件模块使用「存储位置」
-  const locationLabel =
-    scope === 'knowledge' ? t('discoverKnowledgeBase') : t('filesStorageLocation')
+  // 知识库侧边栏标题已显示「知识库」，头卡片不再重复标签，仅只读时提示
+  const locationLabel = [
+    scope === 'knowledge' ? '' : t('filesStorageLocation'),
+    showReadOnly ? t('filesReadOnly') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div className={styles.location}>
-      <div className={styles.locationLabel}>
-        {locationLabel}
-        {showReadOnly ? ` · ${t('filesReadOnly')}` : ''}
-      </div>
+      {locationLabel ? <div className={styles.locationLabel}>{locationLabel}</div> : null}
       <div className={styles.locationRow}>
         <span className={styles.locationIcon}>
           {remoteLocationKind ? (
