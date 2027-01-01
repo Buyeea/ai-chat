@@ -37,13 +37,12 @@ import {
   IconDownloadOutline16,
   IconEditOutline16,
   IconFolderOutline20,
-  IconTocOutline20,
 } from '../base/icons.js'
 import { useMarkdownIslandDelete } from './useMarkdownIslandDelete.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { createLocalMarkdownResolver, LocalMarkdownContext } from '../markdown/localAssets.js'
 import { FileIcon } from './FileIcon.js'
-import { DocumentTocDrawer, DocumentTocPanel, DocumentTocTrigger } from './DocumentToc.js'
+import { DocumentToc } from './DocumentToc.js'
 import { useDocumentToc } from './useDocumentToc.js'
 import {
   AUTO_SAVE_DELAY_MS,
@@ -1075,8 +1074,6 @@ export const FilePreview = ({
   }, [autoSaveDraft, autoSaveFile, flushSave])
 
   const isMobile = useIsMobile()
-  const [tocOpen, setTocOpen] = useState(false)
-  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
   const tocResetKey = selected ? draftKey(locationId, path, selected.name) : ''
   const tocEditing =
     editing !== null && selected !== null && editing.key === tocResetKey ? editing : null
@@ -1091,21 +1088,9 @@ export const FilePreview = ({
         preview.kind === 'markdown')
   const {
     headings: tocHeadings,
-    rows: tocRows,
     activeIndex: tocActiveIndex,
-    toggleCollapsed: toggleTocCollapsed,
     scrollToHeading,
   } = useDocumentToc({ bodyRef, enabled: tocEnabled, resetKey: tocResetKey })
-  useEffect(() => {
-    setTocOpen(false)
-    setTocDrawerOpen(false)
-  }, [tocResetKey])
-  useEffect(() => {
-    if (tocHeadings.length === 0) {
-      setTocOpen(false)
-      setTocDrawerOpen(false)
-    }
-  }, [tocHeadings.length])
 
   if (!selected) {
     return (
@@ -1208,37 +1193,24 @@ export const FilePreview = ({
     setRenderRevision((revision) => revision + 1)
   }
 
-  const hasToc = tocHeadings.length > 0
   const markdownBody =
     activeEdit !== null
       ? activeEdit.kind === 'markdown'
       : current?.status === 'ready' && !current.tooLarge && current.kind === 'markdown'
 
-  /** Markdown 文档正文：桌面端目录从左侧覆盖文件目录侧边栏，正文保持原有宽度 */
-  const renderDocumentLayout = (content: ReactNode, editingMode: boolean) => {
-    const desktopToc = !isMobile && hasToc
-    const showTrigger = desktopToc && !tocOpen
-    return (
-      <div className={styles.documentLayout}>
-        {desktopToc ? (
-          <DocumentTocPanel
-            open={tocOpen}
-            rows={tocRows}
-            activeIndex={tocActiveIndex}
-            onToggle={toggleTocCollapsed}
-            onSelect={scrollToHeading}
-            onClose={() => setTocOpen(false)}
-          />
-        ) : null}
-        <div className={styles.documentMain}>
-          {showTrigger ? (
-            <DocumentTocTrigger editing={editingMode} onOpen={() => setTocOpen(true)} />
-          ) : null}
-          {content}
-        </div>
-      </div>
-    )
-  }
+  /** Markdown 文档正文：右侧浮动刻度目录与聊天页一致，不占用正文宽度 */
+  const renderDocumentLayout = (content: ReactNode) => (
+    <div className={styles.documentLayout}>
+      <DocumentToc
+        headings={tocHeadings}
+        activeIndex={tocActiveIndex}
+        onSelect={scrollToHeading}
+        resetKey={tocResetKey}
+        isMobile={isMobile}
+      />
+      <div className={styles.documentMain}>{content}</div>
+    </div>
+  )
 
   const renderBody = () => {
     if (activeEdit) {
@@ -1270,7 +1242,7 @@ export const FilePreview = ({
           ) : null}
         </>
       )
-      return activeEdit.kind === 'markdown' ? renderDocumentLayout(content, true) : content
+      return activeEdit.kind === 'markdown' ? renderDocumentLayout(content) : content
     }
     if (!current || current.status === 'loading') {
       return <div className={styles.previewHint}>{t('filesPreviewLoading')}</div>
@@ -1326,8 +1298,7 @@ export const FilePreview = ({
               cacheKey={selected.name}
               disableLink={false}
             />
-          </div>,
-          false
+          </div>
         )
       case 'audio':
         return (
@@ -1421,33 +1392,15 @@ export const FilePreview = ({
           </div>
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}
         </div>
-        {activeEdit || actionUrl || topicEntry || onClose || (isMobile && hasToc) ? (
+        {activeEdit || actionUrl || topicEntry || onClose ? (
           <div className={clsx(styles.previewActions, activeEdit && styles.previewActionsEditing)}>
             {activeEdit ? (
-              <>
-                {isMobile && hasToc ? (
-                  <IconButton
-                    icon={<IconTocOutline20 />}
-                    tooltip={t('filesTocOpen')}
-                    tooltipPlacement="bottom"
-                    onClick={() => setTocDrawerOpen(true)}
-                  />
-                ) : null}
-                <Button variant="primary" size="s" onClick={() => void finishEdit()}>
-                  {t('filesEditDone')}
-                </Button>
-              </>
+              <Button variant="primary" size="s" onClick={() => void finishEdit()}>
+                {t('filesEditDone')}
+              </Button>
             ) : (
               <>
                 {topicEntry}
-                {isMobile && hasToc ? (
-                  <IconButton
-                    icon={<IconTocOutline20 />}
-                    tooltip={t('filesTocOpen')}
-                    tooltipPlacement="bottom"
-                    onClick={() => setTocDrawerOpen(true)}
-                  />
-                ) : null}
                 {editable ? (
                   <IconButton
                     icon={<IconEditOutline16 />}
@@ -1487,14 +1440,6 @@ export const FilePreview = ({
           {renderBody()}
         </div>
       </LocalMarkdownContext.Provider>
-      {isMobile && tocDrawerOpen && hasToc ? (
-        <DocumentTocDrawer
-          headings={tocHeadings}
-          activeIndex={tocActiveIndex}
-          onSelect={scrollToHeading}
-          onClose={() => setTocDrawerOpen(false)}
-        />
-      ) : null}
     </div>
   )
 }

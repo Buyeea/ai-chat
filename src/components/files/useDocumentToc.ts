@@ -1,11 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react'
-import {
-  buildTocTree,
-  flattenTocTree,
-  isSameHeadings,
-  resolveActiveHeading,
-  type TocHeading,
-} from './tocTree.js'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
+import { isSameHeadings, resolveActiveHeading, type TocHeading } from './tocTree.js'
 
 /** 视为当前标题时，标题顶部距滚动容器顶部的阈值（像素） */
 const ACTIVE_THRESHOLD = 72
@@ -32,8 +26,8 @@ const readHeadings = (body: HTMLElement): TocHeading[] => {
 }
 
 /**
- * 文档目录状态：监听当前文档 DOM 提取标题并保持更新，按层级生成目录树，
- * 记录折叠的标题、滚动时高亮当前标题，并提供点击条目平滑定位。
+ * 文档目录状态：监听当前文档 DOM 提取标题并保持更新，
+ * 滚动时高亮当前标题，并提供点击条目平滑定位。
  */
 export const useDocumentToc = ({
   bodyRef,
@@ -42,15 +36,13 @@ export const useDocumentToc = ({
 }: {
   bodyRef: RefObject<HTMLDivElement | null>
   enabled: boolean
-  /** 切换文件时变化，用于重置折叠与激活状态 */
+  /** 切换文件时变化，用于重置激活状态 */
   resetKey: string
 }) => {
   const [headings, setHeadings] = useState<TocHeading[]>([])
-  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set())
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
   useEffect(() => {
-    setCollapsed(new Set())
     setActiveIndex(null)
   }, [resetKey])
 
@@ -127,21 +119,6 @@ export const useDocumentToc = ({
     }
   }, [bodyRef, enabled, headings])
 
-  const tree = useMemo(() => buildTocTree(headings), [headings])
-  const rows = useMemo(() => flattenTocTree(tree, collapsed), [tree, collapsed])
-
-  const toggleCollapsed = useCallback((index: number) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      if (next.has(index)) {
-        next.delete(index)
-      } else {
-        next.add(index)
-      }
-      return next
-    })
-  }, [])
-
   const scrollToHeading = useCallback(
     (index: number) => {
       const body = bodyRef.current
@@ -166,11 +143,7 @@ export const useDocumentToc = ({
 
   return {
     headings,
-    tree,
-    rows,
-    collapsed,
     activeIndex,
-    toggleCollapsed,
     scrollToHeading,
   }
 }
