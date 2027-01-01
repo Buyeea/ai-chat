@@ -46,22 +46,22 @@ const CategoryTabs = ({
   active,
   onChange,
 }: {
-  active: DiscoverCategory
-  onChange: (category: DiscoverCategory) => void
+  active: CategoryFilter
+  onChange: (category: CategoryFilter) => void
 }) => {
   const t = useTranslate()
   return (
     <div className={styles.tabs} role="tablist">
-      {DISCOVER_CATEGORIES.map((category) => (
+      {(['all', ...DISCOVER_CATEGORIES] as CategoryFilter[]).map((item) => (
         <button
-          key={category}
+          key={item}
           type="button"
           role="tab"
-          aria-selected={active === category}
-          className={active === category ? styles.tabActive : styles.tab}
-          onClick={() => onChange(category)}
+          aria-selected={active === item}
+          className={active === item ? styles.tabActive : styles.tab}
+          onClick={() => onChange(item)}
         >
-          {t(DISCOVER_CATEGORY_LABEL_KEYS[category])}
+          {item === 'all' ? t('discoverCategoryAll') : t(DISCOVER_CATEGORY_LABEL_KEYS[item])}
         </button>
       ))}
     </div>
@@ -76,7 +76,7 @@ export const DiscoverPage = () => {
   const view = useDiscoverRoute((state) => state.route)
   const setView = setDiscoverRoute
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<DiscoverCategory>('app')
+  const [category, setCategory] = useState<CategoryFilter>('all')
   const [allCategory, setAllCategory] = useState<CategoryFilter>('all')
   const [selected, setSelected] = useState<DiscoverFeature | null>(null)
 
@@ -243,7 +243,7 @@ export const DiscoverPage = () => {
   }
 
   const enabledInCategory = DISCOVER_FEATURES.filter(
-    (feature) => feature.category === category && isEnabled(feature)
+    (feature) => (category === 'all' || feature.category === category) && isEnabled(feature)
   )
   const searchResults = keyword
     ? DISCOVER_FEATURES.filter((feature) => matchesQuery(feature, keyword))
@@ -317,9 +317,11 @@ export const DiscoverPage = () => {
               {enabledInCategory.length === 0 ? (
                 <div className={styles.emptyEnabled}>
                   <span>
-                    {t('discoverEmptyCategory', {
-                      category: t(DISCOVER_CATEGORY_LABEL_KEYS[category]),
-                    })}
+                    {category === 'all'
+                      ? t('discoverEmptyEnabled')
+                      : t('discoverEmptyCategory', {
+                          category: t(DISCOVER_CATEGORY_LABEL_KEYS[category]),
+                        })}
                   </span>
                   <span className={styles.emptyHint}>{t('discoverEmptyEnabledHint')}</span>
                   <Button variant="outlined" size="s" onClick={openAll}>
