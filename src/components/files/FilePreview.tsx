@@ -750,7 +750,7 @@ const TextInplaceEditor = memo(function TextInplaceEditor({
 /**
  * 文件预览：读取选中的本机文件，按类型展示图片、PDF、文本/代码、Markdown、音频与视频；
  * 其余类型或过大的文本显示文件信息并提供新窗口打开、下载。
- * 可写位置中的文本与 Markdown 支持在预览样式下直接编辑并写回文件，未保存的草稿在切换文件后保留。
+ * 可写位置中的文本与 Markdown：桌面端打开即进入编辑并自动保存，移动端支持预览与点击编辑切换；未保存的草稿在切换文件后保留。
  */
 export const FilePreview = ({
   onBack,
@@ -1111,7 +1111,9 @@ export const FilePreview = ({
   const saveStatus = activeEdit
     ? editSaveStatus(activeEdit.draft, activeEdit.base, activeEdit.saving)
     : null
+  // 桌面端可写文档打开即进入编辑，不再提供退出到只读预览的入口；仅移动端保留预览态与编辑切换
   const editable =
+    isMobile &&
     activeEdit === null &&
     writable &&
     current?.status === 'ready' &&
@@ -1158,7 +1160,7 @@ export const FilePreview = ({
     }))
   }
 
-  /** 完成编辑：有未保存改动时先保存，失败则保留编辑态与错误提示 */
+  /** 完成编辑（移动端退出编辑态）：有未保存改动时先保存，失败则保留编辑态与错误提示 */
   const finishEdit = async () => {
     const active = editingRef.current
     if (!active) {
@@ -1393,8 +1395,8 @@ export const FilePreview = ({
           {meta ? <div className={styles.previewMeta}>{meta}</div> : null}
         </div>
         {activeEdit || actionUrl || topicEntry || onClose ? (
-          <div className={clsx(styles.previewActions, activeEdit && styles.previewActionsEditing)}>
-            {activeEdit ? (
+          <div className={styles.previewActions}>
+            {activeEdit && isMobile ? (
               <Button variant="primary" size="s" onClick={() => void finishEdit()}>
                 {t('filesEditDone')}
               </Button>
