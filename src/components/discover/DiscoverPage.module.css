@@ -143,6 +143,33 @@
   }
 }
 
+/* 桌面端工具行：搜索框在左，分类胶囊在右，窄桌面自动换行 */
+.toolbar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.toolbar .searchWrap {
+  flex: 0 1 360px;
+  width: 360px;
+  max-width: 100%;
+  margin-top: 0;
+}
+
+.toolbar .chips {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 0;
+  padding-bottom: 0;
+  overflow: visible;
+}
+
 .tabs {
   display: flex;
   flex-shrink: 0;
@@ -497,14 +524,30 @@
 }
 
 @media (min-width: 768px) {
+  .container {
+    max-width: none;
+    margin: 0;
+    padding: 0 32px;
+  }
+
   .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+
+  .gridItem {
+    padding: 12px 8px;
+    border-radius: 16px;
+    transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  }
+
+  .gridItem:hover {
+    background-color: var(--dsw-alias-button-elevated-fill);
   }
 
   .header,
   .allHeader {
-    height: 52px;
-    padding-top: 8px;
+    height: 60px;
+    padding-top: 12px;
   }
 }
 

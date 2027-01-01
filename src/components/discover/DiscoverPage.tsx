@@ -68,6 +68,56 @@ const CategoryTabs = ({
   )
 }
 
+const SearchInput = ({
+  value,
+  placeholder,
+  onChange,
+}: {
+  value: string
+  placeholder: string
+  onChange: (value: string) => void
+}) => {
+  return (
+    <div className={styles.searchWrap}>
+      <span className={styles.searchIcon}>
+        <IconSearchOutline16 />
+      </span>
+      <input
+        className={styles.searchInput}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
+}
+
+const CategoryChips = ({
+  active,
+  onChange,
+}: {
+  active: CategoryFilter
+  onChange: (category: CategoryFilter) => void
+}) => {
+  const t = useTranslate()
+  return (
+    <div className={styles.chips} role="tablist">
+      {(['all', ...DISCOVER_CATEGORIES] as CategoryFilter[]).map((item) => (
+        <button
+          key={item}
+          type="button"
+          role="tab"
+          aria-selected={active === item}
+          className={active === item ? styles.chipActive : styles.chip}
+          onClick={() => onChange(item)}
+        >
+          {item === 'all' ? t('discoverCategoryAll') : t(DISCOVER_CATEGORY_LABEL_KEYS[item])}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** 发现页：默认展示“我启用的功能”，“更多”进入“全部功能”，已启用的应用以独立窗口打开 */
 export const DiscoverPage = () => {
   const t = useTranslate()
@@ -160,31 +210,25 @@ export const DiscoverPage = () => {
             <div className={styles.allTitle}>{t('discoverAllTitle')}</div>
             <PageWindowControls />
           </div>
-          <div className={styles.searchWrap}>
-            <span className={styles.searchIcon}>
-              <IconSearchOutline16 />
-            </span>
-            <input
-              className={styles.searchInput}
-              value={query}
-              placeholder={t('discoverSearchAllPlaceholder')}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-          <div className={styles.chips} role="tablist">
-            {(['all', ...DISCOVER_CATEGORIES] as CategoryFilter[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                role="tab"
-                aria-selected={allCategory === item}
-                className={allCategory === item ? styles.chipActive : styles.chip}
-                onClick={() => setAllCategory(item)}
-              >
-                {item === 'all' ? t('discoverCategoryAll') : t(DISCOVER_CATEGORY_LABEL_KEYS[item])}
-              </button>
-            ))}
-          </div>
+          {isMobile ? (
+            <>
+              <SearchInput
+                value={query}
+                placeholder={t('discoverSearchAllPlaceholder')}
+                onChange={setQuery}
+              />
+              <CategoryChips active={allCategory} onChange={setAllCategory} />
+            </>
+          ) : (
+            <div className={styles.toolbar}>
+              <SearchInput
+                value={query}
+                placeholder={t('discoverSearchAllPlaceholder')}
+                onChange={setQuery}
+              />
+              <CategoryChips active={allCategory} onChange={setAllCategory} />
+            </div>
+          )}
           <div className={styles.scrollArea}>
             {recommended.length > 0 ? (
               <section className={styles.section}>
@@ -267,17 +311,22 @@ export const DiscoverPage = () => {
             <PageWindowControls />
           </div>
         </div>
-        <div className={styles.searchWrap}>
-          <span className={styles.searchIcon}>
-            <IconSearchOutline16 />
-          </span>
-          <input
-            className={styles.searchInput}
+        {isMobile ? (
+          <SearchInput
             value={query}
             placeholder={t('discoverSearchEnabledPlaceholder')}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
           />
-        </div>
+        ) : (
+          <div className={styles.toolbar}>
+            <SearchInput
+              value={query}
+              placeholder={t('discoverSearchEnabledPlaceholder')}
+              onChange={setQuery}
+            />
+            {keyword ? null : <CategoryChips active={category} onChange={setCategory} />}
+          </div>
+        )}
         {keyword ? (
           <div className={styles.scrollArea}>
             {searchResults.length === 0 ? (
@@ -312,7 +361,7 @@ export const DiscoverPage = () => {
           </div>
         ) : (
           <>
-            <CategoryTabs active={category} onChange={setCategory} />
+            {isMobile ? <CategoryTabs active={category} onChange={setCategory} /> : null}
             <div className={styles.gridArea}>
               {enabledInCategory.length === 0 ? (
                 <div className={styles.emptyEnabled}>
