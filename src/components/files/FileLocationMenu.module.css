@@ -14,10 +14,24 @@
   }
 }
 
-/* 切换位置按钮文字与存储位置、目录等正文保持同一字号 */
-.anchor .locationTrigger {
-  font-size: 16px;
-  line-height: 22px;
+/* 有存储位置时的「切换」弱化为次要操作，避免与位置名称抢主次；未选位置的主按钮保持原样 */
+.anchor .locationTriggerQuiet {
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border-color: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 16px;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover:not(:disabled) {
+    color: var(--dsw-alias-label-primary);
+  }
 }
 
 .mobileTrigger {

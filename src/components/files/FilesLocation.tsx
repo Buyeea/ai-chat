@@ -47,7 +47,10 @@ export const FilesLocation = ({ scope }: { scope: FilesScope }) => {
             <Button
               variant={rootName ? 'outlined' : 'primary'}
               size="s"
-              className={menuStyles.locationTrigger}
+              className={clsx(
+                menuStyles.locationTrigger,
+                rootName && menuStyles.locationTriggerQuiet
+              )}
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={toggle}
